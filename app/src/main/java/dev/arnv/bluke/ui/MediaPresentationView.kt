@@ -739,11 +739,13 @@ private val landscapeMediaRows = listOf(
     listOf(pageUpAction, pageDownAction, blackAction),
 )
 
+// Content is rotated -90 degrees when held upright, so later rows appear further to the
+// user's left. Next sits above Play and Previous below it so they read Previous, Play, Next.
 private val portraitHeldMediaRows = listOf(
     listOf(muteAction, volumeUpAction, volumeDownAction),
-    listOf(previousAction, escapeAction, blackAction),
+    listOf(nextAction, escapeAction, blackAction),
     listOf(playAction, pageDownAction, endAction),
-    listOf(nextAction, pageUpAction, homeAction),
+    listOf(previousAction, pageUpAction, homeAction),
 )
 
 @Composable
