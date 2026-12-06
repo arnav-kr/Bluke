@@ -16,12 +16,14 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import dev.arnv.bluke.i18n.Text
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.arnv.bluke.bluetooth.BluetoothState
+import dev.arnv.bluke.i18n.trf
+import dev.arnv.bluke.i18n.tr
 
 @SuppressLint("MissingPermission")
 internal fun LazyListScope.DeviceListSection(
@@ -95,7 +97,7 @@ internal fun LazyListScope.DeviceListSection(
     if (idleBonded.isNotEmpty()) {
         item {
             Column(modifier = Modifier.fillMaxWidth()) {
-                CollapsibleSectionHeader("PAIRED DEVICES", "${idleBonded.size} devices", isPairedExpanded) {
+                CollapsibleSectionHeader("PAIRED DEVICES", trf("%d devices", idleBonded.size), isPairedExpanded) {
                     onPairedExpandedChange(!isPairedExpanded)
                 }
                 if (isPairedExpanded) {
@@ -141,7 +143,7 @@ internal fun LazyListScope.DeviceListSection(
     if (nonBondedDevices.isNotEmpty() || isScanning) {
         item {
             Column(modifier = Modifier.fillMaxWidth()) {
-                CollapsibleSectionHeader("DISCOVERED DEVICES", "${nonBondedDevices.size} found", isDiscoveredExpanded) {
+                CollapsibleSectionHeader("DISCOVERED DEVICES", trf("%d found", nonBondedDevices.size), isDiscoveredExpanded) {
                     onDiscoveredExpandedChange(!isDiscoveredExpanded)
                 }
                 if (isDiscoveredExpanded) {
@@ -190,7 +192,7 @@ private fun CollapsibleSectionHeader(title: String, count: String, expanded: Boo
             Text(count, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Icon(
                 imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                contentDescription = "Expand",
+                contentDescription = tr("Expand"),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = 4.dp).size(18.dp)
             )

@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.*
+import dev.arnv.bluke.i18n.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,6 +31,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import dev.arnv.bluke.ui.theme.MyApplicationTheme
+import dev.arnv.bluke.i18n.trf
+import dev.arnv.bluke.i18n.tr
 
 data class LibraryData(
     val name: String,
@@ -40,7 +43,7 @@ data class LibraryData(
     val githubUrl: String
 )
 
-class LicensesActivity : ComponentActivity() {
+class LicensesActivity : BlukeActivity() {
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -117,7 +120,7 @@ class LicensesActivity : ComponentActivity() {
                             title = { Text("Licenses") },
                             navigationIcon = {
                                 IconButton(onClick = { finish() }) {
-                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("Back"))
                                 }
                             }
                         )
@@ -216,7 +219,7 @@ class LicensesActivity : ComponentActivity() {
                                     Icon(Icons.AutoMirrored.Filled.List, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
-                                        text = "${filteredLibraries.size} libraries detected", 
+                                        text = trf("%d libraries detected", filteredLibraries.size), 
                                         style = MaterialTheme.typography.bodyMedium, 
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )

@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import dev.arnv.bluke.i18n.tr
 
 data class SettingsItemData(
     val title: String,
@@ -25,7 +26,7 @@ fun SettingsCardGroup(
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         if (title != null) {
             Text(
-                text = title,
+                text = tr(title),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.padding(start = 16.dp, bottom = 8.dp, top = 24.dp)
@@ -63,11 +64,11 @@ fun SettingsCardGroup(
                             }
                         }
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(text = item.title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                            Text(text = tr(item.title), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
                             if (item.subtitle != null) {
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
-                                    text = item.subtitle,
+                                    text = tr(item.subtitle),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -94,7 +95,7 @@ fun SettingsGroup(
     Column(modifier = Modifier.fillMaxWidth()) {
         if (title != null) {
             Text(
-                text = title,
+                text = tr(title),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.padding(start = 32.dp, bottom = 8.dp, top = 24.dp)
@@ -139,10 +140,10 @@ fun SettingsItem(
             }
         }
         Column(modifier = Modifier.weight(1f)) {
-            Text(text = title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+            Text(text = tr(title), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
             if (subtitle != null) {
                 Text(
-                    text = subtitle,
+                    text = tr(subtitle),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

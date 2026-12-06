@@ -29,6 +29,7 @@ import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
+import dev.arnv.bluke.i18n.Text
 import androidx.compose.runtime.*
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -74,6 +75,9 @@ import dev.arnv.bluke.data.CYCLE_KEYBOARD_THEMES_PREFERENCE
 import dev.arnv.bluke.data.KEYBOARD_GEOMETRY_PREFERENCE
 import dev.arnv.bluke.data.KeyboardThemeRepository
 import kotlinx.coroutines.delay
+import dev.arnv.bluke.i18n.LocalizedStrings
+import dev.arnv.bluke.i18n.tr
+import dev.arnv.bluke.i18n.trf
 
 @SuppressLint("MissingPermission")
 @OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
@@ -268,7 +272,7 @@ fun HomeScreen(
             title = {
                 Text(
                     if (descriptorRefreshRequired) "Bluetooth pairing refresh required"
-                    else "Updated to v$versionName"
+                    else trf("Updated to v%s", versionName)
                 )
             },
             text = {
@@ -423,7 +427,7 @@ fun HomeScreen(
     // Show Toast for connection errors, timeouts, rejections, or pairing failures
     LaunchedEffect(btMessage, btState) {
         if (shouldShowBluetoothErrorToast(btState, btMessage)) {
-            android.widget.Toast.makeText(context, btMessage, android.widget.Toast.LENGTH_SHORT).show()
+            android.widget.Toast.makeText(context, LocalizedStrings.translate(context, btMessage), android.widget.Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -710,7 +714,7 @@ fun HomeScreen(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Close,
-                                        contentDescription = "Exit",
+                                        contentDescription = tr("Exit"),
                                         tint = Color.White,
                                         modifier = Modifier.size(10.dp)
                                     )
@@ -730,8 +734,8 @@ fun HomeScreen(
                                         .clip(RoundedCornerShape(6.dp))
                                         .background(Color.White.copy(alpha = 0.15f))
                                         .combinedClickable(
-                                            onClickLabel = "Next input mode",
-                                            onLongClickLabel = "Configure input mode cycle",
+                                            onClickLabel = tr("Next input mode"),
+                                            onLongClickLabel = tr("Configure input mode cycle"),
                                             onClick = {
                                                 val enabledModes = sharedPrefs.enabledInputModes().map(InputMode::id)
                                                 val currentIndexInEnabled = enabledModes.indexOf(launchMode)
@@ -753,7 +757,7 @@ fun HomeScreen(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Keyboard,
-                                        contentDescription = "Switch Mode",
+                                        contentDescription = tr("Switch Mode"),
                                         tint = Color.White,
                                         modifier = Modifier.size(11.dp)
                                     )
@@ -924,8 +928,8 @@ fun HomeScreen(
                                         .clip(RoundedCornerShape(6.dp))
                                         .background(Color.White.copy(alpha = 0.15f))
                                         .combinedClickable(
-                                            onClickLabel = "Next keyboard layout",
-                                            onLongClickLabel = "Configure keyboard layout cycle",
+                                            onClickLabel = tr("Next keyboard layout"),
+                                            onLongClickLabel = tr("Configure keyboard layout cycle"),
                                             onClick = {
                                                 val savedSet = sharedPrefs.getStringSet(CYCLE_KEYBOARD_GEOMETRIES_PREFERENCE, null)
                                                 val enabledLayouts = if (savedSet == null) {
@@ -948,7 +952,7 @@ fun HomeScreen(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Keyboard,
-                                        contentDescription = "Layout",
+                                        contentDescription = tr("Layout"),
                                         tint = Color.White.copy(alpha = 0.9f),
                                         modifier = Modifier.size(10.dp)
                                     )
@@ -971,8 +975,8 @@ fun HomeScreen(
                                         .clip(RoundedCornerShape(6.dp))
                                         .background(Color.White.copy(alpha = 0.15f))
                                         .combinedClickable(
-                                            onClickLabel = "Next key sound",
-                                            onLongClickLabel = "Manage key sounds",
+                                            onClickLabel = tr("Next key sound"),
+                                            onLongClickLabel = tr("Manage key sounds"),
                                             onClick = {
                                                 val enabledProfiles = soundCycleSelection(
                                                     sharedPrefs,
@@ -992,7 +996,7 @@ fun HomeScreen(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.MusicNote,
-                                        contentDescription = "Switch",
+                                        contentDescription = tr("Switch"),
                                         tint = Color.White.copy(alpha = 0.9f),
                                         modifier = Modifier.size(10.dp)
                                     )
@@ -1012,8 +1016,8 @@ fun HomeScreen(
                                         .clip(RoundedCornerShape(6.dp))
                                         .background(Color.White.copy(alpha = 0.15f))
                                         .combinedClickable(
-                                            onClickLabel = "Next keyboard theme",
-                                            onLongClickLabel = "Customize keyboard themes",
+                                            onClickLabel = tr("Next keyboard theme"),
+                                            onLongClickLabel = tr("Customize keyboard themes"),
                                             onClick = {
                                                 val availableThemes = keyboardThemeRepository.allThemes()
                                                 val savedThemeIds = sharedPrefs.getStringSet(
@@ -1082,7 +1086,7 @@ fun HomeScreen(
                                 ) {
                                     Icon(
                                         imageVector = if (isMuted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
-                                        contentDescription = "Mute",
+                                        contentDescription = tr("Mute"),
                                         tint = Color.White,
                                         modifier = Modifier.size(14.dp)
                                     )
@@ -1135,7 +1139,7 @@ fun HomeScreen(
                                     modifier = Modifier.clickable {
                                         easterEggClicks++
                                         if (easterEggClicks < 5) {
-                                            android.widget.Toast.makeText(context, "${5 - easterEggClicks} more clicks to activate", android.widget.Toast.LENGTH_SHORT).show()
+                                            android.widget.Toast.makeText(context, LocalizedStrings.format(context, "%d more clicks to activate", 5 - easterEggClicks), android.widget.Toast.LENGTH_SHORT).show()
                                         } else {
                                             easterEggClicks = 0
                                             val intent = Intent(Intent.ACTION_VIEW, "https://www.youtube.com/watch?v=dQw4w9WgXcQ".toUri())
@@ -1149,7 +1153,7 @@ fun HomeScreen(
                             IconButton(onClick = { 
                                 context.startActivity(Intent(context, dev.arnv.bluke.SettingsActivity::class.java))
                             }) {
-                                Icon(Icons.Default.Settings, contentDescription = "Settings")
+                                Icon(Icons.Default.Settings, contentDescription = tr("Settings"))
                             }
                         }
                     )
@@ -1282,7 +1286,7 @@ fun HomeScreen(
                                 }
                                 Icon(
                                     imageVector = modeIcon,
-                                    contentDescription = "Cycle Input Mode",
+                                    contentDescription = tr("Cycle Input Mode"),
                                     tint = MaterialTheme.colorScheme.onSecondaryContainer,
                                     modifier = Modifier.size(26.dp)
                                 )
@@ -1314,7 +1318,7 @@ fun HomeScreen(
                                 }
                                 Icon(
                                     imageVector = Icons.Default.KeyboardArrowUp,
-                                    contentDescription = "Launch Icon",
+                                    contentDescription = tr("Launch Icon"),
                                     modifier = Modifier.size(24.dp)
                                 )
                                 Spacer(modifier = Modifier.width(12.dp))
@@ -1374,7 +1378,7 @@ private fun TroubleshootingNudgeCard(
                 }
             }
             IconButton(onClick = onDismiss) {
-                Icon(Icons.Default.Close, contentDescription = "Dismiss")
+                Icon(Icons.Default.Close, contentDescription = tr("Dismiss"))
             }
         }
     }

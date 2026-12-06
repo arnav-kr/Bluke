@@ -11,7 +11,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import dev.arnv.bluke.i18n.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.sp
 import dev.arnv.bluke.bluetooth.BluetoothKeyboardManager
 import dev.arnv.bluke.bluetooth.BluetoothState
 import dev.arnv.bluke.bluetooth.HidLifecycleState
+import dev.arnv.bluke.i18n.tr
 
 @Composable
 internal fun ReconnectHostButton(btManager: BluetoothKeyboardManager, iconOnly: Boolean = false) {
@@ -46,7 +47,7 @@ internal fun ReconnectHostButton(btManager: BluetoothKeyboardManager, iconOnly: 
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Icon(Icons.Default.Refresh, "Reconnect to last host", tint = Color.White, modifier = Modifier.size(12.dp))
+        Icon(Icons.Default.Refresh, tr("Reconnect to last host"), tint = Color.White, modifier = Modifier.size(12.dp))
         if (!iconOnly) Text("Reconnect", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
     }
 }

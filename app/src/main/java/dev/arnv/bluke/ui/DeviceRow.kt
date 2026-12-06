@@ -10,6 +10,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
+import dev.arnv.bluke.i18n.Text
+import dev.arnv.bluke.i18n.tr
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -211,7 +213,7 @@ fun DeviceRow(
                     } else {
                         Icon(
                             imageVector = deviceType.icon,
-                            contentDescription = deviceType.displayName,
+                            contentDescription = tr(deviceType.displayName),
                             tint = if (isConnected) MaterialTheme.colorScheme.onPrimaryContainer else if (isError) MaterialTheme.colorScheme.error else deviceType.tintColor,
                             modifier = Modifier.size(20.dp)
                         )

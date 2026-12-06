@@ -20,7 +20,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
+import dev.arnv.bluke.i18n.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,8 +35,9 @@ import dev.arnv.bluke.bluetooth.GamepadDpadOutputMode
 import dev.arnv.bluke.ui.SettingsCardGroup
 import dev.arnv.bluke.ui.SettingsItemData
 import dev.arnv.bluke.ui.theme.MyApplicationTheme
+import dev.arnv.bluke.i18n.tr
 
-class ControllerSettingsActivity : ComponentActivity() {
+class ControllerSettingsActivity : BlukeActivity() {
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -54,7 +55,7 @@ class ControllerSettingsActivity : ComponentActivity() {
                         LargeTopAppBar(
                             title = { Text("Controller") },
                             navigationIcon = {
-                                IconButton(onClick = ::finish) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
+                                IconButton(onClick = ::finish) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Back")) }
                             },
                             scrollBehavior = scrollBehavior,
                         )

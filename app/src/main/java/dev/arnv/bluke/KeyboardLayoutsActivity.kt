@@ -24,7 +24,7 @@ import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import dev.arnv.bluke.i18n.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
@@ -43,8 +43,9 @@ import dev.arnv.bluke.ui.normalizedCycleSelection
 import dev.arnv.bluke.ui.selectedOrFirstEnabled
 import dev.arnv.bluke.ui.toggledCycleSelection
 import dev.arnv.bluke.ui.theme.MyApplicationTheme
+import dev.arnv.bluke.i18n.tr
 
-class KeyboardLayoutsActivity : ComponentActivity() {
+class KeyboardLayoutsActivity : BlukeActivity() {
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -76,7 +77,7 @@ class KeyboardLayoutsActivity : ComponentActivity() {
                     topBar = {
                         LargeTopAppBar(
                             title = { Text("Keyboard layouts") },
-                            navigationIcon = { IconButton(onClick = ::finish) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+                            navigationIcon = { IconButton(onClick = ::finish) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Back")) } },
                             scrollBehavior = scrollBehavior,
                         )
                     },
@@ -124,7 +125,7 @@ class KeyboardLayoutsActivity : ComponentActivity() {
                                         Text(layout.displayName, style = MaterialTheme.typography.titleMedium)
                                         Text("Include in toolbar cycle", style = MaterialTheme.typography.bodySmall)
                                     }
-                                    if (active) Icon(Icons.Default.Check, "Selected")
+                                    if (active) Icon(Icons.Default.Check, tr("Selected"))
                                     Checkbox(
                                         checked = layout.name in cycleSelection,
                                         enabled = layout.name !in cycleSelection || cycleSelection.size > 1,

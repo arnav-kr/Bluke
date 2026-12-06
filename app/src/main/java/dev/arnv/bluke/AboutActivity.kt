@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.Coffee
 import androidx.compose.material.icons.filled.Policy
 import androidx.compose.material3.*
+import dev.arnv.bluke.i18n.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -41,8 +42,11 @@ import dev.arnv.bluke.ui.SettingsCardGroup
 import dev.arnv.bluke.ui.SettingsItemData
 import dev.arnv.bluke.ui.theme.MyApplicationTheme
 import dev.arnv.bluke.ui.theme.getCookieShape
+import dev.arnv.bluke.i18n.trf
+import dev.arnv.bluke.i18n.LocalizedStrings
+import dev.arnv.bluke.i18n.tr
 
-class AboutActivity : ComponentActivity() {
+class AboutActivity : BlukeActivity() {
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -77,7 +81,7 @@ class AboutActivity : ComponentActivity() {
                             title = { Text("About") },
                             navigationIcon = {
                                 IconButton(onClick = { finish() }) {
-                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("Back"))
                                 }
                             },
                             colors = TopAppBarDefaults.largeTopAppBarColors(
@@ -110,15 +114,15 @@ class AboutActivity : ComponentActivity() {
                                     clickCount++
                                     if (clickCount == 5) {
                                         sharedPrefs.edit { putBoolean("is_developer_mode", true) }
-                                        android.widget.Toast.makeText(context, "You are now a developer!", android.widget.Toast.LENGTH_SHORT).show()
+                                        android.widget.Toast.makeText(context, LocalizedStrings.translate(context, "You are now a developer!"), android.widget.Toast.LENGTH_SHORT).show()
                                     } else if (clickCount > 5 && clickCount % 3 == 0) {
-                                        android.widget.Toast.makeText(context, "No need, you are already a developer.", android.widget.Toast.LENGTH_SHORT).show()
+                                        android.widget.Toast.makeText(context, LocalizedStrings.translate(context, "No need, you are already a developer."), android.widget.Toast.LENGTH_SHORT).show()
                                     }
                                 }
                         ) {
                             Icon(
                                 painter = painterResource(id = R.drawable.ic_launcher_foreground),
-                                contentDescription = "App Logo",
+                                contentDescription = tr("App Logo"),
                                 modifier = Modifier.fillMaxSize(),
                                 tint = MaterialTheme.colorScheme.onPrimary
                             )
@@ -132,7 +136,7 @@ class AboutActivity : ComponentActivity() {
                         )
                         
                         Text(
-                            text = "Version $versionName",
+                            text = trf("Version %s", versionName),
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(bottom = 8.dp)
@@ -158,7 +162,7 @@ class AboutActivity : ComponentActivity() {
                                 ) {
                                     Icon(
                                         painter = painterResource(id = R.drawable.ic_github),
-                                        contentDescription = "GitHub Repository",
+                                        contentDescription = tr("GitHub Repository"),
                                         modifier = Modifier.size(18.dp),
                                         tint = MaterialTheme.colorScheme.onPrimaryContainer
                                     )
@@ -188,7 +192,7 @@ class AboutActivity : ComponentActivity() {
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Email,
-                                        contentDescription = "Contact Email",
+                                        contentDescription = tr("Contact Email"),
                                         modifier = Modifier.size(18.dp),
                                         tint = MaterialTheme.colorScheme.onPrimaryContainer
                                     )
@@ -220,7 +224,7 @@ class AboutActivity : ComponentActivity() {
                                          ) {
                                              Icon(
                                                  painter = painterResource(id = R.drawable.ic_wordmark),
-                                                 contentDescription = "Wordmark logo",
+                                                 contentDescription = tr("Wordmark logo"),
                                                  tint = MaterialTheme.colorScheme.onPrimary,
                                                  modifier = Modifier.size(24.dp)
                                              )

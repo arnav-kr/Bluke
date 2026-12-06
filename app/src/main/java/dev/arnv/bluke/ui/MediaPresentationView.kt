@@ -44,7 +44,7 @@ import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Vibration
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import dev.arnv.bluke.i18n.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
@@ -78,6 +78,9 @@ import dev.arnv.bluke.bluetooth.BluetoothKeyboardManager
 import dev.arnv.bluke.bluetooth.ConsumerControl
 import kotlin.math.abs
 import kotlin.math.min
+import dev.arnv.bluke.i18n.LocalizedStrings
+import dev.arnv.bluke.i18n.tr
+import dev.arnv.bluke.i18n.trf
 
 private val RemoteCanvasColor = Color(0xFF1D1D1D)
 private val RemoteButtonColor = Color(0xFF333333)
@@ -763,6 +766,11 @@ private fun MultimediaUprightBar(
     isVibrationEnabled: Boolean,
     onToggleVibration: () -> Unit,
 ) {
+    val context = LocalContext.current
+    val hostStatusDescription = LocalizedStrings.translate(
+        context,
+        if (isConnected) "Host connected" else "Host offline",
+    )
     Column(
         modifier = Modifier
             .width(42.dp)
@@ -784,12 +792,12 @@ private fun MultimediaUprightBar(
                 .clip(CircleShape)
                 .background(if (isConnected) Color(0xFF39FF14) else Color(0xFFFF9800))
                 .semantics {
-                    contentDescription = if (isConnected) "Host connected" else "Host offline"
+                    contentDescription = hostStatusDescription
                 },
         )
         ReconnectHostButton(btManager, iconOnly = true)
         Spacer(Modifier.weight(1f))
-        UprightToolbarButton("Pointer sensitivity ${sensitivity}x", onSensitivityChange) {
+        UprightToolbarButton(trf("Pointer sensitivity %sx", sensitivity), onSensitivityChange) {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -798,7 +806,7 @@ private fun MultimediaUprightBar(
                 Text("${sensitivity}x", color = Color.White, fontSize = 7.sp, fontWeight = FontWeight.Bold)
             }
         }
-        UprightToolbarButton("Scroll sensitivity ${scrollSensitivity}x", onScrollSensitivityChange) {
+        UprightToolbarButton(trf("Scroll sensitivity %sx", scrollSensitivity), onScrollSensitivityChange) {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -808,7 +816,7 @@ private fun MultimediaUprightBar(
             }
         }
         UprightToolbarButton(
-            if (isVibrationEnabled) "Disable vibration" else "Enable vibration",
+            if (isVibrationEnabled) tr("Disable vibration") else tr("Enable vibration"),
             onToggleVibration,
         ) {
             Icon(
@@ -867,6 +875,10 @@ private fun MultimediaTopBar(
     } catch (_: SecurityException) {
         if (isConnected) "Host" else "No Host"
     }
+    val hostStatusDescription = LocalizedStrings.translate(
+        context,
+        if (isConnected) "Host connected" else "Host offline",
+    )
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -881,7 +893,7 @@ private fun MultimediaTopBar(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             ToolbarPill(onClick = onClose) {
-                Icon(Icons.Default.Close, "Close", tint = Color.White, modifier = Modifier.size(12.dp))
+                Icon(Icons.Default.Close, tr("Close"), tint = Color.White, modifier = Modifier.size(12.dp))
                 Spacer(Modifier.width(4.dp))
                 Text("Close", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }
@@ -895,7 +907,7 @@ private fun MultimediaTopBar(
                     context.startActivity(Intent(context, QuickCycleActivity::class.java))
                 },
             ) {
-                Icon(Icons.Default.Mouse, "Switch mode", tint = Color.White, modifier = Modifier.size(12.dp))
+                Icon(Icons.Default.Mouse, tr("Switch mode"), tint = Color.White, modifier = Modifier.size(12.dp))
                 Spacer(Modifier.width(4.dp))
                 Text("Multimedia", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }
@@ -905,7 +917,7 @@ private fun MultimediaTopBar(
                     .clip(CircleShape)
                     .background(if (isConnected) Color(0xFF39FF14) else Color(0xFFFF9800))
                     .semantics {
-                        contentDescription = if (isConnected) "Host connected" else "Host offline"
+                        contentDescription = hostStatusDescription
                     },
             )
             Text(hostLabel, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -920,12 +932,12 @@ private fun MultimediaTopBar(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             ToolbarPill(onClick = onSensitivityChange) {
-                Icon(Icons.Default.Speed, "Sensitivity", tint = Color.White, modifier = Modifier.size(12.dp))
+                Icon(Icons.Default.Speed, tr("Sensitivity"), tint = Color.White, modifier = Modifier.size(12.dp))
                 Spacer(Modifier.width(4.dp))
                 Text("${sensitivity}x", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
             }
             ToolbarPill(onClick = onScrollSensitivityChange) {
-                Icon(Icons.Default.KeyboardArrowUp, "Scroll speed", tint = Color.White, modifier = Modifier.size(12.dp))
+                Icon(Icons.Default.KeyboardArrowUp, tr("Scroll speed"), tint = Color.White, modifier = Modifier.size(12.dp))
                 Spacer(Modifier.width(4.dp))
                 Text("${scrollSensitivity}x", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
             }
@@ -938,7 +950,7 @@ private fun MultimediaTopBar(
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         Icons.Default.Vibration,
-                        if (isVibrationEnabled) "Disable vibration" else "Enable vibration",
+                        if (isVibrationEnabled) tr("Disable vibration") else tr("Enable vibration"),
                         tint = if (isVibrationEnabled) Color.White else Color.White.copy(alpha = 0.4f),
                         modifier = Modifier.size(12.dp),
                     )

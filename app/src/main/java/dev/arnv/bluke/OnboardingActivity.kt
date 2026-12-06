@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.BluetoothConnected
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
+import dev.arnv.bluke.i18n.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,8 +49,9 @@ import dev.arnv.bluke.ui.theme.getCookieShape
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
+import dev.arnv.bluke.i18n.trf
 
-class OnboardingActivity : ComponentActivity() {
+class OnboardingActivity : BlukeActivity() {
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -210,7 +212,7 @@ fun OnboardingScreen(
                     val buttonText = when (pagerState.currentPage) {
                         0 -> "Let's Start"
                         1 -> if (permissionsGranted) "Continue" else "Grant Permissions"
-                        else -> if (timer > 0) "Let's go (${timer}s)" else "Let's go"
+                        else -> if (timer > 0) trf("Let's go (%ds)", timer) else "Let's go"
                     }
                     val isEnabled = when (pagerState.currentPage) {
                         0 -> true
