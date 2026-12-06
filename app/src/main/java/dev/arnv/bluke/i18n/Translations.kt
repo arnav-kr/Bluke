@@ -537,6 +537,32 @@ internal val zhCnTranslations: Map<String, String> = mapOf(
     "Imported sound pack" to "已导入音效包",
     "Custom keyboard" to "自定义键盘",
 
+
+    // Sound pack import errors
+    "Could not read the selected file." to "无法读取所选文件。",
+    "The archive does not contain a config.json file." to "压缩包中缺少 config.json 文件。",
+    "Unsupported sound pack." to "不支持此音效包。",
+    "Could not import this sound pack." to "无法导入此音效包。",
+    "The audio-sprite pack must reference one playable sound file." to "音频精灵包必须引用一个可播放的音效文件。",
+    "The audio-sprite pack has no key definitions." to "音频精灵包没有按键定义。",
+    "The audio-sprite pack has no valid key ranges." to "音频精灵包没有有效的按键范围。",
+    "No audio-sprite samples could be converted." to "无法转换任何音频精灵样本。",
+    "The archive contains too many files." to "压缩包中的文件过多。",
+    "A sound pack file is too large." to "音效包中的某个文件过大。",
+    "The sound pack is too large." to "音效包过大。",
+    "This audio-sprite pack has not been converted for low-latency playback." to "此音频精灵包尚未转换为低延迟播放格式。",
+    "Only Mechvibes V2 multi-file packs are supported." to "仅支持 Mechvibes V2 多文件音效包。",
+    "The pack does not contain any playable key-down audio files." to "音效包中没有可播放的按键按下音效。",
+    "Empty path in sound pack archive." to "音效包压缩包中存在空路径。",
+    "Invalid or excessive audio-file range." to "音频文件范围无效或过大。",
+    "Unsafe path in sound pack archive." to "音效包压缩包中存在不安全路径。",
+    "The sound pack config.json must be at the pack root." to "音效包的 config.json 必须位于包根目录。",
+    "The sprite file does not contain an audio track." to "精灵文件中不含音轨。",
+    "The sprite audio format has no MIME type." to "精灵音频格式缺少 MIME 类型。",
+    "Audio decoder returned no input buffer." to "音频解码器未返回输入缓冲区。",
+    "Audio decoder returned no output buffer." to "音频解码器未返回输出缓冲区。",
+    "Decoded sound pack exceeds the 64 MiB safety limit." to "解码后的音效包超过 64 MiB 安全上限。",
+    "The sprite audio decoder produced no samples." to "精灵音频解码器未生成任何样本。",
 )
 
 internal val zhTwTranslations: Map<String, String> = mapOf(
@@ -1072,5 +1098,32 @@ internal val zhTwTranslations: Map<String, String> = mapOf(
     "Imported sound pack" to "已匯入音效包",
     "Custom keyboard" to "自訂鍵盤",
 
+
+
+    // Sound pack import errors
+    "Could not read the selected file." to "無法讀取所選檔案。",
+    "The archive does not contain a config.json file." to "壓縮檔中缺少 config.json 檔案。",
+    "Unsupported sound pack." to "不支援此音效包。",
+    "Could not import this sound pack." to "無法匯入此音效包。",
+    "The audio-sprite pack must reference one playable sound file." to "音訊精靈包必須參照一個可播放的音效檔案。",
+    "The audio-sprite pack has no key definitions." to "音訊精靈包沒有按鍵定義。",
+    "The audio-sprite pack has no valid key ranges." to "音訊精靈包沒有有效的按鍵範圍。",
+    "No audio-sprite samples could be converted." to "無法轉換任何音訊精靈樣本。",
+    "The archive contains too many files." to "壓縮檔中的檔案過多。",
+    "A sound pack file is too large." to "音效包中的某個檔案過大。",
+    "The sound pack is too large." to "音效包過大。",
+    "This audio-sprite pack has not been converted for low-latency playback." to "此音訊精靈包尚未轉換為低延遲播放格式。",
+    "Only Mechvibes V2 multi-file packs are supported." to "僅支援 Mechvibes V2 多檔案音效包。",
+    "The pack does not contain any playable key-down audio files." to "音效包中沒有可播放的按鍵按下音效。",
+    "Empty path in sound pack archive." to "音效包壓縮檔中存在空路徑。",
+    "Invalid or excessive audio-file range." to "音訊檔案範圍無效或過大。",
+    "Unsafe path in sound pack archive." to "音效包壓縮檔中存在不安全路徑。",
+    "The sound pack config.json must be at the pack root." to "音效包的 config.json 必須位於包根目錄。",
+    "The sprite file does not contain an audio track." to "精靈檔案中不含音軌。",
+    "The sprite audio format has no MIME type." to "精靈音訊格式缺少 MIME 類型。",
+    "Audio decoder returned no input buffer." to "音訊解碼器未傳回輸入緩衝區。",
+    "Audio decoder returned no output buffer." to "音訊解碼器未傳回輸出緩衝區。",
+    "Decoded sound pack exceeds the 64 MiB safety limit." to "解碼後的音效包超過 64 MiB 安全上限。",
+    "The sprite audio decoder produced no samples." to "精靈音訊解碼器未產生任何樣本。",
 
 )
