@@ -36,7 +36,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import androidx.compose.ui.platform.LocalContext
+import dev.arnv.bluke.i18n.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -68,8 +69,11 @@ import dev.arnv.bluke.ui.toggledCycleSelection
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import dev.arnv.bluke.i18n.trf
+import dev.arnv.bluke.i18n.LocalizedStrings
+import dev.arnv.bluke.i18n.tr
 
-class SoundPacksActivity : ComponentActivity() {
+class SoundPacksActivity : BlukeActivity() {
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -97,6 +101,7 @@ class SoundPacksActivity : ComponentActivity() {
                 }
                 var importing by remember { mutableStateOf(false) }
                 var pendingDeletion by remember { mutableStateOf<CustomSoundPack?>(null) }
+                val context = LocalContext.current
                 val scope = rememberCoroutineScope()
                 val snackbarHostState = remember { SnackbarHostState() }
 
@@ -135,13 +140,13 @@ class SoundPacksActivity : ComponentActivity() {
                                     selectedProfileId = customSoundProfileId(result.pack.id)
                                     cycleSelection = cycleSelection + customSoundProfileId(result.pack.id)
                                     saveSoundCycleSelection(preferences, cycleSelection)
-                                    snackbarHostState.showSnackbar("Imported and selected ${result.pack.name}.")
+                                    snackbarHostState.showSnackbar(LocalizedStrings.format(context, "Imported and selected %s.", result.pack.name))
                                 }
                                 is SoundPackImportResult.Duplicate -> {
-                                    snackbarHostState.showSnackbar("${result.pack.name} is already imported.")
+                                    snackbarHostState.showSnackbar(LocalizedStrings.format(context, "%s is already imported.", result.pack.name))
                                 }
                                 is SoundPackImportResult.Failure -> {
-                                    snackbarHostState.showSnackbar(result.message)
+                                    snackbarHostState.showSnackbar(LocalizedStrings.translate(context, result.message))
                                 }
                             }
                         }
@@ -152,7 +157,7 @@ class SoundPacksActivity : ComponentActivity() {
                 pendingDeletion?.let { pack ->
                     AlertDialog(
                         onDismissRequest = { pendingDeletion = null },
-                        title = { Text("Delete ${pack.name}?") },
+                        title = { Text(trf("Delete %s?", pack.name)) },
                         text = { Text("This removes the imported pack from Bluke. Built-in sounds are not affected.") },
                         confirmButton = {
                             TextButton(
@@ -175,9 +180,9 @@ class SoundPacksActivity : ComponentActivity() {
                                             cycleSelection = nextCycle
                                             saveSoundCycleSelection(preferences, nextCycle)
                                             selectProfile(nextSelected)
-                                            snackbarHostState.showSnackbar("Deleted ${pack.name}.")
+                                            snackbarHostState.showSnackbar(LocalizedStrings.format(context, "Deleted %s.", pack.name))
                                         } else {
-                                            snackbarHostState.showSnackbar("Could not delete ${pack.name}.")
+                                            snackbarHostState.showSnackbar(LocalizedStrings.format(context, "Could not delete %s.", pack.name))
                                         }
                                     }
                                 },
@@ -196,7 +201,7 @@ class SoundPacksActivity : ComponentActivity() {
                             title = { Text("Key sounds") },
                             navigationIcon = {
                                 IconButton(onClick = ::finish) {
-                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("Back"))
                                 }
                             },
                             scrollBehavior = scrollBehavior,
@@ -367,7 +372,7 @@ private fun SoundProfileChoice(
                 )
             }
             if (selected) {
-                Icon(Icons.Default.Check, contentDescription = "Selected")
+                Icon(Icons.Default.Check, contentDescription = tr("Selected"))
             }
             Checkbox(
                 checked = includedInCycle,
@@ -376,7 +381,7 @@ private fun SoundProfileChoice(
             )
             if (onDelete != null) {
                 IconButton(onClick = onDelete) {
-                    Icon(Icons.Default.Delete, contentDescription = "Delete $title")
+                    Icon(Icons.Default.Delete, contentDescription = trf("Delete %s", title))
                 }
             }
         }

@@ -16,6 +16,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
+import dev.arnv.bluke.i18n.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,8 +31,9 @@ import dev.arnv.bluke.ui.theme.getCookieShape
 import kotlinx.coroutines.launch
 
 import androidx.core.content.edit
+import dev.arnv.bluke.i18n.tr
 
-class LookAndFeelActivity : ComponentActivity() {
+class LookAndFeelActivity : BlukeActivity() {
     private val themeModeState = mutableIntStateOf(0)
 
     @OptIn(ExperimentalMaterial3Api::class)
@@ -63,7 +65,7 @@ class LookAndFeelActivity : ComponentActivity() {
                             title = { Text("Look & Feel") },
                             navigationIcon = {
                                 IconButton(onClick = { finish() }) {
-                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("Back"))
                                 }
                             },
                             colors = TopAppBarDefaults.largeTopAppBarColors(

@@ -15,6 +15,7 @@ import androidx.compose.material.icons.filled.BluetoothConnected
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
+import dev.arnv.bluke.i18n.Text
 import androidx.compose.runtime.*
 import kotlinx.coroutines.delay
 
@@ -27,8 +28,10 @@ import androidx.compose.ui.unit.dp
 import dev.arnv.bluke.ui.theme.MyApplicationTheme
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import kotlin.time.Duration.Companion.milliseconds
+import dev.arnv.bluke.i18n.trf
+import dev.arnv.bluke.i18n.tr
 
-class HelpActivity : ComponentActivity() {
+class HelpActivity : BlukeActivity() {
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -57,7 +60,7 @@ class HelpActivity : ComponentActivity() {
                             navigationIcon = {
                                 if (!isFirstRun || timer == 0) {
                                     IconButton(onClick = { finish() }) {
-                                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("Back"))
                                     }
                                 }
                             },
@@ -82,7 +85,7 @@ class HelpActivity : ComponentActivity() {
                                         .fillMaxWidth()
                                         .padding(16.dp)
                                 ) {
-                                    Text(if (timer > 0) "I Understand ($timer)" else "I Understand")
+                                    Text(if (timer > 0) trf("I Understand (%d)", timer) else tr("I Understand"))
                                 }
                             }
                         }

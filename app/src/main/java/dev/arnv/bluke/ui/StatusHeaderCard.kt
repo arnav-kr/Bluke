@@ -25,7 +25,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import dev.arnv.bluke.i18n.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import dev.arnv.bluke.bluetooth.BluetoothState
 import dev.arnv.bluke.bluetooth.HidFailure
 import dev.arnv.bluke.bluetooth.HidLifecycleState
+import dev.arnv.bluke.i18n.tr
 
 internal fun shouldOfferHidRestart(state: HidLifecycleState): Boolean =
     state is HidLifecycleState.Error && when (state.failure) {
@@ -82,7 +83,7 @@ internal fun StatusHeaderCard(
                         modifier = Modifier.size(48.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surface),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Default.Bluetooth, contentDescription = "Bluetooth", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Icon(Icons.Default.Bluetooth, contentDescription = tr("Bluetooth"), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Spacer(modifier = Modifier.width(16.dp))
                     Column(modifier = Modifier.weight(1f)) {
@@ -152,7 +153,7 @@ internal fun StatusHeaderCard(
                     ),
                     contentPadding = PaddingValues(vertical = 12.dp, horizontal = 20.dp)
                 ) {
-                    Icon(Icons.Default.Refresh, contentDescription = "Restart HID", modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.Refresh, contentDescription = tr("Restart HID"), modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
                     Text("Restart HID Service", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
                 }

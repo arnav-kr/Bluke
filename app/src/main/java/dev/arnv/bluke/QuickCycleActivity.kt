@@ -10,6 +10,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material3.*
+import dev.arnv.bluke.i18n.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -21,8 +22,9 @@ import dev.arnv.bluke.ui.SettingsItemData
 import dev.arnv.bluke.ui.normalizedCycleSelection
 import dev.arnv.bluke.ui.toggledCycleSelection
 import dev.arnv.bluke.ui.theme.MyApplicationTheme
+import dev.arnv.bluke.i18n.tr
 
-class QuickCycleActivity : ComponentActivity() {
+class QuickCycleActivity : BlukeActivity() {
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -39,7 +41,7 @@ class QuickCycleActivity : ComponentActivity() {
                     topBar = {
                         LargeTopAppBar(
                             title = { Text("Input mode cycle") },
-                            navigationIcon = { IconButton(onClick = ::finish) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+                            navigationIcon = { IconButton(onClick = ::finish) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Back")) } },
                             scrollBehavior = scrollBehavior,
                         )
                     },

@@ -12,6 +12,9 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
+import dev.arnv.bluke.i18n.AppLanguage
+import dev.arnv.bluke.i18n.LanguagePreferences
+import dev.arnv.bluke.i18n.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -19,11 +22,12 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.ui.unit.dp
+import dev.arnv.bluke.i18n.tr
 import dev.arnv.bluke.ui.SettingsCardGroup
 import dev.arnv.bluke.ui.SettingsItemData
 import dev.arnv.bluke.ui.theme.MyApplicationTheme
 
-class SettingsActivity : ComponentActivity() {
+class SettingsActivity : BlukeActivity() {
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -50,10 +54,10 @@ class SettingsActivity : ComponentActivity() {
                     modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
                     topBar = {
                         LargeTopAppBar(
-                            title = { Text("Settings") },
+                            title = { Text(tr("Settings")) },
                             navigationIcon = {
                                 IconButton(onClick = { finish() }) {
-                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("Back"))
                                 }
                             },
                             colors = TopAppBarDefaults.largeTopAppBarColors(
@@ -73,27 +77,45 @@ class SettingsActivity : ComponentActivity() {
                     ) {
                         Spacer(Modifier.height(8.dp))
                         SettingsCardGroup(
-                            title = "Personalization",
+                            title = tr("General"),
                             items = listOf(
                                 SettingsItemData(
-                                    title = "Look & Feel",
-                                    subtitle = "App colors, dark theme, haptics, and key sounds",
+                                    title = tr("Language"),
+                                    subtitle = when (LanguagePreferences.get(this@SettingsActivity)) {
+                                        AppLanguage.SYSTEM -> tr("Follow system")
+                                        AppLanguage.ENGLISH -> "English"
+                                        AppLanguage.SIMPLIFIED_CHINESE -> "简体中文"
+                                        AppLanguage.TRADITIONAL_CHINESE -> "繁體中文"
+                                    },
+                                    icon = { Icon(Icons.Default.Language, null, tint = MaterialTheme.colorScheme.primary) },
+                                    onClick = {
+                                        startActivity(Intent(this@SettingsActivity, LanguageActivity::class.java))
+                                    }
+                                ),
+                            )
+                        )
+                        SettingsCardGroup(
+                            title = tr("Personalization"),
+                            items = listOf(
+                                SettingsItemData(
+                                    title = tr("Look & Feel"),
+                                    subtitle = tr("App colors, dark theme, haptics, and key sounds"),
                                     icon = { Icon(Icons.Default.ColorLens, null, tint = MaterialTheme.colorScheme.primary) },
                                     onClick = { 
                                         startActivity(Intent(this@SettingsActivity, LookAndFeelActivity::class.java))
                                     }
                                 ),
                                 SettingsItemData(
-                                    title = "Keyboard",
-                                    subtitle = "Typing behavior, layouts, themes, and key sounds",
+                                    title = tr("Keyboard"),
+                                    subtitle = tr("Typing behavior, layouts, themes, and key sounds"),
                                     icon = { Icon(Icons.Default.Keyboard, null, tint = MaterialTheme.colorScheme.primary) },
                                     onClick = {
                                         startActivity(Intent(this@SettingsActivity, KeyboardSettingsActivity::class.java))
                                     }
                                 ),
                                 SettingsItemData(
-                                    title = "Controller",
-                                    subtitle = "Gamepad behavior and compatibility",
+                                    title = tr("Controller"),
+                                    subtitle = tr("Gamepad behavior and compatibility"),
                                     icon = { Icon(Icons.Default.Gamepad, null, tint = MaterialTheme.colorScheme.primary) },
                                     onClick = {
                                         startActivity(Intent(this@SettingsActivity, ControllerSettingsActivity::class.java))
@@ -102,11 +124,11 @@ class SettingsActivity : ComponentActivity() {
                             )
                         )
                         SettingsCardGroup(
-                            title = "Controls & connection",
+                            title = tr("Controls & connection"),
                             items = listOf(
                                 SettingsItemData(
-                                    title = "Behavior",
-                                    subtitle = "Bluetooth discovery, reconnect, and remote controls",
+                                    title = tr("Behavior"),
+                                    subtitle = tr("Bluetooth discovery, reconnect, and remote controls"),
                                     icon = { Icon(Icons.Default.Settings, null, tint = MaterialTheme.colorScheme.primary) },
                                     onClick = { 
                                         startActivity(Intent(this@SettingsActivity, BehaviorActivity::class.java))
@@ -115,19 +137,19 @@ class SettingsActivity : ComponentActivity() {
                             )
                         )
                         SettingsCardGroup(
-                            title = "Support",
+                            title = tr("Support"),
                             items = listOf(
                                 SettingsItemData(
-                                    title = "Help & troubleshooting",
-                                    subtitle = "Pairing repair, controller setup, browser games, and limitations",
+                                    title = tr("Help & troubleshooting"),
+                                    subtitle = tr("Pairing repair, controller setup, browser games, and limitations"),
                                     icon = { Icon(Icons.AutoMirrored.Filled.HelpOutline, null, tint = MaterialTheme.colorScheme.primary) },
                                     onClick = {
                                         startActivity(Intent(this@SettingsActivity, HelpActivity::class.java))
                                     }
                                 ),
                                 SettingsItemData(
-                                    title = "About",
-                                    subtitle = "Version, contributors, licenses, and support",
+                                    title = tr("About"),
+                                    subtitle = tr("Version, contributors, licenses, and support"),
                                     icon = { Icon(Icons.Default.Info, null, tint = MaterialTheme.colorScheme.primary) },
                                     onClick = { 
                                         startActivity(Intent(this@SettingsActivity, AboutActivity::class.java))
@@ -136,8 +158,8 @@ class SettingsActivity : ComponentActivity() {
                             ).let { baseList ->
                                 if (isDevMode) {
                                     baseList + SettingsItemData(
-                                        title = "Developer options",
-                                        subtitle = "Testing and debugging controls",
+                                        title = tr("Developer options"),
+                                        subtitle = tr("Testing and debugging controls"),
                                         icon = { Icon(Icons.Default.Code, null, tint = MaterialTheme.colorScheme.primary) },
                                         onClick = { 
                                             startActivity(Intent(this@SettingsActivity, DeveloperOptionsActivity::class.java))

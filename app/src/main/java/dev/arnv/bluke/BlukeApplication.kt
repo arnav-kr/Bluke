@@ -2,8 +2,10 @@ package dev.arnv.bluke
 
 import android.app.Application
 import android.app.Activity
+import android.content.Context
 import android.os.Bundle
 import dev.arnv.bluke.bluetooth.BluetoothKeyboardManager
+import dev.arnv.bluke.i18n.LanguagePreferences
 import dev.arnv.bluke.utils.DeveloperLogManager
 
 class BlukeApplication : Application() {
@@ -11,6 +13,10 @@ class BlukeApplication : Application() {
         BluetoothKeyboardManager(applicationContext)
     }
     val bluetoothKeyboardManager: BluetoothKeyboardManager by bluetoothKeyboardManagerDelegate
+
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(LanguagePreferences.wrap(base))
+    }
 
     override fun onCreate() {
         super.onCreate()

@@ -52,7 +52,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import dev.arnv.bluke.i18n.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -91,8 +91,10 @@ import dev.arnv.bluke.ui.toggledCycleSelection
 import dev.arnv.bluke.ui.theme.MyApplicationTheme
 import java.util.UUID
 import kotlin.math.roundToInt
+import dev.arnv.bluke.i18n.trf
+import dev.arnv.bluke.i18n.tr
 
-class KeyboardThemesActivity : ComponentActivity() {
+class KeyboardThemesActivity : BlukeActivity() {
     @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -137,7 +139,7 @@ class KeyboardThemesActivity : ComponentActivity() {
                                 IconButton(onClick = {
                                     if (editingTheme == null) finish() else editingTheme = null
                                 }) {
-                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("Back"))
                                 }
                             },
                             scrollBehavior = scrollBehavior,
@@ -197,7 +199,7 @@ class KeyboardThemesActivity : ComponentActivity() {
                 pendingDelete?.let { themeToDelete ->
                     AlertDialog(
                         onDismissRequest = { pendingDelete = null },
-                        title = { Text("Delete ${themeToDelete.name}?") },
+                        title = { Text(trf("Delete %s?", themeToDelete.name)) },
                         text = { Text("This removes the custom keyboard theme. Built-in themes are not affected.") },
                         confirmButton = {
                             TextButton(onClick = {
@@ -266,7 +268,7 @@ private fun KeyboardThemeLibrary(
                     modifier = Modifier.weight(1f),
                     horizontalAlignment = Alignment.Start,
                 ) {
-                    Text("Create from $selectedThemeName", style = MaterialTheme.typography.titleMedium)
+                    Text(trf("Create from %s", selectedThemeName), style = MaterialTheme.typography.titleMedium)
                     Text(
                         "Makes an editable copy; the original theme stays unchanged",
                         style = MaterialTheme.typography.bodySmall,
@@ -380,7 +382,7 @@ private fun KeyboardThemeCard(
             )
             Box {
                 IconButton(onClick = { menuExpanded = true }) {
-                    Icon(Icons.Default.MoreVert, contentDescription = "More options for ${theme.name}")
+                    Icon(Icons.Default.MoreVert, contentDescription = trf("More options for %s", theme.name))
                 }
                 DropdownMenu(
                     expanded = menuExpanded,
@@ -601,7 +603,7 @@ private fun KeyboardThemeEditor(
                         label = {
                             Text(
                                 if (editTarget == ThemeEditTarget.KEY && selectedKey != null) {
-                                    "Key: ${selectedKey?.legend?.ifEmpty { "Space" }}"
+                                    trf("Key: %s", selectedKey?.legend?.ifEmpty { "Space" })
                                 } else {
                                     editTarget.label
                                 },
@@ -630,7 +632,7 @@ private fun KeyboardThemeEditor(
                     updateTargetStyle { it.copy(legendArgb = color) }
                 }
                 Text(
-                    "Text size: ${(selectedStyle.legendScale * 100).roundToInt()}%",
+                    trf("Text size: %d%%", (selectedStyle.legendScale * 100).roundToInt()),
                     style = MaterialTheme.typography.titleSmall,
                 )
                 Slider(

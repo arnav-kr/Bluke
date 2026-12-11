@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material3.*
+import dev.arnv.bluke.i18n.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,8 +37,10 @@ import java.io.FileWriter
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import dev.arnv.bluke.i18n.LocalizedStrings
+import dev.arnv.bluke.i18n.tr
 
-class DeveloperLogsActivity : ComponentActivity() {
+class DeveloperLogsActivity : BlukeActivity() {
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -75,21 +78,21 @@ class DeveloperLogsActivity : ComponentActivity() {
                             title = { Text("Developer Logs") },
                             navigationIcon = {
                                 IconButton(onClick = { finish() }) {
-                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("Back"))
                                 }
                             },
                             actions = {
                                 IconButton(onClick = { DeveloperLogManager.clearLogs() }) {
-                                    Icon(Icons.Default.Delete, contentDescription = "Clear Logs")
+                                    Icon(Icons.Default.Delete, contentDescription = tr("Clear Logs"))
                                 }
                                 IconButton(onClick = {
                                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                     val logText = filteredLogs.joinToString("\n") { "[${it.timestamp}] [${it.type}] [${it.tag}] ${it.message}" }
                                     val clip = ClipData.newPlainText("Developer Logs", logText)
                                     clipboard.setPrimaryClip(clip)
-                                    Toast.makeText(context, "Copied to clipboard", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, LocalizedStrings.translate(context, "Copied to clipboard"), Toast.LENGTH_SHORT).show()
                                 }) {
-                                    Icon(Icons.Default.ContentCopy, contentDescription = "Copy")
+                                    Icon(Icons.Default.ContentCopy, contentDescription = tr("Copy"))
                                 }
                                 IconButton(onClick = {
                                     scope.launch {
@@ -99,13 +102,13 @@ class DeveloperLogsActivity : ComponentActivity() {
                                             val file = File(downloadsDir, "bluke_logs_$timeStamp.txt")
                                             val logText = filteredLogs.joinToString("\n") { "[${it.timestamp}] [${it.type}] [${it.tag}] ${it.message}" }
                                             FileWriter(file).use { it.write(logText) }
-                                            Toast.makeText(context, "Saved to Downloads: ${file.name}", Toast.LENGTH_LONG).show()
+                                            Toast.makeText(context, LocalizedStrings.format(context, "Saved to Downloads: %s", file.name), Toast.LENGTH_LONG).show()
                                         } catch (e: Exception) {
-                                            Toast.makeText(context, "Failed to save: ${e.message}", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, LocalizedStrings.format(context, "Failed to save: %s", e.message), Toast.LENGTH_SHORT).show()
                                         }
                                     }
                                 }) {
-                                    Icon(Icons.Default.Save, contentDescription = "Save to File")
+                                    Icon(Icons.Default.Save, contentDescription = tr("Save to File"))
                                 }
                             },
                             scrollBehavior = scrollBehavior
