@@ -1233,18 +1233,25 @@ fun Modifier.gamepadButtonTouch(
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
             val targetPointerId = down.id
-            currentOnPressedStateChange(true)
-            currentOnPress()
-            down.consume()
-            while (true) {
-                val event = awaitPointerEvent()
-                val change = event.changes.firstOrNull { it.id == targetPointerId } ?: break
-                if (!change.pressed) {
+            var pressed = false
+            try {
+                pressed = true
+                currentOnPressedStateChange(true)
+                currentOnPress()
+                down.consume()
+                while (true) {
+                    val event = awaitPointerEvent()
+                    val change = event.changes.firstOrNull { it.id == targetPointerId } ?: break
+                    if (!change.pressed) break
+                    change.consume()
+                }
+            } finally {
+                // Pointer cancellation (app switch, notification shade, palm rejection)
+                // must still release the host button; otherwise it stays held forever.
+                if (pressed) {
                     currentOnPressedStateChange(false)
                     currentOnRelease()
-                    break
                 }
-                change.consume()
             }
         }
     }
@@ -1440,13 +1447,10 @@ private fun Color.gpLighter(factor: Float = 0.25f): Color {
 private fun GamepadFaceButton(
     button: ButtonDef,
     isXboxStyle: Boolean,
-    onPress: (Int) -> Unit,
-    onRelease: (Int) -> Unit,
     modifier: Modifier = Modifier,
     externalIsPressed: Boolean = false
 ) {
-    var internalIsPressed by remember { mutableStateOf(false) }
-    val isPressed = internalIsPressed || externalIsPressed
+    val isPressed = externalIsPressed
 
     val pressOffsetY by animateDpAsState(
         targetValue = if (isPressed) 0.6.dp else 0.dp,
@@ -1489,12 +1493,7 @@ private fun GamepadFaceButton(
                     scaleX = pressScale
                     scaleY = pressScale
                 }
-                .clip(CircleShape)
-                .gamepadButtonTouch(
-                    onPress = { onPress(button.mappingId) },
-                    onRelease = { onRelease(button.mappingId) },
-                    onPressedStateChange = { internalIsPressed = it }
-                ),
+                .clip(CircleShape),
             contentAlignment = Alignment.Center
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
@@ -1612,6 +1611,8 @@ private fun FaceButtonsDiamond(
 ) {
     val spacing = 40.dp
     val density = LocalDensity.current.density
+    val currentOnPress by rememberUpdatedState(onPress)
+    val currentOnRelease by rememberUpdatedState(onRelease)
 
     // Track active pressed button mapping IDs via proximity multi-touch
     val activePressedButtons = remember { mutableStateListOf<Int>() }
@@ -1621,45 +1622,38 @@ private fun FaceButtonsDiamond(
         val spacingPx = 40f * density
         val touchRadiusPx = 35f * density // Proximity radius covering multi-button thumb presses
 
-        val topCenter = Offset(centerPx, centerPx - spacingPx)
-        val rightCenter = Offset(centerPx + spacingPx, centerPx)
-        val bottomCenter = Offset(centerPx, centerPx + spacingPx)
-        val leftCenter = Offset(centerPx - spacingPx, centerPx)
-
         val buttonCenters = listOf(
-            config.faceTop.mappingId to topCenter,
-            config.faceRight.mappingId to rightCenter,
-            config.faceBottom.mappingId to bottomCenter,
-            config.faceLeft.mappingId to leftCenter
+            FaceButtonCenter(config.faceTop.mappingId, centerPx, centerPx - spacingPx),
+            FaceButtonCenter(config.faceRight.mappingId, centerPx + spacingPx, centerPx),
+            FaceButtonCenter(config.faceBottom.mappingId, centerPx, centerPx + spacingPx),
+            FaceButtonCenter(config.faceLeft.mappingId, centerPx - spacingPx, centerPx)
         )
 
+        // One pointer can only press its nearest face button. The old code pressed
+        // every button within 35 dp, so a thumb resting between two 48 dp caps
+        // emitted an A+B style combination that many games ignore.
         val newlyActive = mutableSetOf<Int>()
         for (pos in pointerPositions) {
-            for ((mappingId, btnCenter) in buttonCenters) {
-                val dx = pos.x - btnCenter.x
-                val dy = pos.y - btnCenter.y
-                val dist = sqrt(dx * dx + dy * dy)
-                if (dist <= touchRadiusPx) {
-                    newlyActive.add(mappingId)
-                }
-            }
+            nearestFaceButton(
+                x = pos.x,
+                y = pos.y,
+                centers = buttonCenters,
+                maxDistance = touchRadiusPx,
+            )?.let { newlyActive.add(it) }
         }
 
         // Press newly touched buttons
         for (mappingId in newlyActive) {
             if (!activePressedButtons.contains(mappingId)) {
                 activePressedButtons.add(mappingId)
-                onPress(mappingId)
+                currentOnPress(mappingId)
             }
         }
 
         // Release buttons no longer under any active finger
-        val toRemove = mutableListOf<Int>()
-        for (mappingId in activePressedButtons) {
-            if (!newlyActive.contains(mappingId)) {
-                toRemove.add(mappingId)
-                onRelease(mappingId)
-            }
+        val toRemove = activePressedButtons.filterNot { newlyActive.contains(it) }
+        for (mappingId in toRemove) {
+            currentOnRelease(mappingId)
         }
         activePressedButtons.removeAll(toRemove.toSet())
     }
@@ -1667,39 +1661,48 @@ private fun FaceButtonsDiamond(
     Box(
         modifier = modifier
             .size(134.dp)
-            .pointerInput(Unit) {
+            .pointerInput(config.id, density) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     val activePositions = mutableMapOf<PointerId, Offset>()
                     activePositions[down.id] = down.position
-                    updateProximityPresses(activePositions.values.toList(), size.width.toFloat())
+                    try {
+                        updateProximityPresses(
+                            activePositions.values.toList(),
+                            size.width.toFloat(),
+                        )
 
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        for (change in event.changes) {
-                            if (change.pressed) {
-                                activePositions[change.id] = change.position
-                            } else {
-                                activePositions.remove(change.id)
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            for (change in event.changes) {
+                                if (change.pressed) {
+                                    activePositions[change.id] = change.position
+                                } else {
+                                    activePositions.remove(change.id)
+                                }
                             }
+                            if (activePositions.isEmpty()) break
+                            updateProximityPresses(
+                                activePositions.values.toList(),
+                                size.width.toFloat(),
+                            )
                         }
-                        if (activePositions.isEmpty()) {
-                            for (id in activePressedButtons.toList()) {
-                                onRelease(id)
-                            }
-                            activePressedButtons.clear()
-                            break
+                    } finally {
+                        // A cancelled gesture must not leave a face button held on
+                        // the host; release every button this gesture activated.
+                        for (mappingId in activePressedButtons.toList()) {
+                            currentOnRelease(mappingId)
                         }
-                        updateProximityPresses(activePositions.values.toList(), size.width.toFloat())
+                        activePressedButtons.clear()
                     }
                 }
             },
         contentAlignment = Alignment.Center
     ) {
-        GamepadFaceButton(config.faceTop, isXboxStyle, onPress, onRelease, Modifier.offset(y = -spacing), externalIsPressed = activePressedButtons.contains(config.faceTop.mappingId))
-        GamepadFaceButton(config.faceRight, isXboxStyle, onPress, onRelease, Modifier.offset(x = spacing), externalIsPressed = activePressedButtons.contains(config.faceRight.mappingId))
-        GamepadFaceButton(config.faceBottom, isXboxStyle, onPress, onRelease, Modifier.offset(y = spacing), externalIsPressed = activePressedButtons.contains(config.faceBottom.mappingId))
-        GamepadFaceButton(config.faceLeft, isXboxStyle, onPress, onRelease, Modifier.offset(x = -spacing), externalIsPressed = activePressedButtons.contains(config.faceLeft.mappingId))
+        GamepadFaceButton(config.faceTop, isXboxStyle, Modifier.offset(y = -spacing), externalIsPressed = activePressedButtons.contains(config.faceTop.mappingId))
+        GamepadFaceButton(config.faceRight, isXboxStyle, Modifier.offset(x = spacing), externalIsPressed = activePressedButtons.contains(config.faceRight.mappingId))
+        GamepadFaceButton(config.faceBottom, isXboxStyle, Modifier.offset(y = spacing), externalIsPressed = activePressedButtons.contains(config.faceBottom.mappingId))
+        GamepadFaceButton(config.faceLeft, isXboxStyle, Modifier.offset(x = -spacing), externalIsPressed = activePressedButtons.contains(config.faceLeft.mappingId))
     }
 }
 
@@ -2348,27 +2351,32 @@ private fun GamepadAnalogStick(
 
                         updateStickOffset(down.position)
 
-                        while (true) {
-                            val event = awaitPointerEvent()
-                            val change = event.changes.firstOrNull { it.id == pointerId } ?: break
+                        try {
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull { it.id == pointerId } ?: break
 
-                            if (!change.pressed) {
-                                val dragDistance = sqrt((change.position.x - down.position.x) * (change.position.x - down.position.x) + 
-                                                        (change.position.y - down.position.y) * (change.position.y - down.position.y))
+                                if (!change.pressed) {
+                                    val dragDistance = sqrt((change.position.x - down.position.x) * (change.position.x - down.position.x) + 
+                                                            (change.position.y - down.position.y) * (change.position.y - down.position.y))
 
-                                if (dragDistance < tapSlopPx && System.currentTimeMillis() - downTime < 250) {
-                                    if (!currentIsHeld) {
-                                        currentOnStickClick()
+                                    if (dragDistance < tapSlopPx && System.currentTimeMillis() - downTime < 250) {
+                                        if (!currentIsHeld) {
+                                            currentOnStickClick()
+                                        }
                                     }
+                                    break
                                 }
-                                stickOffsetX = 0f
-                                stickOffsetY = 0f
-                                currentOnMove(0f, 0f)
-                                break
-                            }
 
-                            change.consume()
-                            updateStickOffset(change.position)
+                                change.consume()
+                                updateStickOffset(change.position)
+                            }
+                        } finally {
+                            // Re-center after a normal lift or an interrupted gesture.
+                            // Without this the host keeps the last stick vector forever.
+                            stickOffsetX = 0f
+                            stickOffsetY = 0f
+                            currentOnMove(0f, 0f)
                         }
                     }
                 },
@@ -2562,29 +2570,34 @@ private fun GamepadDpad(
                         size.width.toFloat(),
                         size.height.toFloat(),
                     )
-                    activeDirection = currentBit
-                    currentOnDpadChange(currentBit)
+                    var lastDirection = currentBit
+                    try {
+                        activeDirection = currentBit
+                        currentOnDpadChange(currentBit)
 
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        val change = event.changes.firstOrNull { it.id == targetPointerId } ?: break
-                        if (!change.pressed) {
-                            activeDirection = 0
-                            currentOnDpadChange(0)
-                            break
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == targetPointerId } ?: break
+                            if (!change.pressed) break
+                            change.consume()
+                            val newBit = determineDpadBit(
+                                change.position.x,
+                                change.position.y,
+                                size.width.toFloat(),
+                                size.height.toFloat(),
+                            )
+                            if (newBit != currentBit) {
+                                currentBit = newBit
+                                lastDirection = currentBit
+                                activeDirection = currentBit
+                                currentOnDpadChange(currentBit)
+                            }
                         }
-                        change.consume()
-                        val newBit = determineDpadBit(
-                            change.position.x,
-                            change.position.y,
-                            size.width.toFloat(),
-                            size.height.toFloat(),
-                        )
-                        if (newBit != currentBit) {
-                            currentBit = newBit
-                            activeDirection = currentBit
-                            currentOnDpadChange(currentBit)
-                        }
+                    } finally {
+                        // Always return the hat to neutral, including when Android
+                        // cancels the pointer stream instead of sending ACTION_UP.
+                        activeDirection = 0
+                        if (lastDirection != 0) currentOnDpadChange(0)
                     }
                 }
             }
