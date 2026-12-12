@@ -83,6 +83,10 @@ This project is licensed under the [AGPL-3.0](LICENSE).
 
 * **[kbsim](https://github.com/tplai/kbsim)**: Part of mechanical switch audio assets are sourced from [kbs.im](https://kbs.im).
 
+## Translation contributions
+
+Help improve existing translations or add another language using the [translation guide](docs/TRANSLATING.md).
+
 ## Contributors
 
 <a href="https://github.com/arnav-kr/Bluke/graphs/contributors">

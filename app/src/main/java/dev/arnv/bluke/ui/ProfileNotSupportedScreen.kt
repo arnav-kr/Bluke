@@ -1,5 +1,7 @@
 package dev.arnv.bluke.ui
 
+import androidx.compose.ui.res.stringResource
+import dev.arnv.bluke.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -33,6 +35,7 @@ internal fun ProfileNotSupportedScreen(
     onEnableBluetooth: () -> Unit,
     onRetry: () -> Unit
 ) {
+    val resourceContext = androidx.compose.ui.platform.LocalContext.current
     Column(
         modifier = Modifier.fillMaxSize().padding(32.dp),
         verticalArrangement = Arrangement.Center,
@@ -51,10 +54,10 @@ internal fun ProfileNotSupportedScreen(
         Spacer(Modifier.height(24.dp))
         Text(
             text = when (bluetoothState) {
-                is BluetoothState.CheckingCapabilities -> "Checking compatibility"
-                is BluetoothState.Unsupported -> "Bluetooth Not Supported"
-                is BluetoothState.ProfileNotSupported -> "Device Not Compatible"
-                else -> "Bluetooth is Off"
+                is BluetoothState.CheckingCapabilities -> resourceContext.getString(R.string.ui_checking_compatibility)
+                is BluetoothState.Unsupported -> resourceContext.getString(R.string.ui_bluetooth_not_supported)
+                is BluetoothState.ProfileNotSupported -> resourceContext.getString(R.string.ui_device_not_compatible)
+                else -> resourceContext.getString(R.string.ui_bluetooth_is_off)
             },
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
@@ -64,21 +67,21 @@ internal fun ProfileNotSupportedScreen(
         Spacer(Modifier.height(12.dp))
         if (bluetoothState is BluetoothState.CheckingCapabilities) {
             Text(
-                text = "Verifying that this phone's firmware provides the Bluetooth HID Device role. This can take a few seconds.",
+                text = resourceContext.getString(R.string.ui_verifying_that_this_phone_s_firmware_provides_the_bluetooth_hid_device_r),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
             )
         } else if (bluetoothState is BluetoothState.ProfileNotSupported) {
             Text(
-                text = "Bluke could not access the Bluetooth HID Device role after repeated attempts. This device's firmware may omit or disable the role required for keyboard, mouse, and gamepad output.",
+                text = resourceContext.getString(R.string.ui_bluke_could_not_access_the_bluetooth_hid_device_role_after_repeated_atte),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                text = "Compatibility depends on the exact firmware, not just the phone brand or model. Restart Bluetooth and retry before treating the device as unsupported.",
+                text = resourceContext.getString(R.string.ui_compatibility_depends_on_the_exact_firmware_not_just_the_phone_brand_or_),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.error,
                 textAlign = TextAlign.Center
@@ -86,8 +89,8 @@ internal fun ProfileNotSupportedScreen(
         } else {
             Text(
                 text = when (bluetoothState) {
-                    is BluetoothState.Unsupported -> "This device does not have Bluetooth hardware."
-                    else -> "Please enable Bluetooth to connect devices."
+                    is BluetoothState.Unsupported -> resourceContext.getString(R.string.ui_this_device_does_not_have_bluetooth_hardware)
+                    else -> resourceContext.getString(R.string.ui_please_enable_bluetooth_to_connect_devices)
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -102,13 +105,13 @@ internal fun ProfileNotSupportedScreen(
                 onClick = onEnableBluetooth,
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
             ) {
-                Text("Turn On Bluetooth")
+                Text(stringResource(R.string.ui_turn_on_bluetooth))
             }
         } else if (bluetoothState is BluetoothState.ProfileNotSupported) {
             OutlinedButton(onClick = onRetry) {
                 Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Retry")
+                Text(stringResource(R.string.ui_retry))
             }
         }
     }

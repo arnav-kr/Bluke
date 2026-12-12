@@ -1,7 +1,7 @@
 package dev.arnv.bluke
 
+import androidx.compose.ui.res.stringResource
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -36,6 +36,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Surface
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
@@ -69,7 +70,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-class SoundPacksActivity : ComponentActivity() {
+class SoundPacksActivity : BlukeActivity() {
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -77,6 +78,7 @@ class SoundPacksActivity : ComponentActivity() {
         val preferences = getSharedPreferences("app_prefs", MODE_PRIVATE)
 
         setContent {
+            val resourceContext = androidx.compose.ui.platform.LocalContext.current
             MyApplicationTheme {
                 var packs by remember { mutableStateOf(repository.listPacks()) }
                 val initialProfileIds = remember {
@@ -97,6 +99,7 @@ class SoundPacksActivity : ComponentActivity() {
                 }
                 var importing by remember { mutableStateOf(false) }
                 var pendingDeletion by remember { mutableStateOf<CustomSoundPack?>(null) }
+                val context = LocalContext.current
                 val scope = rememberCoroutineScope()
                 val snackbarHostState = remember { SnackbarHostState() }
 
@@ -126,7 +129,7 @@ class SoundPacksActivity : ComponentActivity() {
                         scope.launch {
                             val result = withContext(Dispatchers.IO) {
                                 contentResolver.openInputStream(uri)?.use(repository::importZip)
-                                    ?: SoundPackImportResult.Failure("Could not read the selected file.")
+                                    ?: SoundPackImportResult.Failure(resourceContext.getString(R.string.ui_could_not_read_the_selected_file))
                             }
                             importing = false
                             when (result) {
@@ -135,10 +138,10 @@ class SoundPacksActivity : ComponentActivity() {
                                     selectedProfileId = customSoundProfileId(result.pack.id)
                                     cycleSelection = cycleSelection + customSoundProfileId(result.pack.id)
                                     saveSoundCycleSelection(preferences, cycleSelection)
-                                    snackbarHostState.showSnackbar("Imported and selected ${result.pack.name}.")
+                                    snackbarHostState.showSnackbar(context.getString(R.string.ui_imported_and_selected_s, result.pack.name))
                                 }
                                 is SoundPackImportResult.Duplicate -> {
-                                    snackbarHostState.showSnackbar("${result.pack.name} is already imported.")
+                                    snackbarHostState.showSnackbar(context.getString(R.string.ui_s_is_already_imported, result.pack.name))
                                 }
                                 is SoundPackImportResult.Failure -> {
                                     snackbarHostState.showSnackbar(result.message)
@@ -152,8 +155,8 @@ class SoundPacksActivity : ComponentActivity() {
                 pendingDeletion?.let { pack ->
                     AlertDialog(
                         onDismissRequest = { pendingDeletion = null },
-                        title = { Text("Delete ${pack.name}?") },
-                        text = { Text("This removes the imported pack from Bluke. Built-in sounds are not affected.") },
+                        title = { Text(stringResource(R.string.ui_delete_s, pack.name)) },
+                        text = { Text(stringResource(R.string.ui_this_removes_the_imported_pack_from_bluke_built_in_sounds_are_not_affect)) },
                         confirmButton = {
                             TextButton(
                                 onClick = {
@@ -175,16 +178,16 @@ class SoundPacksActivity : ComponentActivity() {
                                             cycleSelection = nextCycle
                                             saveSoundCycleSelection(preferences, nextCycle)
                                             selectProfile(nextSelected)
-                                            snackbarHostState.showSnackbar("Deleted ${pack.name}.")
+                                            snackbarHostState.showSnackbar(context.getString(R.string.ui_deleted_s, pack.name))
                                         } else {
-                                            snackbarHostState.showSnackbar("Could not delete ${pack.name}.")
+                                            snackbarHostState.showSnackbar(context.getString(R.string.ui_could_not_delete_s, pack.name))
                                         }
                                     }
                                 },
-                            ) { Text("Delete") }
+                            ) { Text(stringResource(R.string.ui_delete)) }
                         },
                         dismissButton = {
-                            TextButton(onClick = { pendingDeletion = null }) { Text("Cancel") }
+                            TextButton(onClick = { pendingDeletion = null }) { Text(stringResource(R.string.ui_cancel)) }
                         },
                     )
                 }
@@ -193,10 +196,10 @@ class SoundPacksActivity : ComponentActivity() {
                     modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
                     topBar = {
                         LargeTopAppBar(
-                            title = { Text("Key sounds") },
+                            title = { Text(stringResource(R.string.ui_key_sounds)) },
                             navigationIcon = {
                                 IconButton(onClick = ::finish) {
-                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = resourceContext.getString(R.string.ui_back))
                                 }
                             },
                             scrollBehavior = scrollBehavior,
@@ -220,7 +223,7 @@ class SoundPacksActivity : ComponentActivity() {
                                     Icon(Icons.Default.Add, contentDescription = null)
                                 }
                             },
-                            text = { Text(if (importing) "Importing…" else "Import pack") },
+                            text = { Text(if (importing) resourceContext.getString(R.string.ui_importing) else resourceContext.getString(R.string.ui_import_pack)) },
                         )
                     },
                 ) { innerPadding ->
@@ -233,12 +236,12 @@ class SoundPacksActivity : ComponentActivity() {
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Text(
-                            "Choose one sound profile for every key press. Imported Mechvibes packs live beside Bluke's built-in switch sounds and can be reached by the keyboard toolbar cycle.",
+                            resourceContext.getString(R.string.ui_choose_one_sound_profile_for_every_key_press_imported_mechvibes_packs_li),
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Text(
-                            "Sound profiles",
+                            resourceContext.getString(R.string.ui_sound_profiles),
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.primary,
                         )
@@ -278,7 +281,7 @@ class SoundPacksActivity : ComponentActivity() {
                         }
                         if (packs.isEmpty()) {
                             Text(
-                                "Imported packs will appear in this same list.",
+                                resourceContext.getString(R.string.ui_imported_packs_will_appear_in_this_same_list),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -322,6 +325,7 @@ private fun SoundProfileChoice(
     onSelect: () -> Unit,
     onCycleToggle: () -> Unit,
 ) {
+    val resourceContext = androidx.compose.ui.platform.LocalContext.current
     Surface(
         onClick = onSelect,
         modifier = Modifier.fillMaxWidth(),
@@ -367,7 +371,7 @@ private fun SoundProfileChoice(
                 )
             }
             if (selected) {
-                Icon(Icons.Default.Check, contentDescription = "Selected")
+                Icon(Icons.Default.Check, contentDescription = resourceContext.getString(R.string.ui_selected))
             }
             Checkbox(
                 checked = includedInCycle,
@@ -376,7 +380,7 @@ private fun SoundProfileChoice(
             )
             if (onDelete != null) {
                 IconButton(onClick = onDelete) {
-                    Icon(Icons.Default.Delete, contentDescription = "Delete $title")
+                    Icon(Icons.Default.Delete, contentDescription = resourceContext.getString(R.string.ui_delete_named_item, title))
                 }
             }
         }

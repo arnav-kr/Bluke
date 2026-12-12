@@ -1,5 +1,7 @@
 package dev.arnv.bluke.ui
 
+import androidx.compose.ui.res.stringResource
+import dev.arnv.bluke.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -40,6 +42,7 @@ fun ImeKeyBarEditorDialog(
     onDismiss: () -> Unit,
     onSave: (List<List<String>>) -> Unit
 ) {
+    val resourceContext = androidx.compose.ui.platform.LocalContext.current
     // Edits are staged locally and only committed on Save, so Cancel genuinely discards.
     //
     // Both levels are snapshot lists: a plain MutableList inside would not be observable, so
@@ -137,11 +140,11 @@ fun ImeKeyBarEditorDialog(
                 onClick = { onSave(rows.map { it.toList() }.filter { it.isNotEmpty() }) },
                 modifier = Modifier.testTag("save_key_rows_btn")
             ) {
-                Text("Save")
+                Text(stringResource(R.string.ui_save))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.ui_cancel)) }
         }
     )
 
@@ -317,6 +320,7 @@ private fun KeyPickerDialog(
     onDismiss: () -> Unit,
     onPick: (String) -> Unit
 ) {
+    val resourceContext = androidx.compose.ui.platform.LocalContext.current
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (atRowLimit) "Row is full" else "Add a key") },
@@ -358,7 +362,7 @@ private fun KeyPickerDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Done") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.ui_done)) }
         }
     )
 }

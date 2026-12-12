@@ -1,8 +1,8 @@
 package dev.arnv.bluke
 
+import androidx.compose.ui.res.stringResource
 import android.content.Intent
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -40,11 +40,12 @@ data class LibraryData(
     val githubUrl: String
 )
 
-class LicensesActivity : ComponentActivity() {
+class LicensesActivity : BlukeActivity() {
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
+            val resourceContext = androidx.compose.ui.platform.LocalContext.current
             MyApplicationTheme {
                 val context = LocalContext.current
                 
@@ -114,10 +115,10 @@ class LicensesActivity : ComponentActivity() {
                 Scaffold(
                     topBar = {
                         TopAppBar(
-                            title = { Text("Licenses") },
+                            title = { Text(stringResource(R.string.ui_licenses)) },
                             navigationIcon = {
                                 IconButton(onClick = { finish() }) {
-                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = resourceContext.getString(R.string.ui_back))
                                 }
                             }
                         )
@@ -164,7 +165,7 @@ class LicensesActivity : ComponentActivity() {
                                                 style = MaterialTheme.typography.titleLarge,
                                                 color = MaterialTheme.colorScheme.onPrimaryContainer
                                             )
-                                            Text("This application", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f))
+                                            Text(stringResource(R.string.ui_this_application), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f))
                                         }
                                     }
                                     
@@ -180,7 +181,7 @@ class LicensesActivity : ComponentActivity() {
                                     Spacer(modifier = Modifier.height(16.dp))
                                     
                                     Text(
-                                        text = "This is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.",
+                                        text = resourceContext.getString(R.string.ui_this_is_free_software_you_can_redistribute_it_and_or_modify_it_under_the),
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onPrimaryContainer
                                     )
@@ -189,7 +190,7 @@ class LicensesActivity : ComponentActivity() {
                                     
                                     Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                                         Text(
-                                            text = "View on GitHub", 
+                                            text = resourceContext.getString(R.string.ui_view_on_github),
                                             color = MaterialTheme.colorScheme.primary, 
                                             fontWeight = FontWeight.SemiBold,
                                             modifier = Modifier.clickable {
@@ -197,7 +198,7 @@ class LicensesActivity : ComponentActivity() {
                                             }
                                         )
                                         Text(
-                                            text = "Full license text", 
+                                            text = resourceContext.getString(R.string.ui_full_license_text),
                                             color = MaterialTheme.colorScheme.primary, 
                                             fontWeight = FontWeight.SemiBold,
                                             modifier = Modifier.clickable {
@@ -210,13 +211,13 @@ class LicensesActivity : ComponentActivity() {
 
                             // Third-party libraries header
                             Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-                                Text("Third-party libraries", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                                Text(stringResource(R.string.ui_third_party_libraries), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Icon(Icons.AutoMirrored.Filled.List, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
-                                        text = "${filteredLibraries.size} libraries detected", 
+                                        text = resourceContext.getString(R.string.ui_d_libraries_detected, filteredLibraries.size),
                                         style = MaterialTheme.typography.bodyMedium, 
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -230,7 +231,7 @@ class LicensesActivity : ComponentActivity() {
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 16.dp),
-                                placeholder = { Text("Search libraries, authors, licenses...") },
+                                placeholder = { Text(stringResource(R.string.ui_search_libraries_authors_licenses)) },
                                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                                 shape = RoundedCornerShape(24.dp),
                                 singleLine = true,
@@ -293,7 +294,7 @@ class LicensesActivity : ComponentActivity() {
                                                 }
                                                 Icon(
                                                     imageVector = if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                                                    contentDescription = if (isExpanded) "Collapse" else "Expand",
+                                                    contentDescription = if (isExpanded) resourceContext.getString(R.string.ui_collapse) else resourceContext.getString(R.string.ui_expand),
                                                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                                                 )
                                             }
@@ -303,15 +304,15 @@ class LicensesActivity : ComponentActivity() {
                                                 HorizontalDivider(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.12f))
                                                 Spacer(modifier = Modifier.height(12.dp))
                                                 
-                                                Text(text = "ARTIFACT ID", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                                Text(text = stringResource(R.string.ui_artifact_id), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                                                 Text(text = lib.artifactId, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
                                                 Spacer(modifier = Modifier.height(8.dp))
                                                 
-                                                Text(text = "DEVELOPER", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                                Text(text = stringResource(R.string.ui_developer_badge), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                                                 Text(text = lib.author, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
                                                 Spacer(modifier = Modifier.height(8.dp))
                                                 
-                                                Text(text = "LICENSE", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                                Text(text = stringResource(R.string.ui_license), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                                                 Text(text = lib.license, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
                                                 Spacer(modifier = Modifier.height(12.dp))
                                                 
@@ -322,7 +323,7 @@ class LicensesActivity : ComponentActivity() {
                                                     TextButton(onClick = {
                                                         context.startActivity(Intent(Intent.ACTION_VIEW, lib.githubUrl.toUri()))
                                                     }) {
-                                                        Text("View on GitHub")
+                                                        Text(stringResource(R.string.ui_view_on_github))
                                                     }
                                                     Spacer(modifier = Modifier.width(8.dp))
                                                     TextButton(onClick = {
@@ -336,7 +337,7 @@ class LicensesActivity : ComponentActivity() {
                                                         }
                                                         context.startActivity(Intent(Intent.ACTION_VIEW, licenseUrl.toUri()))
                                                     }) {
-                                                        Text("Full license text")
+                                                        Text(stringResource(R.string.ui_full_license_text))
                                                     }
                                                 }
                                             }

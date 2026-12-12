@@ -1,5 +1,7 @@
 package dev.arnv.bluke.ui
 
+import androidx.compose.ui.res.stringResource
+import dev.arnv.bluke.R
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
@@ -82,6 +84,7 @@ fun PhoneKeyboardView(
     /** Lets go of every key and modifier on the host. */
     releaseAll: () -> Unit,
 ) {
+    val resourceContext = androidx.compose.ui.platform.LocalContext.current
     val context = LocalContext.current
     val view = LocalView.current
 
@@ -155,7 +158,7 @@ fun PhoneKeyboardView(
         pendingStrokes = 0
         // The last stroke out may have been a press whose release was just dropped.
         releaseAll()
-        statusNotice = "Stopped - the rest was not sent"
+        statusNotice = resourceContext.getString(R.string.ui_stopped_the_rest_was_not_sent)
     }
 
     // Leaving the app mid-send must not keep typing into the host where nobody is watching.
@@ -196,7 +199,7 @@ fun PhoneKeyboardView(
             clip.getItemAt(0).coerceToText(context).toString()
         } else ""
         if (text.isEmpty()) {
-            statusNotice = "Clipboard is empty"
+            statusNotice = resourceContext.getString(R.string.ui_clipboard_is_empty)
             return
         }
         // Typed as plain text: a modifier latched for the next key should not turn a pasted
@@ -205,7 +208,7 @@ fun PhoneKeyboardView(
         translation.events.forEach { enqueue(it.keyCode to it.isPress) }
         echo.pasted(text)
         latchRevision++
-        statusNotice = "Typing ${text.length} characters from the clipboard"
+        statusNotice = resourceContext.getString(R.string.ui_typing_1_d_characters_from_the_clipboard, text.length)
         droppedNotice = translation.droppedChars.takeIf { it.isNotEmpty() }
     }
 
@@ -274,9 +277,9 @@ fun PhoneKeyboardView(
                 inputView.hideKeyboard()
                 onClose()
             }) {
-                Icon(Icons.Default.Close, "Close", tint = Color.White, modifier = Modifier.size(12.dp))
+                Icon(Icons.Default.Close, resourceContext.getString(R.string.ui_close), tint = Color.White, modifier = Modifier.size(12.dp))
                 Spacer(Modifier.width(4.dp))
-                Text("Close", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.ui_close), color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }
             ToolbarPill(
                 onClick = {
@@ -289,10 +292,10 @@ fun PhoneKeyboardView(
                     context.startActivity(Intent(context, QuickCycleActivity::class.java))
                 },
             ) {
-                Icon(Icons.Default.PhoneAndroid, "Switch mode", tint = Color.White, modifier = Modifier.size(12.dp))
+                Icon(Icons.Default.PhoneAndroid, resourceContext.getString(R.string.ui_switch_mode_action), tint = Color.White, modifier = Modifier.size(12.dp))
                 Spacer(Modifier.width(4.dp))
                 Text(
-                    InputMode.PHONE_KEYBOARD.displayName,
+                    resourceContext.getString(R.string.ui_phone_keyboard),
                     color = Color.White,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
@@ -305,12 +308,12 @@ fun PhoneKeyboardView(
             }) {
                 Icon(
                     Icons.Default.ContentPaste,
-                    "Type the clipboard on the host",
+                    resourceContext.getString(R.string.ui_type_the_clipboard_on_the_host),
                     tint = Color.White,
                     modifier = Modifier.size(12.dp).testTag("phone_keyboard_paste"),
                 )
                 Spacer(Modifier.width(4.dp))
-                Text("Paste", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.ui_paste), color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }
             ToolbarPill(onClick = {
                 isSoundEnabled = !isSoundEnabled
@@ -319,7 +322,7 @@ fun PhoneKeyboardView(
             }) {
                 Icon(
                     if (isSoundEnabled) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff,
-                    if (isSoundEnabled) "Key sounds on" else "Key sounds off",
+                    if (isSoundEnabled) resourceContext.getString(R.string.ui_key_sounds_on) else resourceContext.getString(R.string.ui_key_sounds_off),
                     tint = Color.White.copy(alpha = if (isSoundEnabled) 1f else 0.5f),
                     modifier = Modifier.size(14.dp).testTag("phone_keyboard_sound_toggle"),
                 )
@@ -331,13 +334,13 @@ fun PhoneKeyboardView(
             }) {
                 Icon(
                     Icons.Default.Vibration,
-                    if (isVibrationEnabled) "Vibration on" else "Vibration off",
+                    if (isVibrationEnabled) resourceContext.getString(R.string.ui_vibration_on) else resourceContext.getString(R.string.ui_vibration_off),
                     tint = Color.White.copy(alpha = if (isVibrationEnabled) 1f else 0.5f),
                     modifier = Modifier.size(14.dp).testTag("phone_keyboard_vibration_toggle"),
                 )
             }
             ToolbarPill(onClick = { inputView.showKeyboard() }) {
-                Icon(Icons.Default.Keyboard, "Show keyboard", tint = Color.White, modifier = Modifier.size(14.dp))
+                Icon(Icons.Default.Keyboard, resourceContext.getString(R.string.ui_show_keyboard), tint = Color.White, modifier = Modifier.size(14.dp))
             }
         }
 
@@ -364,17 +367,17 @@ fun PhoneKeyboardView(
                 KeystrokeEchoLine(echoEntries)
                 Text(
                     text = if (isConnected) {
-                        "Typing straight into the host as ${hostLayout.displayName}" +
+                        resourceContext.getString(R.string.ui_typing_straight_into_the_host_as_1_s, hostLayout.displayName) +
                             if (unicodeMode != UnicodeEntry.UnicodeEntryMode.OFF) " + ${unicodeMode.displayName}" else ""
                     } else {
-                        "Not connected - nothing is being sent"
+                        resourceContext.getString(R.string.ui_not_connected_nothing_is_being_sent)
                     },
                     color = Color.White.copy(alpha = 0.7f),
                     fontSize = 12.sp,
                     textAlign = TextAlign.Center,
                 )
                 Text(
-                    text = "Watch the host's screen. Tap here if the keyboard goes away.",
+                    text = resourceContext.getString(R.string.ui_watch_the_host_s_screen_tap_here_if_the_keyboard_goes_away),
                     color = Color.White.copy(alpha = 0.45f),
                     fontSize = 11.sp,
                     textAlign = TextAlign.Center,
@@ -383,7 +386,7 @@ fun PhoneKeyboardView(
                     // Some keyboards still compose a word before committing it; show it so the
                     // wait before it reaches the host does not look like a dropped keystroke.
                     Text(
-                        text = "Composing: $composing",
+                        text = resourceContext.getString(R.string.ui_composing_1_s, composing),
                         color = MaterialTheme.colorScheme.primary,
                         fontSize = 12.sp,
                         modifier = Modifier.testTag("phone_keyboard_composing"),
@@ -459,6 +462,7 @@ fun PhoneKeyboardView(
  */
 @Composable
 private fun SendProgress(pending: () -> Int, onStop: () -> Unit) {
+    val resourceContext = androidx.compose.ui.platform.LocalContext.current
     val left = pending()
     if (left <= SHOW_PROGRESS_STROKES) return
     Row(
@@ -466,14 +470,14 @@ private fun SendProgress(pending: () -> Int, onStop: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
-            text = "Sending - $left keystrokes to go",
+            text = resourceContext.getString(R.string.ui_sending_1_d_keystrokes_to_go, left),
             color = MaterialTheme.colorScheme.primary,
             fontSize = 11.sp,
             modifier = Modifier.testTag("phone_keyboard_send_progress"),
         )
         ToolbarPill(onClick = onStop) {
             Text(
-                "Stop",
+                resourceContext.getString(R.string.ui_stop),
                 color = Color.White,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,

@@ -1,5 +1,7 @@
 package dev.arnv.bluke.bluetooth
 
+import dev.arnv.bluke.R
+
 internal const val GAMEPAD_HAT_NEUTRAL = 0x0F
 internal const val GAMEPAD_DPAD_MODE_PREFERENCE = "gamepad_dpad_output_mode"
 internal const val GAMEPAD_DPAD_FIRST_BUTTON_INDEX = 12
@@ -19,6 +21,20 @@ internal enum class GamepadDpadOutputMode(
     NATIVE_HAT("native_hat", "Native", "Windows/Linux games · standard HID hat"),
     ANDROID("android", "Android", "Android games · Z/Rz right stick, Android buttons and HID hat. Switches live without reconnecting."),
     WEB_BUTTONS("web_buttons", "Web", "Browser games · D-pad buttons 12–15");
+
+    val labelResource: Int
+        get() = when (this) {
+            NATIVE_HAT -> R.string.ui_native
+            ANDROID -> R.string.ui_android
+            WEB_BUTTONS -> R.string.ui_web
+        }
+
+    val descriptionResource: Int
+        get() = when (this) {
+            NATIVE_HAT -> R.string.ui_windows_linux_games_standard_hid_hat
+            ANDROID -> R.string.ui_android_games_z_rz_right_stick_android_buttons_and_hid_hat_switches_live
+            WEB_BUTTONS -> R.string.ui_browser_games_d_pad_buttons_12_15
+        }
 
     fun next(): GamepadDpadOutputMode = entries[(ordinal + 1) % entries.size]
 

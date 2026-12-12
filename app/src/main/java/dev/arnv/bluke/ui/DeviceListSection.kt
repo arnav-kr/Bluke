@@ -1,5 +1,6 @@
 package dev.arnv.bluke.ui
 
+import dev.arnv.bluke.R
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothDevice
 import androidx.compose.foundation.clickable
@@ -45,11 +46,12 @@ internal fun LazyListScope.DeviceListSection(
     val currentlyConnectedState = connectedDevice
     if (currentlyConnectedState != null) {
         item {
+            val resourceContext = androidx.compose.ui.platform.LocalContext.current
             Column(modifier = Modifier.fillMaxWidth()) {
-                SectionTitle("ACTIVE CONNECTION")
+                SectionTitle(resourceContext.getString(R.string.ui_active_connection))
                 val deviceMessage = if ((currentlyConnectedState.name != null && statusMessage.contains(currentlyConnectedState.name)) || bluetoothState is BluetoothState.Connected) statusMessage else null
                 DeviceRow(
-                    name = currentlyConnectedState.name ?: "Unknown Host",
+                    name = currentlyConnectedState.name ?: resourceContext.getString(R.string.ui_unknown_host),
                     address = currentlyConnectedState.address,
                     showAddress = showMacAddress,
                     isConnected = true,
@@ -67,10 +69,11 @@ internal fun LazyListScope.DeviceListSection(
         }
         if (activeDeviceAttempt != null && statusMessage.isNotEmpty() && statusMessage != "Disconnected") {
             item {
+                val resourceContext = androidx.compose.ui.platform.LocalContext.current
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    SectionTitle("ACTIVE CONNECTION")
+                    SectionTitle(resourceContext.getString(R.string.ui_active_connection))
                     DeviceRow(
-                        name = activeDeviceAttempt.name ?: "Unknown Host",
+                        name = activeDeviceAttempt.name ?: resourceContext.getString(R.string.ui_unknown_host),
                         address = activeDeviceAttempt.address,
                         showAddress = showMacAddress,
                         isConnected = false,
@@ -94,8 +97,9 @@ internal fun LazyListScope.DeviceListSection(
     }
     if (idleBonded.isNotEmpty()) {
         item {
+            val resourceContext = androidx.compose.ui.platform.LocalContext.current
             Column(modifier = Modifier.fillMaxWidth()) {
-                CollapsibleSectionHeader("PAIRED DEVICES", "${idleBonded.size} devices", isPairedExpanded) {
+                CollapsibleSectionHeader(resourceContext.getString(R.string.ui_paired_devices), resourceContext.getString(R.string.ui_d_devices, idleBonded.size), isPairedExpanded) {
                     onPairedExpandedChange(!isPairedExpanded)
                 }
                 if (isPairedExpanded) {
@@ -103,7 +107,7 @@ internal fun LazyListScope.DeviceListSection(
                         idleBonded.forEachIndexed { index, device ->
                             val deviceMsg = if (device.address == connectionTargetAddress) statusMessage else null
                             DeviceRow(
-                                name = device.name ?: "Unknown Host",
+                                name = device.name ?: resourceContext.getString(R.string.ui_unknown_host),
                                 address = device.address,
                                 showAddress = showMacAddress,
                                 isConnected = false,
@@ -120,8 +124,9 @@ internal fun LazyListScope.DeviceListSection(
         }
     } else if (bondedDevices.isEmpty()) {
         item {
+            val resourceContext = androidx.compose.ui.platform.LocalContext.current
             Column(modifier = Modifier.fillMaxWidth()) {
-                SectionTitle("PAIRED DEVICES")
+                SectionTitle(resourceContext.getString(R.string.ui_paired_devices))
                 Text(
                     text = "No paired devices yet.",
                     style = MaterialTheme.typography.bodyMedium,
@@ -140,8 +145,9 @@ internal fun LazyListScope.DeviceListSection(
     }
     if (nonBondedDevices.isNotEmpty() || isScanning) {
         item {
+            val resourceContext = androidx.compose.ui.platform.LocalContext.current
             Column(modifier = Modifier.fillMaxWidth()) {
-                CollapsibleSectionHeader("DISCOVERED DEVICES", "${nonBondedDevices.size} found", isDiscoveredExpanded) {
+                CollapsibleSectionHeader(resourceContext.getString(R.string.ui_discovered_devices), resourceContext.getString(R.string.ui_d_found, nonBondedDevices.size), isDiscoveredExpanded) {
                     onDiscoveredExpandedChange(!isDiscoveredExpanded)
                 }
                 if (isDiscoveredExpanded) {

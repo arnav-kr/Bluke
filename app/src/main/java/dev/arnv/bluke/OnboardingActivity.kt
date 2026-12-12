@@ -7,7 +7,6 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
-import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -49,7 +48,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
 
-class OnboardingActivity : ComponentActivity() {
+class OnboardingActivity : BlukeActivity() {
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -132,6 +131,7 @@ fun OnboardingScreen(
     checkPermissions: () -> Boolean,
     openSettings: () -> Unit
 ) {
+    val resourceContext = androidx.compose.ui.platform.LocalContext.current
     val pagerState = rememberPagerState(pageCount = { 3 })
     val scope = rememberCoroutineScope()
     
@@ -208,9 +208,9 @@ fun OnboardingScreen(
                     }
 
                     val buttonText = when (pagerState.currentPage) {
-                        0 -> "Let's Start"
-                        1 -> if (permissionsGranted) "Continue" else "Grant Permissions"
-                        else -> if (timer > 0) "Let's go (${timer}s)" else "Let's go"
+                        0 -> resourceContext.getString(R.string.ui_let_s_start)
+                        1 -> if (permissionsGranted) resourceContext.getString(R.string.ui_continue) else resourceContext.getString(R.string.ui_grant_permissions)
+                        else -> if (timer > 0) resourceContext.getString(R.string.ui_let_s_go_ds, timer) else resourceContext.getString(R.string.ui_let_s_go)
                     }
                     val isEnabled = when (pagerState.currentPage) {
                         0 -> true
@@ -262,6 +262,7 @@ fun OnboardingScreen(
 
 @Composable
 fun WelcomePage() {
+    val resourceContext = androidx.compose.ui.platform.LocalContext.current
     val cookieShape = getCookieShape(7)
 
     Column(
@@ -292,7 +293,7 @@ fun WelcomePage() {
         )
         Spacer(Modifier.height(16.dp))
         Text(
-            "Turn your Android device into a completely wireless Bluetooth keyboard for your PC, Mac, or Smart TV.",
+            resourceContext.getString(R.string.ui_turn_your_android_device_into_a_completely_wireless_bluetooth_keyboard_f),
             style = MaterialTheme.typography.bodyLarge,
             textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -302,6 +303,7 @@ fun WelcomePage() {
 
 @Composable
 fun PermissionsPage(isGranted: Boolean, attempts: Int, openSettings: () -> Unit) {
+    val resourceContext = androidx.compose.ui.platform.LocalContext.current
     val context = LocalContext.current
     val hasLocation = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED || ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
     val hasBluetooth = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -318,14 +320,14 @@ fun PermissionsPage(isGranted: Boolean, attempts: Int, openSettings: () -> Unit)
         verticalArrangement = Arrangement.Center
     ) {
         Text(
-            "Permissions Needed",
+            resourceContext.getString(R.string.ui_permissions_needed),
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.primary
         )
         Spacer(Modifier.height(16.dp))
         Text(
-            "To act as a keyboard and connect to your devices, we need the following permissions.",
+            resourceContext.getString(R.string.ui_to_act_as_a_keyboard_and_connect_to_your_devices_we_need_the_following_p),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -345,8 +347,8 @@ fun PermissionsPage(isGranted: Boolean, attempts: Int, openSettings: () -> Unit)
                     Icon(Icons.Default.Bluetooth, null, tint = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.width(16.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Bluetooth", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-                        Text("Connect to devices as a keyboard.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.ui_bluetooth), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                        Text(stringResource(R.string.ui_connect_to_devices_as_a_keyboard), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     if (hasBluetooth) {
                         Icon(Icons.Default.Check, null, tint = MaterialTheme.colorScheme.primary)
@@ -364,8 +366,8 @@ fun PermissionsPage(isGranted: Boolean, attempts: Int, openSettings: () -> Unit)
                     Icon(Icons.Default.LocationOn, null, tint = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.width(16.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Location", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-                        Text("Required by Android to scan for Bluetooth devices.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.ui_location), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                        Text(stringResource(R.string.ui_required_by_android_to_scan_for_bluetooth_devices), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     if (hasLocation) {
                         Icon(Icons.Default.Check, null, tint = MaterialTheme.colorScheme.primary)
@@ -385,7 +387,7 @@ fun PermissionsPage(isGranted: Boolean, attempts: Int, openSettings: () -> Unit)
                     Row(Modifier.padding(16.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.Check, null, tint = MaterialTheme.colorScheme.onTertiaryContainer)
                         Spacer(Modifier.width(16.dp))
-                        Text("All permissions granted!", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onTertiaryContainer)
+                        Text(stringResource(R.string.ui_all_permissions_granted), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onTertiaryContainer)
                     }
                 }
             } else if (attempts > 0) {
@@ -397,13 +399,13 @@ fun PermissionsPage(isGranted: Boolean, attempts: Int, openSettings: () -> Unit)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.Warning, null, tint = MaterialTheme.colorScheme.onErrorContainer)
                             Spacer(Modifier.width(16.dp))
-                            Text("Permissions missing", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onErrorContainer)
+                            Text(stringResource(R.string.ui_permissions_missing), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onErrorContainer)
                         }
                         Spacer(Modifier.height(8.dp))
-                        Text("If you denied prompts, you might need to enable them in settings.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onErrorContainer)
+                        Text(stringResource(R.string.ui_if_you_denied_prompts_you_might_need_to_enable_them_in_settings), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onErrorContainer)
                         Spacer(Modifier.height(8.dp))
                         TextButton(onClick = openSettings) {
-                            Text("Open Settings", color = MaterialTheme.colorScheme.onErrorContainer)
+                            Text(stringResource(R.string.ui_open_settings), color = MaterialTheme.colorScheme.onErrorContainer)
                         }
                     }
                 }
@@ -414,6 +416,7 @@ fun PermissionsPage(isGranted: Boolean, attempts: Int, openSettings: () -> Unit)
 
 @Composable
 fun ConnectionGuidePage() {
+    val resourceContext = androidx.compose.ui.platform.LocalContext.current
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -422,7 +425,7 @@ fun ConnectionGuidePage() {
         horizontalAlignment = Alignment.Start
     ) {
         Text(
-            "How to Connect",
+            resourceContext.getString(R.string.ui_how_to_connect),
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.primary
@@ -431,21 +434,21 @@ fun ConnectionGuidePage() {
 
         StepSection(
             icon = Icons.Default.Bluetooth, 
-            title = "New Device",
+            title = resourceContext.getString(R.string.ui_new_device),
             steps = listOf(
-                "Scan for devices from this App.",
-                "Tap 'Connect' on your target PC or TV.",
-                "Accept the pairing prompt on BOTH devices."
+                resourceContext.getString(R.string.ui_scan_for_devices_from_this_app),
+                resourceContext.getString(R.string.ui_tap_connect_on_your_target_pc_or_tv),
+                resourceContext.getString(R.string.ui_accept_the_pairing_prompt_on_both_devices)
             )
         )
         Spacer(Modifier.height(24.dp))
         StepSection(
             icon = Icons.Default.BluetoothConnected, 
-            title = "Existing Device",
+            title = resourceContext.getString(R.string.ui_existing_device),
             steps = listOf(
-                "Locate your device under 'Paired Devices'.",
-                "Tap 'Connect'.",
-                "If connection fails, unpair on both devices and retry."
+                resourceContext.getString(R.string.ui_locate_your_device_under_paired_devices),
+                resourceContext.getString(R.string.ui_tap_connect),
+                resourceContext.getString(R.string.ui_if_connection_fails_unpair_on_both_devices_and_retry)
             )
         )
         Spacer(Modifier.height(80.dp))

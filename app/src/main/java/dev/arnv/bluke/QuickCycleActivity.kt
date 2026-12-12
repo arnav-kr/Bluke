@@ -1,7 +1,7 @@
 package dev.arnv.bluke
 
+import androidx.compose.ui.res.stringResource
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -23,12 +23,13 @@ import dev.arnv.bluke.ui.normalizedCycleSelection
 import dev.arnv.bluke.ui.toggledCycleSelection
 import dev.arnv.bluke.ui.theme.MyApplicationTheme
 
-class QuickCycleActivity : ComponentActivity() {
+class QuickCycleActivity : BlukeActivity() {
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val preferences = getSharedPreferences("app_prefs", MODE_PRIVATE)
         setContent {
+            val resourceContext = androidx.compose.ui.platform.LocalContext.current
             MyApplicationTheme {
                 val modeIds = InputMode.entries.map { it.preferenceKey }
                 var selectedModes by remember {
@@ -42,8 +43,8 @@ class QuickCycleActivity : ComponentActivity() {
                     modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
                     topBar = {
                         LargeTopAppBar(
-                            title = { Text("Input mode cycle") },
-                            navigationIcon = { IconButton(onClick = ::finish) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+                            title = { Text(stringResource(R.string.ui_input_mode_cycle)) },
+                            navigationIcon = { IconButton(onClick = ::finish) { Icon(Icons.AutoMirrored.Filled.ArrowBack, resourceContext.getString(R.string.ui_back)) } },
                             scrollBehavior = scrollBehavior,
                         )
                     },
@@ -53,16 +54,22 @@ class QuickCycleActivity : ComponentActivity() {
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Text(
-                            "Toolbar taps only visit checked input modes. Configure layout, theme, and sound cycles in their own Keyboard settings lists.",
+                            resourceContext.getString(R.string.ui_toolbar_taps_only_visit_checked_input_modes_configure_layout_theme_and_s),
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
                         )
                         SettingsCardGroup(
-                            title = "Input modes",
+                            title = resourceContext.getString(R.string.ui_input_modes),
                             items = InputMode.entries.map { mode ->
                                 SettingsItemData(
-                                    title = mode.displayName,
+                                    title = resourceContext.getString(when (mode) {
+                                        InputMode.KEYBOARD -> R.string.ui_keyboard
+                                        InputMode.TOUCHPAD -> R.string.ui_touchpad
+                                        InputMode.GAMEPAD -> R.string.ui_gamepad
+                                        InputMode.MEDIA_PRESENTATION -> R.string.ui_multimedia
+                                        InputMode.PHONE_KEYBOARD -> R.string.ui_phone_keyboard
+                                    }),
                                     icon = { Icon(Icons.Default.SportsEsports, null, tint = MaterialTheme.colorScheme.primary) },
                                     action = {
                                         Checkbox(

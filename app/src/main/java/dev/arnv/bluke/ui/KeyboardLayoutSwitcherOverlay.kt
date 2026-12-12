@@ -1,5 +1,6 @@
 package dev.arnv.bluke.ui
 
+import dev.arnv.bluke.R
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -27,6 +28,7 @@ internal fun KeyboardLayoutSwitcherOverlay(
     selectedLayout: KeyboardCharacterLayout,
     modifier: Modifier = Modifier,
 ) {
+    val resourceContext = androidx.compose.ui.platform.LocalContext.current
     AnimatedVisibility(
         visible = visible,
         modifier = modifier,
@@ -45,7 +47,7 @@ internal fun KeyboardLayoutSwitcherOverlay(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
-                    text = "Typing layout",
+                    text = resourceContext.getString(R.string.ui_typing_layout),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -72,7 +74,7 @@ internal fun KeyboardLayoutSwitcherOverlay(
                     }
                 }
                 Text(
-                    text = "Host input source: ${selectedLayout.hostLayoutName}",
+                    text = resourceContext.getString(R.string.ui_host_input_source_s, selectedLayout.hostLayoutName),
                     fontSize = 9.sp,
                     color = MaterialTheme.colorScheme.inverseOnSurface.copy(alpha = 0.72f),
                 )

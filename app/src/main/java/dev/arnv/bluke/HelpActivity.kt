@@ -1,7 +1,7 @@
 package dev.arnv.bluke
 
+import androidx.compose.ui.res.stringResource
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -28,13 +28,14 @@ import dev.arnv.bluke.ui.theme.MyApplicationTheme
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import kotlin.time.Duration.Companion.milliseconds
 
-class HelpActivity : ComponentActivity() {
+class HelpActivity : BlukeActivity() {
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val isFirstRun = intent.getBooleanExtra("first_run", false)
         
         setContent {
+            val resourceContext = androidx.compose.ui.platform.LocalContext.current
             MyApplicationTheme {
                 var timer by remember { mutableIntStateOf(if (isFirstRun) 5 else 0) }
                 LaunchedEffect(timer) {
@@ -53,11 +54,11 @@ class HelpActivity : ComponentActivity() {
                     modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
                     topBar = {
                         LargeTopAppBar(
-                            title = { Text("Help & Guide") },
+                            title = { Text(stringResource(R.string.ui_help_guide)) },
                             navigationIcon = {
                                 if (!isFirstRun || timer == 0) {
                                     IconButton(onClick = { finish() }) {
-                                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = resourceContext.getString(R.string.ui_back))
                                     }
                                 }
                             },
@@ -82,7 +83,7 @@ class HelpActivity : ComponentActivity() {
                                         .fillMaxWidth()
                                         .padding(16.dp)
                                 ) {
-                                    Text(if (timer > 0) "I Understand ($timer)" else "I Understand")
+                                    Text(if (timer > 0) resourceContext.getString(R.string.ui_i_understand_d, timer) else resourceContext.getString(R.string.ui_i_understand))
                                 }
                             }
                         }
@@ -100,57 +101,57 @@ class HelpActivity : ComponentActivity() {
                         
                         StepSection(
                             icon = Icons.Default.Bluetooth, 
-                            title = "Connect a new host",
+                            title = resourceContext.getString(R.string.ui_connect_a_new_host),
                             steps = listOf(
-                                "Make the computer, TV, tablet, or phone visible in its Bluetooth settings.",
-                                "Scan in Bluke and tap the host name.",
-                                "Accept the matching pairing prompt on both devices.",
-                                "Wait for Bluke's status dot to turn green before sending input."
+                                resourceContext.getString(R.string.ui_make_the_computer_tv_tablet_or_phone_visible_in_its_bluetooth_settings),
+                                resourceContext.getString(R.string.ui_scan_in_bluke_and_tap_the_host_name),
+                                resourceContext.getString(R.string.ui_accept_the_matching_pairing_prompt_on_both_devices),
+                                resourceContext.getString(R.string.ui_wait_for_bluke_s_status_dot_to_turn_green_before_sending_input)
                             )
                         )
                         
                         StepSection(
                             icon = Icons.Default.BluetoothConnected, 
-                            title = "Repair a stale pairing",
+                            title = resourceContext.getString(R.string.ui_repair_a_stale_pairing),
                             steps = listOf(
-                                "Forget the host in this phone's Bluetooth settings.",
-                                "Remove Bluke or this phone from the host's Bluetooth settings.",
-                                "Toggle Bluetooth on both sides, then pair again from Bluke.",
-                                "Reinstalling Bluke alone does not clear the host's cached HID layout."
+                                resourceContext.getString(R.string.ui_forget_the_host_in_this_phone_s_bluetooth_settings),
+                                resourceContext.getString(R.string.ui_remove_bluke_or_this_phone_from_the_host_s_bluetooth_settings),
+                                resourceContext.getString(R.string.ui_toggle_bluetooth_on_both_sides_then_pair_again_from_bluke),
+                                resourceContext.getString(R.string.ui_reinstalling_bluke_alone_does_not_clear_the_host_s_cached_hid_layout)
                             )
                         )
                         
                         StepSection(
                             icon = Icons.Default.Warning, 
-                            title = "Pairing was refused",
+                            title = resourceContext.getString(R.string.ui_pairing_was_refused),
                             isWarning = true,
                             steps = listOf(
-                                "A refusal means the host or phone rejected the request; it does not prove HID is unsupported.",
-                                "Retry once and accept every prompt on both devices.",
-                                "If it repeats, use the full repair steps above."
+                                resourceContext.getString(R.string.ui_a_refusal_means_the_host_or_phone_rejected_the_request_it_does_not_prove),
+                                resourceContext.getString(R.string.ui_retry_once_and_accept_every_prompt_on_both_devices),
+                                resourceContext.getString(R.string.ui_if_it_repeats_use_the_full_repair_steps_above)
                             )
                         )
 
                         StepSection(
                             icon = Icons.Default.ErrorOutline, 
-                            title = "Controller and browser games",
+                            title = resourceContext.getString(R.string.ui_controller_and_browser_games),
                             isWarning = true,
                             steps = listOf(
-                                "Choose Native for Windows/Linux games, Android for Android games, or Web when a browser game ignores directions.",
-                                "Tap the controller mode button to cycle Native / Android / Web. Hold it to open Controller compatibility settings. All modes switch live without reconnecting. After updating to the shared controller descriptor, forget both devices and pair again once; subsequent mode switches need no re-pairing.",
-                                "For Steam, enable the controller in Steam Input and verify it in Steam's controller test or the operating system's game-controller panel.",
-                                "Bluke is a generic HID gamepad, not an Xbox XInput device. Some newer Windows games accept only XInput without a compatibility layer."
+                                resourceContext.getString(R.string.ui_choose_native_for_windows_linux_games_android_for_android_games_or_web_w),
+                                resourceContext.getString(R.string.ui_tap_the_controller_mode_button_to_cycle_native_android_web_hold_it_to_op),
+                                resourceContext.getString(R.string.ui_for_steam_enable_the_controller_in_steam_input_and_verify_it_in_steam_s_),
+                                resourceContext.getString(R.string.ui_bluke_is_a_generic_hid_gamepad_not_an_xbox_xinput_device_some_newer_wind)
                             )
                         )
 
                         StepSection(
                             icon = Icons.Default.Warning,
-                            title = "Platform limitations",
+                            title = resourceContext.getString(R.string.ui_platform_limitations),
                             steps = listOf(
-                                "Support depends on the phone firmware exposing Android's Bluetooth HID Device role.",
-                                "Apple hosts may pair but can restrict composite keyboard, pointer, or gamepad functions; behavior varies by iOS/iPadOS release.",
-                                "Host audio routing prevention is a best-effort workaround for Linux and may be undone by the host or phone firmware.",
-                                "If Android repeatedly rejects HID registration, use Retry once. The incompatible-device screen appears only after the registration attempt ceiling."
+                                resourceContext.getString(R.string.ui_support_depends_on_the_phone_firmware_exposing_android_s_bluetooth_hid_d),
+                                resourceContext.getString(R.string.ui_apple_hosts_may_pair_but_can_restrict_composite_keyboard_pointer_or_game),
+                                resourceContext.getString(R.string.ui_host_audio_routing_prevention_is_a_best_effort_workaround_for_linux_and_),
+                                resourceContext.getString(R.string.ui_if_android_repeatedly_rejects_hid_registration_use_retry_once_the_incomp)
                             )
                         )
                         

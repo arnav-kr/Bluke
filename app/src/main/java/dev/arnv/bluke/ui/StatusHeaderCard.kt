@@ -1,5 +1,7 @@
 package dev.arnv.bluke.ui
 
+import androidx.compose.ui.res.stringResource
+import dev.arnv.bluke.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -66,6 +68,7 @@ internal fun StatusHeaderCard(
     onToggleScan: () -> Unit,
     onRestartHid: () -> Unit
 ) {
+    val resourceContext = androidx.compose.ui.platform.LocalContext.current
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
@@ -82,18 +85,18 @@ internal fun StatusHeaderCard(
                         modifier = Modifier.size(48.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surface),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Default.Bluetooth, contentDescription = "Bluetooth", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Icon(Icons.Default.Bluetooth, contentDescription = resourceContext.getString(R.string.ui_bluetooth), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Spacer(modifier = Modifier.width(16.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = if (isScanning) "Scanning..." else "Ready to Scan",
+                            text = if (isScanning) resourceContext.getString(R.string.ui_scanning) else resourceContext.getString(R.string.ui_ready_to_scan),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "Scan nearby devices",
+                            text = resourceContext.getString(R.string.ui_scan_nearby_devices),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -133,11 +136,11 @@ internal fun StatusHeaderCard(
                 ) {
                     Icon(
                         imageVector = if (isScanning) Icons.Default.Close else Icons.Default.PlayArrow,
-                        contentDescription = if (isScanning) "Stop" else "Scan",
+                        contentDescription = if (isScanning) resourceContext.getString(R.string.ui_stop) else resourceContext.getString(R.string.ui_scan),
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text(if (isScanning) "Stop" else "Scan", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
+                    Text(if (isScanning) resourceContext.getString(R.string.ui_stop) else resourceContext.getString(R.string.ui_scan), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
                 }
             }
             if (shouldOfferHidRestart(hidLifecycleState)) {
@@ -152,9 +155,9 @@ internal fun StatusHeaderCard(
                     ),
                     contentPadding = PaddingValues(vertical = 12.dp, horizontal = 20.dp)
                 ) {
-                    Icon(Icons.Default.Refresh, contentDescription = "Restart HID", modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.Refresh, contentDescription = resourceContext.getString(R.string.ui_restart_hid), modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Restart HID Service", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
+                    Text(stringResource(R.string.ui_restart_hid_service), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
                 }
             }
         }
