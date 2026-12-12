@@ -80,7 +80,8 @@ import kotlinx.coroutines.delay
 @Composable
 fun HomeScreen(
     btManager: BluetoothKeyboardManager,
-    soundSynth: KeyboardSoundSynthesizer
+    soundSynth: KeyboardSoundSynthesizer,
+    keyboardLaunchRequest: Int = 0,
 ) {
     val resourceContext = androidx.compose.ui.platform.LocalContext.current
     val context = LocalContext.current
@@ -210,6 +211,12 @@ fun HomeScreen(
         } else {
             launchMode = newMode
             sharedPrefs.edit { putInt("launch_mode", newMode) }
+        }
+    }
+    LaunchedEffect(keyboardLaunchRequest) {
+        if (keyboardLaunchRequest > 0) {
+            launchMode = InputMode.KEYBOARD.id
+            isKeyboardActive = true
         }
     }
     var connectionAttempts by rememberSaveable { mutableIntStateOf(0) }
@@ -1277,7 +1284,7 @@ fun HomeScreen(
                             IconButton(
                                 onClick = {
                                     val enabledModes = sharedPrefs.enabledInputModes().map(InputMode::id)
-                                    val currentIndex = enabledModes.indexOf(launchMode).coerceAtLeast(0)
+                                    val currentIndex = enabledModes.indexOf(launchMode)
                                     val nextMode = enabledModes[(currentIndex + 1) % enabledModes.size]
                                     launchMode = nextMode
                                     sharedPrefs.edit { putInt("launch_mode", nextMode) }

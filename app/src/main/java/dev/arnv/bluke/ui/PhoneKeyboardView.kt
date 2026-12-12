@@ -284,7 +284,7 @@ fun PhoneKeyboardView(
             ToolbarPill(
                 onClick = {
                     val enabled = sharedPrefs.enabledInputModes()
-                    val index = enabled.indexOfFirst { it.id == launchMode }.coerceAtLeast(0)
+                    val index = enabled.indexOfFirst { it.id == launchMode }
                     inputView.hideKeyboard()
                     onModeChange(enabled[(index + 1) % enabled.size].id)
                 },

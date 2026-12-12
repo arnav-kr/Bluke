@@ -237,7 +237,7 @@ internal fun MediaPresentationView(
     }
     val cycleMode = {
         val enabled = sharedPrefs.enabledInputModes()
-        val index = enabled.indexOfFirst { it.id == launchMode }.coerceAtLeast(0)
+        val index = enabled.indexOfFirst { it.id == launchMode }
         onModeChange(enabled[(index + 1) % enabled.size].id)
     }
     val toggleVibration = {
@@ -896,7 +896,7 @@ private fun MultimediaTopBar(
             ToolbarPill(
                 onClick = {
                     val enabled = sharedPrefs.enabledInputModes()
-                    val index = enabled.indexOfFirst { it.id == launchMode }.coerceAtLeast(0)
+                    val index = enabled.indexOfFirst { it.id == launchMode }
                     onModeChange(enabled[(index + 1) % enabled.size].id)
                 },
                 onLongClick = {
