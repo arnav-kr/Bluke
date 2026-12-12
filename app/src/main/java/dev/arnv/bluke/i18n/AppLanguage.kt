@@ -2,25 +2,28 @@ package dev.arnv.bluke.i18n
 
 import java.util.Locale
 
-enum class AppLanguage(val storageValue: String) {
+/** Add a resource directory and one entry here to offer another UI language. */
+enum class AppLanguage(val storageValue: String, val nativeName: String? = null) {
     SYSTEM(""),
-    ENGLISH("en"),
-    SIMPLIFIED_CHINESE("zh-Hans"),
-    TRADITIONAL_CHINESE("zh-Hant");
+    ENGLISH("en", "English"),
+    SIMPLIFIED_CHINESE("zh-Hans", "简体中文"),
+    TRADITIONAL_CHINESE("zh-Hant", "繁體中文");
 
     companion object {
         fun fromStorage(value: String?): AppLanguage {
             val locale = Locale.forLanguageTag(value.orEmpty().substringBefore(','))
-            return when (locale.language) {
-                "en" -> ENGLISH
+            val tag = when (locale.language) {
                 "zh" -> when {
-                    locale.script == "Hant" -> TRADITIONAL_CHINESE
-                    locale.script == "Hans" -> SIMPLIFIED_CHINESE
-                    locale.country in setOf("TW", "HK", "MO") -> TRADITIONAL_CHINESE
-                    else -> SIMPLIFIED_CHINESE
+                    locale.script == "Hant" -> "zh-Hant"
+                    locale.script == "Hans" -> "zh-Hans"
+                    locale.country in setOf("TW", "HK", "MO") -> "zh-Hant"
+                    else -> "zh-Hans"
                 }
-                else -> SYSTEM
+                else -> locale.toLanguageTag()
             }
+            return entries.firstOrNull { it.storageValue.equals(tag, ignoreCase = true) }
+                ?: entries.firstOrNull { it.storageValue == locale.language }
+                ?: SYSTEM
         }
     }
 }

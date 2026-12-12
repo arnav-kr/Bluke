@@ -12,7 +12,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
-import dev.arnv.bluke.i18n.AppLanguage
 import dev.arnv.bluke.i18n.LanguagePreferences
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -80,12 +79,8 @@ class SettingsActivity : BlukeActivity() {
                             items = listOf(
                                 SettingsItemData(
                                     title = resourceContext.getString(R.string.ui_language),
-                                    subtitle = when (LanguagePreferences.get()) {
-                                        AppLanguage.SYSTEM -> resourceContext.getString(R.string.ui_follow_system)
-                                        AppLanguage.ENGLISH -> "English"
-                                        AppLanguage.SIMPLIFIED_CHINESE -> resourceContext.getString(R.string.ui_language_simplified_chinese)
-                                        AppLanguage.TRADITIONAL_CHINESE -> resourceContext.getString(R.string.ui_language_traditional_chinese)
-                                    },
+                                    subtitle = LanguagePreferences.get().nativeName
+                                        ?: resourceContext.getString(R.string.ui_follow_system),
                                     icon = { Icon(Icons.Default.Language, null, tint = MaterialTheme.colorScheme.primary) },
                                     onClick = {
                                         startActivity(Intent(this@SettingsActivity, LanguageActivity::class.java))

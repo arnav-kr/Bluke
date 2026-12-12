@@ -31,12 +31,9 @@ class LanguageActivity : BlukeActivity() {
 }
 
 @Composable
-private fun languageTitle(language: AppLanguage): String = when (language) {
-    AppLanguage.SYSTEM -> stringResource(R.string.ui_follow_system)
-    AppLanguage.ENGLISH -> "English"
-    AppLanguage.SIMPLIFIED_CHINESE -> "简体中文"
-    AppLanguage.TRADITIONAL_CHINESE -> "繁體中文"
-}
+private fun languageTitle(language: AppLanguage): String =
+    language.nativeName ?: stringResource(R.string.ui_follow_system)
+
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
