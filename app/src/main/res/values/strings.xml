@@ -513,4 +513,6 @@
     <string name="ui_android" translatable="false">Android</string>
     <string name="qs_keyboard_label">Bluke keyboard</string>
     <string name="ui_host_keyboard_layout_help">Choose the layout active on your host. Phone Keyboard and the numpad percent and equals keys use this setting.</string>
+    <string name="ui_controller_home">Home</string>
+    <string name="ui_controller_capture">Capture</string>
 </resources>

@@ -513,4 +513,6 @@
     <string name="ui_sending_1_d_keystrokes_to_go">正在傳送，剩餘 %1$d 次按鍵</string>
     <string name="qs_keyboard_label">Bluke 鍵盤</string>
     <string name="ui_host_keyboard_layout_help">選擇主機目前使用的鍵盤配置。手機鍵盤及數字鍵盤的百分號和等號鍵使用此設定。</string>
+    <string name="ui_controller_home">主畫面</string>
+    <string name="ui_controller_capture">擷取畫面</string>
 </resources>
