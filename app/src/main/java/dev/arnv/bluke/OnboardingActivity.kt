@@ -71,7 +71,7 @@ class OnboardingActivity : BlukeActivity() {
                             putInt("last_run_version_code", dev.arnv.bluke.BuildConfig.VERSION_CODE)
                             putInt(HID_DESCRIPTOR_REVISION_PREFERENCE, CURRENT_HID_DESCRIPTOR_REVISION)
                         }
-                        startActivity(Intent(this@OnboardingActivity, MainActivity::class.java))
+                        startActivity(Intent(this@OnboardingActivity, MainActivity::class.java).setAction(intent.action))
                         finish()
                     },
                     requestPermissions = { launchPermissions() },

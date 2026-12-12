@@ -1,5 +1,9 @@
 package dev.arnv.bluke
 
+import android.content.Intent
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableIntStateOf
 import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
@@ -26,6 +30,7 @@ interface RemoteVolumeKeyHost {
 }
 
 class MainActivity : BlukeActivity(), RemoteVolumeKeyHost {
+    private var keyboardLaunchRequest by mutableIntStateOf(0)
     private lateinit var btManager: BluetoothKeyboardManager
     private lateinit var soundSynth: KeyboardSoundSynthesizer
     private var remoteVolumeKeyHandler: ((keyCode: Int, isPressed: Boolean) -> Unit)? = null
@@ -46,11 +51,15 @@ class MainActivity : BlukeActivity(), RemoteVolumeKeyHost {
         migrateSoundPreferences(sharedPrefs)
         migrateKeyboardCustomizationPreferences(sharedPrefs)
         if (!sharedPrefs.getBoolean("has_seen_onboarding", false)) {
-            startActivity(android.content.Intent(this, OnboardingActivity::class.java))
+            startActivity(android.content.Intent(this, OnboardingActivity::class.java).setAction(intent.action))
             finish()
             return
         }
 
+        if (intent.action == ACTION_OPEN_KEYBOARD) {
+            keyboardLaunchRequest++
+            intent.action = null
+        }
         btManager = (application as BlukeApplication).bluetoothKeyboardManager
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -103,9 +112,19 @@ class MainActivity : BlukeActivity(), RemoteVolumeKeyHost {
             MyApplicationTheme {
                 HomeScreen(
                     btManager = btManager,
-                    soundSynth = soundSynth
+                    soundSynth = soundSynth,
+                    keyboardLaunchRequest = keyboardLaunchRequest,
                 )
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.action == ACTION_OPEN_KEYBOARD) {
+            keyboardLaunchRequest++
+            intent.action = null
         }
     }
 
