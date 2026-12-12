@@ -46,6 +46,7 @@ import dev.arnv.bluke.bluetooth.BluetoothKeyboardManager
 import androidx.compose.ui.res.painterResource
 import androidx.core.content.edit
 import dev.arnv.bluke.R
+import dev.arnv.bluke.KeyboardSettingsActivity
 import dev.arnv.bluke.QuickCycleActivity
 import dev.arnv.bluke.data.KeyboardThemeRepository
 import kotlinx.coroutines.launch
@@ -70,7 +71,6 @@ fun TouchpadView(
 ) {
     val resourceContext = androidx.compose.ui.platform.LocalContext.current
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     
     // Preferences & Config States
     var buttonMode by remember { mutableStateOf(TrackpadButtonMode.CLICKPAD) }
@@ -105,17 +105,26 @@ fun TouchpadView(
         }
     }
 
-    // Capture standard top-row numeric inputs for keyboard emulation
-    val simulateKeyPress = { keyCode: Int, isPress: Boolean ->
-        scope.launch {
-            if (isPress) {
-                triggerVibration(15)
-                btManager.sendKey(keyCode, true)
-            } else {
-                btManager.sendKey(keyCode, false)
+    var numpadHostLayout by remember(sharedPrefs) {
+        mutableStateOf(NumpadInput.hostLayout(sharedPrefs))
+    }
+    DisposableEffect(sharedPrefs) {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == HOST_LAYOUT_PREFERENCE || key == KEYBOARD_CHARACTER_LAYOUT_PREFERENCE) {
+                numpadHostLayout = NumpadInput.hostLayout(sharedPrefs)
             }
         }
-        Unit
+        sharedPrefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { sharedPrefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+
+    val heldKeyInput = remember(btManager) { HeldKeyInput(btManager::sendKey) }
+    DisposableEffect(heldKeyInput) {
+        onDispose { heldKeyInput.releaseAll() }
+    }
+    val simulateKeyPress = { keyCode: Int, isPress: Boolean ->
+        if (isPress) triggerVibration(15)
+        heldKeyInput.update(keyCode, isPress)
     }
 
     Box(
@@ -273,10 +282,15 @@ fun TouchpadView(
                             .height(28.dp)
                             .clip(RoundedCornerShape(6.dp))
                             .background(Color.White.copy(alpha = 0.15f))
-                            .clickable {
-                                showNumpadLed = !showNumpadLed
-                                triggerVibration(30)
-                            }
+                            .combinedClickable(
+                                onClick = {
+                                    showNumpadLed = !showNumpadLed
+                                    triggerVibration(30)
+                                },
+                                onLongClick = {
+                                    context.startActivity(Intent(context, KeyboardSettingsActivity::class.java))
+                                }
+                            )
                             .padding(horizontal = 8.dp)
                             .testTag("led_numpad_toggle"),
                         verticalAlignment = Alignment.CenterVertically,
@@ -445,7 +459,7 @@ fun TouchpadView(
                         modifier = Modifier.width(72.dp).fillMaxHeight(),
                         rightHandKeys = false,
                         theme = keyboardTheme,
-                        btManager = btManager,
+                        onKeyPress = simulateKeyPress,
                         triggerVibration = triggerVibration,
                     )
                 }
@@ -489,7 +503,7 @@ fun TouchpadView(
                                     .fillMaxHeight(if (buttonMode != TrackpadButtonMode.CLICKPAD) 0.82f else 1f)
                                     .padding(12.dp)
                             ) {
-                                NumpadLedGrid(onKeyPress = simulateKeyPress)
+                                NumpadLedGrid(onKeyPress = simulateKeyPress, hostLayout = numpadHostLayout)
                             }
                     }
                 }
@@ -499,7 +513,7 @@ fun TouchpadView(
                         modifier = Modifier.width(72.dp).fillMaxHeight(),
                         rightHandKeys = true,
                         theme = keyboardTheme,
-                        btManager = btManager,
+                        onKeyPress = simulateKeyPress,
                         triggerVibration = triggerVibration,
                     )
                 }
@@ -513,7 +527,7 @@ private fun TouchpadModifierRail(
     modifier: Modifier,
     rightHandKeys: Boolean,
     theme: KeyboardThemeDefinition,
-    btManager: BluetoothKeyboardManager,
+    onKeyPress: (Int, Boolean) -> Unit,
     triggerVibration: (Long) -> Unit,
 ) {
     val keys = if (rightHandKeys) {
@@ -531,7 +545,7 @@ private fun TouchpadModifierRail(
                 label = label,
                 keyCode = keyCode,
                 style = if (label == "Meta") theme.accentStyle else theme.modifierStyle,
-                btManager = btManager,
+                onKeyPress = onKeyPress,
                 triggerVibration = triggerVibration,
             )
         }
@@ -543,13 +557,17 @@ private fun MechanicalModifierKey(
     label: String,
     keyCode: Int,
     style: KeyboardKeyStyle,
-    btManager: BluetoothKeyboardManager,
+    onKeyPress: (Int, Boolean) -> Unit,
     triggerVibration: (Long) -> Unit,
 ) {
+    val currentOnKeyPress by rememberUpdatedState(onKeyPress)
     var isPressed by remember { mutableStateOf(false) }
-    DisposableEffect(btManager, keyCode) {
+    DisposableEffect(keyCode) {
         onDispose {
-            if (isPressed) btManager.sendKey(keyCode, false)
+            if (isPressed) {
+                isPressed = false
+                currentOnKeyPress(keyCode, false)
+            }
         }
     }
     KeyCap(
@@ -567,12 +585,14 @@ private fun MechanicalModifierKey(
                 onPress = {
                     isPressed = true
                     triggerVibration(12)
-                    btManager.sendKey(keyCode, true)
+                    currentOnKeyPress(keyCode, true)
                     try {
                         tryAwaitRelease()
                     } finally {
-                        btManager.sendKey(keyCode, false)
-                        isPressed = false
+                        if (isPressed) {
+                            isPressed = false
+                            currentOnKeyPress(keyCode, false)
+                        }
                     }
                 },
             )
@@ -581,29 +601,17 @@ private fun MechanicalModifierKey(
 }
 
 @Composable
-fun NumpadLedGrid(onKeyPress: (Int, Boolean) -> Unit) {
-    val getKeyCode: (String) -> Int = { char ->
-        when (char) {
-            "1" -> 0x1E
-            "2" -> 0x1F
-            "3" -> 0x20
-            "4" -> 0x21
-            "5" -> 0x22
-            "6" -> 0x23
-            "7" -> 0x24
-            "8" -> 0x25
-            "9" -> 0x26
-            "0" -> 0x27
-            "." -> 0x37
-            "/" -> 0x38
-            "*" -> 0x25
-            "-" -> 0x2D
-            "+" -> 0x2E
-            "⌫" -> 0x2A
-            "Enter" -> 0x28
-            "%" -> 0x22
-            "=" -> 0x2E
-            else -> 0x2C
+fun NumpadLedGrid(
+    onKeyPress: (Int, Boolean) -> Unit,
+    hostLayout: HostLayouts.HostLayout = HostLayouts.DEFAULT,
+) {
+    val currentOnKeyPress by rememberUpdatedState(onKeyPress)
+    val currentLayout by rememberUpdatedState(hostLayout)
+    val heldKeys = remember { mutableMapOf<String, List<Int>>() }
+    DisposableEffect(Unit) {
+        onDispose {
+            heldKeys.values.flatten().distinct().asReversed().forEach { currentOnKeyPress(it, false) }
+            heldKeys.clear()
         }
     }
 
@@ -638,10 +646,17 @@ fun NumpadLedGrid(onKeyPress: (Int, Boolean) -> Unit) {
                                     detectTapGestures(
                                         onPress = {
                                             isPressed = true
-                                            onKeyPress(getKeyCode(char), true)
-                                            tryAwaitRelease()
-                                            isPressed = false
-                                            onKeyPress(getKeyCode(char), false)
+                                            val keys = NumpadInput.keysFor(char, currentLayout)
+                                            heldKeys[char] = keys
+                                            try {
+                                                keys.forEach { currentOnKeyPress(it, true) }
+                                                tryAwaitRelease()
+                                            } finally {
+                                                isPressed = false
+                                                heldKeys.remove(char)?.asReversed()?.forEach {
+                                                    currentOnKeyPress(it, false)
+                                                }
+                                            }
                                         }
                                     )
                                 },
@@ -662,7 +677,8 @@ fun NumpadLedGrid(onKeyPress: (Int, Boolean) -> Unit) {
             // 5th Column (Backspace, Enter, =)
             Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
                 val keys5th = listOf(
-                    "⌫" to 2f,
+                    "Num" to 1f,
+                    "⌫" to 1f,
                     "Enter" to 1f,
                     "=" to 1f
                 )
@@ -682,10 +698,17 @@ fun NumpadLedGrid(onKeyPress: (Int, Boolean) -> Unit) {
                                 detectTapGestures(
                                     onPress = {
                                         isPressed = true
-                                        onKeyPress(getKeyCode(char), true)
-                                        tryAwaitRelease()
-                                        isPressed = false
-                                        onKeyPress(getKeyCode(char), false)
+                                        val keys = NumpadInput.keysFor(char, currentLayout)
+                                        heldKeys[char] = keys
+                                        try {
+                                            keys.forEach { currentOnKeyPress(it, true) }
+                                            tryAwaitRelease()
+                                        } finally {
+                                            isPressed = false
+                                            heldKeys.remove(char)?.asReversed()?.forEach {
+                                                currentOnKeyPress(it, false)
+                                            }
+                                        }
                                     }
                                 )
                             },

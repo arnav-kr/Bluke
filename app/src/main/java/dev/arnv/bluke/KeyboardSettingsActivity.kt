@@ -221,8 +221,7 @@ class KeyboardSettingsActivity : BlukeActivity() {
                     )
                     KeyboardDialog.HOST_LAYOUT -> ChoiceDialog(
                         title = resourceContext.getString(R.string.ui_host_keyboard_layout),
-                        explanation = "Phone Keyboard sends key positions, not letters, and the computer decides " +
-                            "what each position means. Pick the layout that computer is set to.",
+                        explanation = resourceContext.getString(R.string.ui_host_keyboard_layout_help),
                         choices = HostLayouts.ALL.map { if (it.verified) it.displayName else "${it.displayName} (unverified)" },
                         selectedIndex = HostLayouts.ALL.indexOf(hostLayout),
                         onSelect = { index ->
