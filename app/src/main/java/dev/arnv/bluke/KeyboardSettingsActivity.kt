@@ -1,8 +1,8 @@
 package dev.arnv.bluke
 
+import androidx.compose.ui.res.stringResource
 import android.content.Intent
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -57,12 +57,13 @@ import dev.arnv.bluke.ui.UNICODE_ENTRY_MODE_PREFERENCE
 import dev.arnv.bluke.ui.UnicodeEntry
 import dev.arnv.bluke.ui.theme.MyApplicationTheme
 
-class KeyboardSettingsActivity : ComponentActivity() {
+class KeyboardSettingsActivity : BlukeActivity() {
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val preferences = getSharedPreferences("app_prefs", MODE_PRIVATE)
         setContent {
+            val resourceContext = androidx.compose.ui.platform.LocalContext.current
             MyApplicationTheme {
                 var keySensitivity by remember { mutableFloatStateOf(preferences.getFloat("key_sensitivity", 6f)) }
                 var lockSyncMode by remember { mutableStateOf(preferences.getString("lock_sync_mode", "host") ?: "host") }
@@ -83,10 +84,10 @@ class KeyboardSettingsActivity : ComponentActivity() {
                     modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
                     topBar = {
                         LargeTopAppBar(
-                            title = { Text("Keyboard") },
+                            title = { Text(stringResource(R.string.ui_keyboard)) },
                             navigationIcon = {
                                 IconButton(onClick = ::finish) {
-                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = resourceContext.getString(R.string.ui_back))
                                 }
                             },
                             scrollBehavior = scrollBehavior,
@@ -98,11 +99,11 @@ class KeyboardSettingsActivity : ComponentActivity() {
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
                         Spacer(Modifier.height(8.dp))
-                        SettingsGroup(title = "Behaviour") {
+                        SettingsGroup(title = resourceContext.getString(R.string.ui_behaviour)) {
                             Column(modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp)) {
-                                Text("Key touch area", style = MaterialTheme.typography.titleMedium)
+                                Text(stringResource(R.string.ui_key_touch_area), style = MaterialTheme.typography.titleMedium)
                                 Text(
-                                    "Broader values make keys easier to hit but can increase adjacent-key presses.",
+                                    resourceContext.getString(R.string.ui_broader_values_make_keys_easier_to_hit_but_can_increase_adjacent_key_pre),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -116,7 +117,7 @@ class KeyboardSettingsActivity : ComponentActivity() {
                                     steps = 9,
                                 )
                                 Text(
-                                    if (keySensitivity <= 3f) "Precise" else if (keySensitivity >= 8f) "Broad" else "Balanced",
+                                    if (keySensitivity <= 3f) resourceContext.getString(R.string.ui_precise) else if (keySensitivity >= 8f) resourceContext.getString(R.string.ui_broad) else resourceContext.getString(R.string.ui_balanced),
                                     style = MaterialTheme.typography.labelLarge,
                                     color = MaterialTheme.colorScheme.primary,
                                 )
@@ -125,60 +126,60 @@ class KeyboardSettingsActivity : ComponentActivity() {
                         SettingsCardGroup(
                             items = listOf(
                                 SettingsItemData(
-                                    title = "Typing layout",
-                                    subtitle = "${characterLayout.displayName} · host: ${characterLayout.hostLayoutName}",
+                                    title = resourceContext.getString(R.string.ui_typing_layout),
+                                    subtitle = resourceContext.getString(R.string.ui_s_host_s, characterLayout.displayName, characterLayout.hostLayoutName),
                                     icon = { Icon(Icons.Default.Keyboard, null, tint = MaterialTheme.colorScheme.primary) },
                                     onClick = { dialog = KeyboardDialog.TYPING_LAYOUT },
                                 ),
                                 SettingsItemData(
-                                    title = "Caps Lock",
-                                    subtitle = if (lockSyncMode == "host") "Follow host indicators" else "Track locally on this phone",
+                                    title = resourceContext.getString(R.string.ui_caps_lock),
+                                    subtitle = if (lockSyncMode == "host") resourceContext.getString(R.string.ui_follow_host_indicators) else resourceContext.getString(R.string.ui_track_locally_on_this_phone),
                                     icon = { Icon(Icons.Default.Settings, null, tint = MaterialTheme.colorScheme.primary) },
                                     onClick = { dialog = KeyboardDialog.CAPS_LOCK },
                                 ),
                             ),
                         )
                         SettingsCardGroup(
-                            title = "Customization",
+                            title = resourceContext.getString(R.string.ui_customization),
                             items = listOf(
                                 SettingsItemData(
-                                    title = "Layouts",
-                                    subtitle = "Choose a layout and toolbar cycle choices",
+                                    title = resourceContext.getString(R.string.ui_layouts),
+                                    subtitle = resourceContext.getString(R.string.ui_choose_a_layout_and_toolbar_cycle_choices),
                                     icon = { Icon(Icons.Default.Keyboard, null, tint = MaterialTheme.colorScheme.primary) },
                                     onClick = { startActivity(Intent(this@KeyboardSettingsActivity, KeyboardLayoutsActivity::class.java)) },
                                 ),
                                 SettingsItemData(
-                                    title = "Themes",
-                                    subtitle = "Keyboard colors, case, and toolbar cycle choices",
+                                    title = resourceContext.getString(R.string.ui_themes),
+                                    subtitle = resourceContext.getString(R.string.ui_keyboard_colors_case_and_toolbar_cycle_choices),
                                     icon = { Icon(Icons.Default.Palette, null, tint = MaterialTheme.colorScheme.primary) },
                                     onClick = { startActivity(Intent(this@KeyboardSettingsActivity, KeyboardThemesActivity::class.java)) },
                                 ),
                                 SettingsItemData(
-                                    title = "Key sound packs",
-                                    subtitle = "Choose, import, and configure toolbar cycle choices",
+                                    title = resourceContext.getString(R.string.ui_key_sound_packs),
+                                    subtitle = resourceContext.getString(R.string.ui_choose_import_and_configure_toolbar_cycle_choices),
                                     icon = { Icon(Icons.Default.GraphicEq, null, tint = MaterialTheme.colorScheme.primary) },
                                     onClick = { startActivity(Intent(this@KeyboardSettingsActivity, SoundPacksActivity::class.java)) },
                                 ),
                             ),
                         )
                         SettingsCardGroup(
-                            title = "Phone Keyboard",
+                            title = resourceContext.getString(R.string.ui_phone_keyboard),
                             items = listOf(
                                 SettingsItemData(
-                                    title = "Host keyboard layout",
+                                    title = resourceContext.getString(R.string.ui_host_keyboard_layout),
                                     subtitle = "${hostLayout.displayName}" +
                                         if (hostLayout.verified) "" else " · unverified, please report wrong characters",
                                     icon = { Icon(Icons.Default.Language, null, tint = MaterialTheme.colorScheme.primary) },
                                     onClick = { dialog = KeyboardDialog.HOST_LAYOUT },
                                 ),
                                 SettingsItemData(
-                                    title = "Unicode entry fallback",
+                                    title = resourceContext.getString(R.string.ui_unicode_entry_fallback),
                                     subtitle = "${unicodeMode.displayName} · ${unicodeMode.description}",
                                     icon = { Icon(Icons.Default.Translate, null, tint = MaterialTheme.colorScheme.primary) },
                                     onClick = { dialog = KeyboardDialog.UNICODE_ENTRY },
                                 ),
                                 SettingsItemData(
-                                    title = "Extra keys",
+                                    title = resourceContext.getString(R.string.ui_extra_keys),
                                     subtitle = keyBarRows.let { rows ->
                                         val keys = rows.sumOf { it.size }
                                         "$keys ${if (keys == 1) "key" else "keys"} in ${rows.size} " +
@@ -195,8 +196,8 @@ class KeyboardSettingsActivity : ComponentActivity() {
 
                 when (dialog) {
                     KeyboardDialog.TYPING_LAYOUT -> ChoiceDialog(
-                        title = "Typing layout",
-                        explanation = "Select the matching input source on the host so punctuation and symbols agree.",
+                        title = resourceContext.getString(R.string.ui_typing_layout),
+                        explanation = resourceContext.getString(R.string.ui_select_the_matching_input_source_on_the_host_so_punctuation_and_symbols_),
                         choices = KeyboardCharacterLayout.entries.map { it.displayName },
                         selectedIndex = KeyboardCharacterLayout.entries.indexOf(characterLayout),
                         onSelect = { index ->
@@ -207,9 +208,9 @@ class KeyboardSettingsActivity : ComponentActivity() {
                         onDismiss = { dialog = null },
                     )
                     KeyboardDialog.CAPS_LOCK -> ChoiceDialog(
-                        title = "Caps Lock",
-                        explanation = "Choose where lock-key state is controlled.",
-                        choices = listOf("Host controlled", "Local on this phone"),
+                        title = resourceContext.getString(R.string.ui_caps_lock),
+                        explanation = resourceContext.getString(R.string.ui_choose_where_lock_key_state_is_controlled),
+                        choices = listOf(resourceContext.getString(R.string.ui_host_controlled), resourceContext.getString(R.string.ui_local_on_this_phone)),
                         selectedIndex = if (lockSyncMode == "host") 0 else 1,
                         onSelect = { index ->
                             lockSyncMode = if (index == 0) "host" else "device"
@@ -219,7 +220,7 @@ class KeyboardSettingsActivity : ComponentActivity() {
                         onDismiss = { dialog = null },
                     )
                     KeyboardDialog.HOST_LAYOUT -> ChoiceDialog(
-                        title = "Host keyboard layout",
+                        title = resourceContext.getString(R.string.ui_host_keyboard_layout),
                         explanation = "Phone Keyboard sends key positions, not letters, and the computer decides " +
                             "what each position means. Pick the layout that computer is set to.",
                         choices = HostLayouts.ALL.map { if (it.verified) it.displayName else "${it.displayName} (unverified)" },
@@ -232,7 +233,7 @@ class KeyboardSettingsActivity : ComponentActivity() {
                         onDismiss = { dialog = null },
                     )
                     KeyboardDialog.UNICODE_ENTRY -> ChoiceDialog(
-                        title = "Unicode entry fallback",
+                        title = resourceContext.getString(R.string.ui_unicode_entry_fallback),
                         explanation = "How to send characters the host layout has no key for, such as emoji. " +
                             "These rely on host OS features and do not work everywhere.",
                         choices = UnicodeEntry.UnicodeEntryMode.entries.map { "${it.displayName} · ${it.description}" },
@@ -271,6 +272,7 @@ internal fun ChoiceDialog(
     onSelect: (Int) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val resourceContext = androidx.compose.ui.platform.LocalContext.current
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
@@ -293,6 +295,6 @@ internal fun ChoiceDialog(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.ui_cancel)) } },
     )
 }

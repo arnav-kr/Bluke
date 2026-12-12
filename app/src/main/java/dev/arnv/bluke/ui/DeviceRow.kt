@@ -1,5 +1,6 @@
 package dev.arnv.bluke.ui
 
+import dev.arnv.bluke.R
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothClass
@@ -38,7 +39,20 @@ enum class DeviceType(
     MOUSE("mouse", "Input Accessory", Icons.Default.Mouse, Color(0xFFFFD8E4), Color(0xFFB11E4C), false),
     GAMEPAD("gamepad", "Game Controller", Icons.Default.SportsEsports, Color(0xFFFFE9A6), Color(0xFF7D5200), false),
     WATCH("watch", "Smartwatch", Icons.Default.Watch, Color(0xFFF3EDF7), Color(0xFF65558F), false),
-    DEFAULT("default", "Bluetooth Device", Icons.Default.Bluetooth, Color(0xFFE2F1FF), Color(0xFF0F5A9E), true)
+    DEFAULT("default", "Bluetooth Device", Icons.Default.Bluetooth, Color(0xFFE2F1FF), Color(0xFF0F5A9E), true);
+
+    val displayNameResource: Int
+        get() = when (this) {
+            COMPUTER -> R.string.ui_computer
+            PHONE -> R.string.ui_phone
+            TV -> R.string.ui_smart_tv
+            AUDIO -> R.string.ui_audio_device
+            MOUSE -> R.string.ui_input_accessory
+            GAMEPAD -> R.string.ui_game_controller
+            WATCH -> R.string.ui_smartwatch
+            DEFAULT -> R.string.ui_bluetooth_device
+        }
+
 }
 
 /**
@@ -154,6 +168,7 @@ fun DeviceRow(
     device: BluetoothDevice? = null,
     onActionClick: () -> Unit
 ) {
+    val resourceContext = androidx.compose.ui.platform.LocalContext.current
     val isError = statusText?.let { 
         it.contains("Failed", ignoreCase = true) || 
         it.contains("error", ignoreCase = true) || 
@@ -162,7 +177,7 @@ fun DeviceRow(
         it.contains("refused", ignoreCase = true)
     } == true
     val isWorking = (!isError && !isConnected && statusText?.let { 
-        it.contains("Connecting", ignoreCase = true) || 
+        it.contains("connecting", ignoreCase = true) ||
         it.contains("Pairing with", ignoreCase = true) ||
         it.contains("Waiting for", ignoreCase = true) ||
         it.contains("Switching to", ignoreCase = true)
@@ -211,7 +226,7 @@ fun DeviceRow(
                     } else {
                         Icon(
                             imageVector = deviceType.icon,
-                            contentDescription = deviceType.displayName,
+                            contentDescription = resourceContext.getString(deviceType.displayNameResource),
                             tint = if (isConnected) MaterialTheme.colorScheme.onPrimaryContainer else if (isError) MaterialTheme.colorScheme.error else deviceType.tintColor,
                             modifier = Modifier.size(20.dp)
                         )
@@ -253,7 +268,7 @@ fun DeviceRow(
                                         .padding(horizontal = 6.dp, vertical = 2.dp)
                                 ) {
                                     Text(
-                                        text = "UNSUPPORTED",
+                                        text = resourceContext.getString(R.string.ui_unsupported),
                                         style = MaterialTheme.typography.labelSmall,
                                         fontSize = 9.sp,
                                         fontWeight = FontWeight.Bold,
@@ -271,7 +286,7 @@ fun DeviceRow(
                                         .padding(horizontal = 6.dp, vertical = 2.dp)
                                 ) {
                                     Text(
-                                        text = "FAILED",
+                                        text = resourceContext.getString(R.string.ui_failed),
                                         style = MaterialTheme.typography.labelSmall,
                                         fontSize = 9.sp,
                                         fontWeight = FontWeight.Bold,
@@ -322,8 +337,8 @@ fun DeviceRow(
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = if (isConnected) "Disconnect" 
-                           else "Connect",
+                    text = if (isConnected) resourceContext.getString(R.string.ui_disconnect)
+                           else resourceContext.getString(R.string.ui_connect),
                     fontWeight = FontWeight.Bold,
                     style = MaterialTheme.typography.labelLarge
                 )

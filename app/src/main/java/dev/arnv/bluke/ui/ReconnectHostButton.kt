@@ -1,5 +1,7 @@
 package dev.arnv.bluke.ui
 
+import androidx.compose.ui.res.stringResource
+import dev.arnv.bluke.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -29,6 +31,7 @@ import dev.arnv.bluke.bluetooth.HidLifecycleState
 
 @Composable
 internal fun ReconnectHostButton(btManager: BluetoothKeyboardManager, iconOnly: Boolean = false) {
+    val resourceContext = androidx.compose.ui.platform.LocalContext.current
     val state by btManager.serviceState.collectAsState()
     val lifecycle by btManager.lifecycleState.collectAsState()
     val devices by btManager.bondedDevices.collectAsState()
@@ -46,7 +49,7 @@ internal fun ReconnectHostButton(btManager: BluetoothKeyboardManager, iconOnly: 
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Icon(Icons.Default.Refresh, "Reconnect to last host", tint = Color.White, modifier = Modifier.size(12.dp))
-        if (!iconOnly) Text("Reconnect", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+        Icon(Icons.Default.Refresh, resourceContext.getString(R.string.ui_reconnect_to_last_host), tint = Color.White, modifier = Modifier.size(12.dp))
+        if (!iconOnly) Text(stringResource(R.string.ui_reconnect), color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
     }
 }

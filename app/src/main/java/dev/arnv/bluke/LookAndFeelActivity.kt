@@ -1,9 +1,9 @@
 package dev.arnv.bluke
 
+import androidx.compose.ui.res.stringResource
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -31,7 +31,7 @@ import kotlinx.coroutines.launch
 
 import androidx.core.content.edit
 
-class LookAndFeelActivity : ComponentActivity() {
+class LookAndFeelActivity : BlukeActivity() {
     private val themeModeState = mutableIntStateOf(0)
 
     @OptIn(ExperimentalMaterial3Api::class)
@@ -43,6 +43,7 @@ class LookAndFeelActivity : ComponentActivity() {
         themeModeState.intValue = sharedPrefs.getInt("theme_mode", 0)
         
         setContent {
+            val resourceContext = androidx.compose.ui.platform.LocalContext.current
             MyApplicationTheme {
                 var dynamicColor by remember { mutableStateOf(sharedPrefs.getBoolean("dynamic_color", isDynamicColorDefault)) }
                 var accentColorIndex by remember { mutableIntStateOf(sharedPrefs.getInt("accent_color_index", 0)) }
@@ -60,10 +61,10 @@ class LookAndFeelActivity : ComponentActivity() {
                     modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
                     topBar = {
                         LargeTopAppBar(
-                            title = { Text("Look & Feel") },
+                            title = { Text(stringResource(R.string.ui_look_feel)) },
                             navigationIcon = {
                                 IconButton(onClick = { finish() }) {
-                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = resourceContext.getString(R.string.ui_back))
                                 }
                             },
                             colors = TopAppBarDefaults.largeTopAppBarColors(
@@ -188,11 +189,11 @@ class LookAndFeelActivity : ComponentActivity() {
                         }
 
                         SettingsCardGroup(
-                            title = "Color Palette",
+                            title = resourceContext.getString(R.string.ui_color_palette),
                             items = listOf(
                                 SettingsItemData(
-                                    title = "Dynamic colors",
-                                    subtitle = "Automatically set the app theme according to the device wallpaper",
+                                    title = resourceContext.getString(R.string.ui_dynamic_colors),
+                                    subtitle = resourceContext.getString(R.string.ui_automatically_set_the_app_theme_according_to_the_device_wallpaper),
                                     icon = { Icon(Icons.Default.FormatPaint, null, tint = MaterialTheme.colorScheme.primary) },
                                     action = {
                                         Switch(
@@ -206,8 +207,18 @@ class LookAndFeelActivity : ComponentActivity() {
                                     }
                                 ),
                                 SettingsItemData(
-                                    title = "Palette style",
-                                    subtitle = paletteStyleState,
+                                    title = resourceContext.getString(R.string.ui_palette_style),
+                                    subtitle = resourceContext.getString(when (paletteStyleState) {
+                                        "Vibrant" -> R.string.ui_vibrant
+                                        "Expressive" -> R.string.ui_expressive
+                                        "Rainbow" -> R.string.ui_rainbow
+                                        "Fruit Salad" -> R.string.ui_fruit_salad
+                                        "Fidelity" -> R.string.ui_fidelity
+                                        "Content" -> R.string.ui_content
+                                        "Neutral" -> R.string.ui_neutral
+                                        "Monochrome" -> R.string.ui_monochrome
+                                        else -> R.string.ui_tonal_spot
+                                    }),
                                     icon = { Icon(Icons.Default.Palette, null, tint = MaterialTheme.colorScheme.primary) },
                                     onClick = { showPaletteDialog = true }
                                 )
@@ -217,10 +228,10 @@ class LookAndFeelActivity : ComponentActivity() {
                         if (showPaletteDialog) {
                             AlertDialog(
                                 onDismissRequest = { showPaletteDialog = false },
-                                title = { Text("Palette style") },
+                                title = { Text(stringResource(R.string.ui_palette_style)) },
                                 text = {
                                     Column {
-                                        listOf("Tonal Spot", "Vibrant", "Expressive", "Rainbow", "Fruit Salad", "Fidelity", "Content", "Neutral", "Monochrome").forEach { option ->
+                                        listOf("Tonal Spot" to R.string.ui_tonal_spot, "Vibrant" to R.string.ui_vibrant, "Expressive" to R.string.ui_expressive, "Rainbow" to R.string.ui_rainbow, "Fruit Salad" to R.string.ui_fruit_salad, "Fidelity" to R.string.ui_fidelity, "Content" to R.string.ui_content, "Neutral" to R.string.ui_neutral, "Monochrome" to R.string.ui_monochrome).forEach { (option, label) ->
                                             Row(
                                                 verticalAlignment = Alignment.CenterVertically,
                                                 modifier = Modifier.fillMaxWidth().clickable { 
@@ -231,29 +242,29 @@ class LookAndFeelActivity : ComponentActivity() {
                                             ) {
                                                 RadioButton(selected = option == paletteStyleState, onClick = null)
                                                 Spacer(Modifier.width(16.dp))
-                                                Text(option)
+                                                Text(stringResource(label))
                                             }
                                         }
                                     }
                                 },
                                 confirmButton = {
-                                    TextButton(onClick = { showPaletteDialog = false }) { Text("Confirm") }
+                                    TextButton(onClick = { showPaletteDialog = false }) { Text(stringResource(R.string.ui_confirm)) }
                                 },
                                 dismissButton = {
-                                    TextButton(onClick = { showPaletteDialog = false }) { Text("Cancel") }
+                                    TextButton(onClick = { showPaletteDialog = false }) { Text(stringResource(R.string.ui_cancel)) }
                                 }
                             )
                         }
                         
                         SettingsCardGroup(
-                            title = "Additional settings",
+                            title = resourceContext.getString(R.string.ui_additional_settings),
                             items = listOf(
                                 SettingsItemData(
-                                    title = "Dark theme",
+                                    title = resourceContext.getString(R.string.ui_dark_theme),
                                     subtitle = when(themeMode) {
-                                        0 -> "System"
-                                        1 -> "Off"
-                                        else -> "On"
+                                        0 -> resourceContext.getString(R.string.ui_system)
+                                        1 -> resourceContext.getString(R.string.ui_off)
+                                        else -> resourceContext.getString(R.string.ui_on)
                                     },
                                     icon = { Icon(Icons.Default.DarkMode, null, tint = MaterialTheme.colorScheme.primary) },
                                     onClick = { 
@@ -261,8 +272,8 @@ class LookAndFeelActivity : ComponentActivity() {
                                     }
                                 ),
                                 SettingsItemData(
-                                    title = "Haptics & Vibration",
-                                    subtitle = "Interactive haptics for touch feedback",
+                                    title = resourceContext.getString(R.string.ui_haptics_and_vibration),
+                                    subtitle = resourceContext.getString(R.string.ui_interactive_haptics_for_touch_feedback),
                                     icon = { Icon(Icons.Default.Vibration, null, tint = MaterialTheme.colorScheme.primary) },
                                     action = {
                                         Switch(
@@ -275,8 +286,8 @@ class LookAndFeelActivity : ComponentActivity() {
                                     }
                                 ),
                                 SettingsItemData(
-                                    title = "Enable sounds",
-                                    subtitle = "Play sound effect on key press",
+                                    title = resourceContext.getString(R.string.ui_enable_sounds),
+                                    subtitle = resourceContext.getString(R.string.ui_play_sound_effect_on_key_press),
                                     icon = { Icon(Icons.AutoMirrored.Filled.VolumeUp, null, tint = MaterialTheme.colorScheme.primary) },
                                     action = {
                                         Switch(

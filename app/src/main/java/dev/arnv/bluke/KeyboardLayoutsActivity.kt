@@ -1,7 +1,7 @@
 package dev.arnv.bluke
 
+import androidx.compose.ui.res.stringResource
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -44,12 +44,13 @@ import dev.arnv.bluke.ui.selectedOrFirstEnabled
 import dev.arnv.bluke.ui.toggledCycleSelection
 import dev.arnv.bluke.ui.theme.MyApplicationTheme
 
-class KeyboardLayoutsActivity : ComponentActivity() {
+class KeyboardLayoutsActivity : BlukeActivity() {
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val preferences = getSharedPreferences("app_prefs", MODE_PRIVATE)
         setContent {
+            val resourceContext = androidx.compose.ui.platform.LocalContext.current
             MyApplicationTheme {
                 val ids = KeyboardGeometry.entries.map { it.name }
                 val initialCycleSelection = remember {
@@ -75,8 +76,8 @@ class KeyboardLayoutsActivity : ComponentActivity() {
                     modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
                     topBar = {
                         LargeTopAppBar(
-                            title = { Text("Keyboard layouts") },
-                            navigationIcon = { IconButton(onClick = ::finish) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+                            title = { Text(stringResource(R.string.ui_keyboard_layouts)) },
+                            navigationIcon = { IconButton(onClick = ::finish) { Icon(Icons.AutoMirrored.Filled.ArrowBack, resourceContext.getString(R.string.ui_back)) } },
                             scrollBehavior = scrollBehavior,
                         )
                     },
@@ -88,7 +89,7 @@ class KeyboardLayoutsActivity : ComponentActivity() {
                     ) {
                         item {
                             Text(
-                                "Tap a layout to use it. Check the layouts included when tapping the keyboard toolbar button.",
+                                resourceContext.getString(R.string.ui_tap_a_layout_to_use_it_check_the_layouts_included_when_tapping_the_keybo),
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(bottom = 12.dp),
@@ -122,9 +123,9 @@ class KeyboardLayoutsActivity : ComponentActivity() {
                                     Icon(Icons.Default.Keyboard, null, tint = MaterialTheme.colorScheme.primary)
                                     Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
                                         Text(layout.displayName, style = MaterialTheme.typography.titleMedium)
-                                        Text("Include in toolbar cycle", style = MaterialTheme.typography.bodySmall)
+                                        Text(stringResource(R.string.ui_include_in_toolbar_cycle), style = MaterialTheme.typography.bodySmall)
                                     }
-                                    if (active) Icon(Icons.Default.Check, "Selected")
+                                    if (active) Icon(Icons.Default.Check, resourceContext.getString(R.string.ui_selected))
                                     Checkbox(
                                         checked = layout.name in cycleSelection,
                                         enabled = layout.name !in cycleSelection || cycleSelection.size > 1,

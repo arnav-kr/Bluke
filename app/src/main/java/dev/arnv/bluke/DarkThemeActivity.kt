@@ -1,7 +1,7 @@
 package dev.arnv.bluke
 
+import androidx.compose.ui.res.stringResource
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -19,7 +19,7 @@ import dev.arnv.bluke.ui.SettingsCardGroup
 import dev.arnv.bluke.ui.SettingsItemData
 import dev.arnv.bluke.ui.theme.MyApplicationTheme
 
-class DarkThemeActivity : ComponentActivity() {
+class DarkThemeActivity : BlukeActivity() {
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -27,6 +27,7 @@ class DarkThemeActivity : ComponentActivity() {
         val sharedPrefs = getSharedPreferences("app_prefs", MODE_PRIVATE)
         
         setContent {
+            val resourceContext = androidx.compose.ui.platform.LocalContext.current
             MyApplicationTheme {
                 var themeMode by remember { mutableIntStateOf(sharedPrefs.getInt("theme_mode", 0)) } // 0: System, 1: Off, 2: On
                 var highContrastMode by remember { mutableStateOf(sharedPrefs.getBoolean("high_contrast_mode", false)) }
@@ -37,10 +38,10 @@ class DarkThemeActivity : ComponentActivity() {
                     modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
                     topBar = {
                         LargeTopAppBar(
-                            title = { Text("Dark theme") },
+                            title = { Text(stringResource(R.string.ui_dark_theme)) },
                             navigationIcon = {
                                 IconButton(onClick = { finish() }) {
-                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = resourceContext.getString(R.string.ui_back))
                                 }
                             },
                             colors = TopAppBarDefaults.largeTopAppBarColors(
@@ -63,7 +64,7 @@ class DarkThemeActivity : ComponentActivity() {
                         SettingsCardGroup(
                             items = listOf(
                                 SettingsItemData(
-                                    title = "System",
+                                    title = resourceContext.getString(R.string.ui_system),
                                     action = {
                                         RadioButton(
                                             selected = themeMode == 0,
@@ -79,7 +80,7 @@ class DarkThemeActivity : ComponentActivity() {
                                     }
                                 ),
                                 SettingsItemData(
-                                    title = "Off",
+                                    title = resourceContext.getString(R.string.ui_off),
                                     action = {
                                         RadioButton(
                                             selected = themeMode == 1,
@@ -95,7 +96,7 @@ class DarkThemeActivity : ComponentActivity() {
                                     }
                                 ),
                                 SettingsItemData(
-                                    title = "On",
+                                    title = resourceContext.getString(R.string.ui_on),
                                     action = {
                                         RadioButton(
                                             selected = themeMode == 2,
@@ -114,11 +115,11 @@ class DarkThemeActivity : ComponentActivity() {
                         )
 
                         SettingsCardGroup(
-                            title = "Additional settings",
+                            title = resourceContext.getString(R.string.ui_additional_settings),
                             items = listOf(
                                 SettingsItemData(
-                                    title = "High contrast dark mode",
-                                    subtitle = "Pitch black dark theme for devices with OLED display",
+                                    title = resourceContext.getString(R.string.ui_high_contrast_dark_mode),
+                                    subtitle = resourceContext.getString(R.string.ui_pitch_black_dark_theme_for_devices_with_oled_display),
                                     icon = { Icon(Icons.Default.Contrast, null, tint = MaterialTheme.colorScheme.primary) },
                                     action = {
                                         Switch(

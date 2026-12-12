@@ -1,12 +1,12 @@
 package dev.arnv.bluke
 
+import androidx.compose.ui.res.stringResource
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.os.Bundle
 import android.os.Environment
 import android.widget.Toast
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -37,12 +37,13 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-class DeveloperLogsActivity : ComponentActivity() {
+class DeveloperLogsActivity : BlukeActivity() {
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         
         setContent {
+            val resourceContext = androidx.compose.ui.platform.LocalContext.current
             MyApplicationTheme {
                 val context = LocalContext.current
                 val sharedPrefs = context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
@@ -72,24 +73,24 @@ class DeveloperLogsActivity : ComponentActivity() {
                     modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
                     topBar = {
                         TopAppBar(
-                            title = { Text("Developer Logs") },
+                            title = { Text(stringResource(R.string.ui_developer_logs)) },
                             navigationIcon = {
                                 IconButton(onClick = { finish() }) {
-                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = resourceContext.getString(R.string.ui_back))
                                 }
                             },
                             actions = {
                                 IconButton(onClick = { DeveloperLogManager.clearLogs() }) {
-                                    Icon(Icons.Default.Delete, contentDescription = "Clear Logs")
+                                    Icon(Icons.Default.Delete, contentDescription = resourceContext.getString(R.string.ui_clear_logs))
                                 }
                                 IconButton(onClick = {
                                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                     val logText = filteredLogs.joinToString("\n") { "[${it.timestamp}] [${it.type}] [${it.tag}] ${it.message}" }
-                                    val clip = ClipData.newPlainText("Developer Logs", logText)
+                                    val clip = ClipData.newPlainText(resourceContext.getString(R.string.ui_developer_logs), logText)
                                     clipboard.setPrimaryClip(clip)
-                                    Toast.makeText(context, "Copied to clipboard", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, context.getString(R.string.ui_copied_to_clipboard), Toast.LENGTH_SHORT).show()
                                 }) {
-                                    Icon(Icons.Default.ContentCopy, contentDescription = "Copy")
+                                    Icon(Icons.Default.ContentCopy, contentDescription = resourceContext.getString(R.string.ui_copy))
                                 }
                                 IconButton(onClick = {
                                     scope.launch {
@@ -99,13 +100,13 @@ class DeveloperLogsActivity : ComponentActivity() {
                                             val file = File(downloadsDir, "bluke_logs_$timeStamp.txt")
                                             val logText = filteredLogs.joinToString("\n") { "[${it.timestamp}] [${it.type}] [${it.tag}] ${it.message}" }
                                             FileWriter(file).use { it.write(logText) }
-                                            Toast.makeText(context, "Saved to Downloads: ${file.name}", Toast.LENGTH_LONG).show()
+                                            Toast.makeText(context, context.getString(R.string.ui_saved_to_downloads_s, file.name), Toast.LENGTH_LONG).show()
                                         } catch (e: Exception) {
-                                            Toast.makeText(context, "Failed to save: ${e.message}", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, context.getString(R.string.ui_failed_to_save_s, e.message), Toast.LENGTH_SHORT).show()
                                         }
                                     }
                                 }) {
-                                    Icon(Icons.Default.Save, contentDescription = "Save to File")
+                                    Icon(Icons.Default.Save, contentDescription = resourceContext.getString(R.string.ui_save_to_file))
                                 }
                             },
                             scrollBehavior = scrollBehavior
@@ -125,7 +126,7 @@ class DeveloperLogsActivity : ComponentActivity() {
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text("Autosave for ADB (files/bluke_dev_logs.txt)", style = MaterialTheme.typography.bodyMedium)
+                            Text(stringResource(R.string.ui_autosave_for_adb_files_bluke_dev_logs_txt), style = MaterialTheme.typography.bodyMedium)
                             Switch(
                                 checked = isAutoSaveEnabled,
                                 onCheckedChange = { 
@@ -143,7 +144,7 @@ class DeveloperLogsActivity : ComponentActivity() {
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp),
-                            placeholder = { Text("Filter logs...") },
+                            placeholder = { Text(stringResource(R.string.ui_filter_logs)) },
                             singleLine = true
                         )
                         

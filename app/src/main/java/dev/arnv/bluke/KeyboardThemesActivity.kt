@@ -1,7 +1,7 @@
 package dev.arnv.bluke
 
+import androidx.compose.ui.res.stringResource
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -92,11 +92,12 @@ import dev.arnv.bluke.ui.theme.MyApplicationTheme
 import java.util.UUID
 import kotlin.math.roundToInt
 
-class KeyboardThemesActivity : ComponentActivity() {
+class KeyboardThemesActivity : BlukeActivity() {
     @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
+            val resourceContext = androidx.compose.ui.platform.LocalContext.current
             MyApplicationTheme {
                 val repository = remember { KeyboardThemeRepository(this) }
                 var customThemes by remember { mutableStateOf(repository.listCustomThemes()) }
@@ -132,12 +133,12 @@ class KeyboardThemesActivity : ComponentActivity() {
                     modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
                     topBar = {
                         LargeTopAppBar(
-                            title = { Text(if (editingTheme == null) "Keyboard themes" else "Edit keyboard theme") },
+                            title = { Text(if (editingTheme == null) resourceContext.getString(R.string.ui_keyboard_themes) else resourceContext.getString(R.string.ui_edit_keyboard_theme)) },
                             navigationIcon = {
                                 IconButton(onClick = {
                                     if (editingTheme == null) finish() else editingTheme = null
                                 }) {
-                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = resourceContext.getString(R.string.ui_back))
                                 }
                             },
                             scrollBehavior = scrollBehavior,
@@ -197,8 +198,8 @@ class KeyboardThemesActivity : ComponentActivity() {
                 pendingDelete?.let { themeToDelete ->
                     AlertDialog(
                         onDismissRequest = { pendingDelete = null },
-                        title = { Text("Delete ${themeToDelete.name}?") },
-                        text = { Text("This removes the custom keyboard theme. Built-in themes are not affected.") },
+                        title = { Text(stringResource(R.string.ui_delete_s, themeToDelete.name)) },
+                        text = { Text(stringResource(R.string.ui_this_removes_the_custom_keyboard_theme_built_in_themes_are_not_affected)) },
                         confirmButton = {
                             TextButton(onClick = {
                                 repository.delete(themeToDelete.id)
@@ -211,10 +212,10 @@ class KeyboardThemesActivity : ComponentActivity() {
                                 repository.selectTheme(nextSelected)
                                 preferences.edit { putStringSet(CYCLE_KEYBOARD_THEMES_PREFERENCE, nextCycle) }
                                 pendingDelete = null
-                            }) { Text("Delete") }
+                            }) { Text(stringResource(R.string.ui_delete)) }
                         },
                         dismissButton = {
-                            TextButton(onClick = { pendingDelete = null }) { Text("Cancel") }
+                            TextButton(onClick = { pendingDelete = null }) { Text(stringResource(R.string.ui_cancel)) }
                         },
                     )
                 }
@@ -236,6 +237,7 @@ private fun KeyboardThemeLibrary(
     onDelete: (KeyboardThemeDefinition) -> Unit,
     onCycleToggle: (String) -> Unit,
 ) {
+    val resourceContext = androidx.compose.ui.platform.LocalContext.current
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
@@ -243,7 +245,7 @@ private fun KeyboardThemeLibrary(
     ) {
         item {
             Text(
-                text = "Choose a keyboard look. Layout and letter arrangement stay independent.",
+                text = resourceContext.getString(R.string.ui_choose_a_keyboard_look_layout_and_letter_arrangement_stay_independent),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 4.dp),
@@ -253,7 +255,7 @@ private fun KeyboardThemeLibrary(
             val selectedThemeName = (customThemes + KeyboardThemeCatalog.builtIns)
                 .firstOrNull { it.id == selectedThemeId }
                 ?.name
-                ?: "selected theme"
+                ?: resourceContext.getString(R.string.ui_selected_theme)
             FilledTonalButton(
                 onClick = onCreate,
                 modifier = Modifier.fillMaxWidth(),
@@ -266,16 +268,16 @@ private fun KeyboardThemeLibrary(
                     modifier = Modifier.weight(1f),
                     horizontalAlignment = Alignment.Start,
                 ) {
-                    Text("Create from $selectedThemeName", style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.ui_create_from_s, selectedThemeName), style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "Makes an editable copy; the original theme stays unchanged",
+                        resourceContext.getString(R.string.ui_makes_an_editable_copy_the_original_theme_stays_unchanged),
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
             }
         }
         if (customThemes.isNotEmpty()) {
-            item { ThemeSectionTitle("Your themes") }
+            item { ThemeSectionTitle(resourceContext.getString(R.string.ui_your_themes)) }
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     customThemes.forEachIndexed { index, theme ->
@@ -296,7 +298,7 @@ private fun KeyboardThemeLibrary(
                 }
             }
         }
-        item { ThemeSectionTitle("Built-in themes") }
+        item { ThemeSectionTitle(resourceContext.getString(R.string.ui_built_in_themes)) }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 KeyboardThemeCatalog.builtIns.forEachIndexed { index, theme ->
@@ -342,6 +344,7 @@ private fun KeyboardThemeCard(
     onEdit: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null,
 ) {
+    val resourceContext = androidx.compose.ui.platform.LocalContext.current
     var menuExpanded by remember(theme.id) { mutableStateOf(false) }
     Surface(
         modifier = Modifier
@@ -380,14 +383,14 @@ private fun KeyboardThemeCard(
             )
             Box {
                 IconButton(onClick = { menuExpanded = true }) {
-                    Icon(Icons.Default.MoreVert, contentDescription = "More options for ${theme.name}")
+                    Icon(Icons.Default.MoreVert, contentDescription = resourceContext.getString(R.string.ui_more_options_for_s, theme.name))
                 }
                 DropdownMenu(
                     expanded = menuExpanded,
                     onDismissRequest = { menuExpanded = false },
                 ) {
                     DropdownMenuItem(
-                        text = { Text("Copy") },
+                        text = { Text(stringResource(R.string.ui_copy)) },
                         leadingIcon = { Icon(Icons.Default.ContentCopy, contentDescription = null) },
                         onClick = {
                             menuExpanded = false
@@ -396,7 +399,7 @@ private fun KeyboardThemeCard(
                     )
                     onEdit?.let { edit ->
                         DropdownMenuItem(
-                            text = { Text("Edit") },
+                            text = { Text(stringResource(R.string.ui_edit)) },
                             leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
                             onClick = {
                                 menuExpanded = false
@@ -406,7 +409,7 @@ private fun KeyboardThemeCard(
                     }
                     onDelete?.let { delete ->
                         DropdownMenuItem(
-                            text = { Text("Delete") },
+                            text = { Text(stringResource(R.string.ui_delete)) },
                             leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null) },
                             onClick = {
                                 menuExpanded = false
@@ -452,6 +455,7 @@ private fun KeyboardThemeEditor(
     onCancel: () -> Unit,
     onSave: (KeyboardThemeDefinition) -> Unit,
 ) {
+    val resourceContext = androidx.compose.ui.platform.LocalContext.current
     var name by remember(initialTheme.id) { mutableStateOf(initialTheme.name) }
     var plateArgb by remember(initialTheme.id) { mutableIntStateOf(initialTheme.plateArgb) }
     var caseArgb by remember(initialTheme.id) { mutableIntStateOf(initialTheme.caseArgb) }
@@ -512,24 +516,24 @@ private fun KeyboardThemeEditor(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         ThemeEditorSection(
-            title = "Theme details",
-            supportingText = "Give this keyboard-only theme a name you will recognize.",
+            title = resourceContext.getString(R.string.ui_theme_details),
+            supportingText = resourceContext.getString(R.string.ui_give_this_keyboard_only_theme_a_name_you_will_recognize),
         ) {
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it.take(40) },
-                label = { Text("Theme name") },
+                label = { Text(stringResource(R.string.ui_theme_name)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
         }
 
         ThemeEditorSection(
-            title = "Live preview",
-            supportingText = "Pick a geometry to preview. This does not change the layout saved on the keyboard screen.",
+            title = resourceContext.getString(R.string.ui_live_preview),
+            supportingText = resourceContext.getString(R.string.ui_pick_a_geometry_to_preview_this_does_not_change_the_layout_saved_on_the_),
         ) {
             Text(
-                "Preview layout",
+                resourceContext.getString(R.string.ui_preview_layout),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -578,15 +582,15 @@ private fun KeyboardThemeEditor(
                 }
             }
             Text(
-                "Tap a key for a one-key override, or edit a key group below.",
+                resourceContext.getString(R.string.ui_tap_a_key_for_a_one_key_override_or_edit_a_key_group_below),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
 
         ThemeEditorSection(
-            title = "Customize keys",
-            supportingText = "Change the keyboard case, background, a whole key group, or the selected key.",
+            title = resourceContext.getString(R.string.ui_customize_keys),
+            supportingText = resourceContext.getString(R.string.ui_change_the_keyboard_case_background_a_whole_key_group_or_the_selected_ke),
         ) {
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
@@ -601,7 +605,7 @@ private fun KeyboardThemeEditor(
                         label = {
                             Text(
                                 if (editTarget == ThemeEditTarget.KEY && selectedKey != null) {
-                                    "Key: ${selectedKey?.legend?.ifEmpty { "Space" }}"
+                                    resourceContext.getString(R.string.ui_key_s, selectedKey?.legend?.ifEmpty { "Space" })
                                 } else {
                                     editTarget.label
                                 },
@@ -613,24 +617,24 @@ private fun KeyboardThemeEditor(
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
             if (target == ThemeEditTarget.CASE) {
-                VisualColorPicker("Keyboard case", caseArgb) { caseArgb = it }
+                VisualColorPicker(resourceContext.getString(R.string.ui_keyboard_case), caseArgb) { caseArgb = it }
                 FilterChip(
                     selected = caseMetallic,
                     onClick = { caseMetallic = !caseMetallic },
-                    label = { Text("Metallic finish") },
+                    label = { Text(stringResource(R.string.ui_metallic_finish)) },
                 )
             } else if (target == ThemeEditTarget.PLATE) {
-                VisualColorPicker("Keyboard background", plateArgb) { plateArgb = it }
+                VisualColorPicker(resourceContext.getString(R.string.ui_keyboard_background), plateArgb) { plateArgb = it }
             } else if (selectedStyle != null) {
-                VisualColorPicker("Key color", selectedStyle.backgroundArgb) { color ->
+                VisualColorPicker(resourceContext.getString(R.string.ui_key_color), selectedStyle.backgroundArgb) { color ->
                     updateTargetStyle { it.copy(backgroundArgb = color) }
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                VisualColorPicker("Key text color", selectedStyle.legendArgb) { color ->
+                VisualColorPicker(resourceContext.getString(R.string.ui_key_text_color), selectedStyle.legendArgb) { color ->
                     updateTargetStyle { it.copy(legendArgb = color) }
                 }
                 Text(
-                    "Text size: ${(selectedStyle.legendScale * 100).roundToInt()}%",
+                    resourceContext.getString(R.string.ui_text_size_d, (selectedStyle.legendScale * 100).roundToInt()),
                     style = MaterialTheme.typography.titleSmall,
                 )
                 Slider(
@@ -643,7 +647,7 @@ private fun KeyboardThemeEditor(
                         onClick = { selectedKey?.let { overrides.remove(it.styleId) } },
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text("Reset this key to its group")
+                        Text(stringResource(R.string.ui_reset_this_key_to_its_group))
                     }
                 }
             }
@@ -658,7 +662,7 @@ private fun KeyboardThemeEditor(
                 onClick = onCancel,
                 modifier = Modifier.weight(1f),
             ) {
-                Text("Cancel")
+                Text(stringResource(R.string.ui_cancel))
             }
             Button(
                 enabled = name.isNotBlank(),
@@ -667,7 +671,7 @@ private fun KeyboardThemeEditor(
             ) {
                 Icon(Icons.Default.Palette, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
-                Text("Save")
+                Text(stringResource(R.string.ui_save))
             }
         }
         Spacer(Modifier.height(24.dp))

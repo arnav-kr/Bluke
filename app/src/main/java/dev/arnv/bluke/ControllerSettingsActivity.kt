@@ -1,7 +1,7 @@
 package dev.arnv.bluke
 
+import androidx.compose.ui.res.stringResource
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -36,12 +36,13 @@ import dev.arnv.bluke.ui.SettingsCardGroup
 import dev.arnv.bluke.ui.SettingsItemData
 import dev.arnv.bluke.ui.theme.MyApplicationTheme
 
-class ControllerSettingsActivity : ComponentActivity() {
+class ControllerSettingsActivity : BlukeActivity() {
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val preferences = getSharedPreferences("app_prefs", MODE_PRIVATE)
         setContent {
+            val resourceContext = androidx.compose.ui.platform.LocalContext.current
             MyApplicationTheme {
                 var dpadMode by remember {
                     mutableStateOf(GamepadDpadOutputMode.fromPreference(preferences.getString(GAMEPAD_DPAD_MODE_PREFERENCE, null)))
@@ -52,9 +53,9 @@ class ControllerSettingsActivity : ComponentActivity() {
                     modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
                     topBar = {
                         LargeTopAppBar(
-                            title = { Text("Controller") },
+                            title = { Text(stringResource(R.string.ui_controller)) },
                             navigationIcon = {
-                                IconButton(onClick = ::finish) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
+                                IconButton(onClick = ::finish) { Icon(Icons.AutoMirrored.Filled.ArrowBack, resourceContext.getString(R.string.ui_back)) }
                             },
                             scrollBehavior = scrollBehavior,
                         )
@@ -66,11 +67,11 @@ class ControllerSettingsActivity : ComponentActivity() {
                     ) {
                         Spacer(Modifier.height(8.dp))
                         SettingsCardGroup(
-                            title = "Behaviour",
+                            title = resourceContext.getString(R.string.ui_behaviour),
                             items = listOf(
                                 SettingsItemData(
-                                    title = "Controller compatibility",
-                                    subtitle = dpadMode.description,
+                                    title = resourceContext.getString(R.string.ui_controller_compatibility),
+                                    subtitle = resourceContext.getString(dpadMode.descriptionResource),
                                     icon = { Icon(Icons.Default.Gamepad, null, tint = MaterialTheme.colorScheme.primary) },
                                     onClick = { showDialog = true },
                                 ),
@@ -80,9 +81,9 @@ class ControllerSettingsActivity : ComponentActivity() {
                 }
                 if (showDialog) {
                     ChoiceDialog(
-                        title = "Controller compatibility",
-                        explanation = "Use Native for Windows/Linux games, Android for games on Android, or Web when a browser game ignores directions. All modes switch live without reconnecting. After updating to the shared controller descriptor, forget both devices and pair again once. Games may not support Share or touchpad-click.",
-                        choices = GamepadDpadOutputMode.entries.map { it.label },
+                        title = resourceContext.getString(R.string.ui_controller_compatibility),
+                        explanation = resourceContext.getString(R.string.ui_use_native_for_windows_linux_games_android_for_games_on_android_or_web_w),
+                        choices = GamepadDpadOutputMode.entries.map { resourceContext.getString(it.labelResource) },
                         selectedIndex = dpadMode.ordinal,
                         onSelect = { index ->
                             dpadMode = GamepadDpadOutputMode.entries[index]
