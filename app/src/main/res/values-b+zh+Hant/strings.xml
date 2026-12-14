@@ -511,4 +511,8 @@
     <string name="ui_typing_straight_into_the_host_as_1_s">正以 %1$s 配置直接輸入主機</string>
     <string name="ui_composing_1_s">正在組字：%1$s</string>
     <string name="ui_sending_1_d_keystrokes_to_go">正在傳送，剩餘 %1$d 次按鍵</string>
+    <string name="input_unsupported">已略過不支援的字元（%1$d）。請檢查主機配置和 Unicode 設定。</string>
+    <string name="input_clip_limit">請等待輸入完成。每次最多貼上 4,096 個 UTF-16 單元。</string>
+    <string name="ui_paired_again">我已重新配對</string>
+    <string name="ui_direction_pad">方向鍵</string>
 </resources>

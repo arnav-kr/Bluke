@@ -46,7 +46,7 @@ class KeyboardThemeRepository(context: Context) {
         val themes = root.optJSONArray("themes") ?: JSONArray()
         buildList {
             for (index in 0 until themes.length()) {
-                add(parseTheme(themes.getJSONObject(index)))
+                runCatching { parseTheme(themes.getJSONObject(index)) }.getOrNull()?.let { add(it) }
             }
         }.sortedBy { it.name.lowercase() }
     }.getOrDefault(emptyList())
@@ -148,10 +148,10 @@ fun migrateKeyboardCustomizationPreferences(preferences: SharedPreferences) {
     ).orEmpty()
     val migration = legacyKeyboardCustomizationMigration(legacyNames)
     preferences.edit {
-        putString(KEYBOARD_GEOMETRY_PREFERENCE, migration.selectedGeometry.name)
-        putString(KEYBOARD_THEME_PREFERENCE, migration.selectedTheme.id)
-        putStringSet(CYCLE_KEYBOARD_GEOMETRIES_PREFERENCE, migration.geometryNames)
-        putStringSet(CYCLE_KEYBOARD_THEMES_PREFERENCE, migration.themeIds)
+        if (!preferences.contains(KEYBOARD_GEOMETRY_PREFERENCE)) putString(KEYBOARD_GEOMETRY_PREFERENCE, migration.selectedGeometry.name)
+        if (!preferences.contains(KEYBOARD_THEME_PREFERENCE)) putString(KEYBOARD_THEME_PREFERENCE, migration.selectedTheme.id)
+        if (!preferences.contains(CYCLE_KEYBOARD_GEOMETRIES_PREFERENCE)) putStringSet(CYCLE_KEYBOARD_GEOMETRIES_PREFERENCE, migration.geometryNames)
+        if (!preferences.contains(CYCLE_KEYBOARD_THEMES_PREFERENCE)) putStringSet(CYCLE_KEYBOARD_THEMES_PREFERENCE, migration.themeIds)
         putInt("keyboard_customization_schema", 2)
     }
 }

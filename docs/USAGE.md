@@ -17,7 +17,7 @@ Bluke communicates directly with your host device (PC, laptop, tablet, or phone)
 
 > [!IMPORTANT]
 > **Pairing vs. Connecting:**
-> In Android, being listed as "Paired" in system Bluetooth settings only means the devices remember each other—it does **not** mean the input session is active. Always initiate the connection through Bluke's in-app **Scan** or **Connect** button, rather than tapping your phone in your computer's Bluetooth menu.
+> In Android, being listed as "Paired" in system Bluetooth settings only means the devices remember each other—it does **not** mean the input session is active. Normally start the connection through Bluke's in-app **Scan** or **Connect** button, rather than tapping your phone in your computer's Bluetooth menu.
 
 > [!TIP]
 > **Connecting to a Linux Computer (Ubuntu, Fedora, Arch, etc.)?**
@@ -72,7 +72,7 @@ Bluke includes **three controller profiles** that switch instantly without disco
 
 | Profile | Best For | What it Does |
 | :--- | :--- | :--- |
-| **Native** | Windows & Linux PC games | Standard PC gamepad controls |
+| **Native** | Windows & Linux PC games | Generic HID. Verify mappings in your game before play |
 | **Android** | Android games & Android TV | Calibrated for Android mobile games (fixes the right stick) |
 | **Web** | Browser games & online testers | Sends D-pad directions as buttons so browser games recognize them |
 
@@ -151,11 +151,11 @@ Type on the computer with your phone's own keyboard app (Gboard, SwiftKey, and s
   1. In Bluke, tap **Scan**, select your Linux computer, and attempt to pair once. (Even if no popup appears, your phone is now discovered by Linux).
   2. On your Linux computer, open **Bluetooth Settings** (or Blueman). Your phone will now appear in the list of discovered devices.
   3. Click your phone **from the computer** to start pairing from the Linux side.
-  4. The pairing prompt with matching PIN will now appear on both screens. Accept on both devices.
+  4. If both screens show the same pairing code, confirm on both. If the codes differ, cancel and try again.
   5. Once paired, return to Bluke and tap **Connect**.
 
 #### Bluke connects to the wrong computer automatically
-* **Cause:** If multiple paired computers are nearby, Bluke may reconnect to the first one it finds.
+* **Cause:** A previously paired host may reconnect while another host is nearby. Check the connected device name before typing.
 * **Fix:** Turn off Bluetooth on nearby computers you aren't using, or turn off *Reconnect on Launch* in Bluke's connection settings.
 
 ---
@@ -223,6 +223,8 @@ Type on the computer with your phone's own keyboard app (Gboard, SwiftKey, and s
 ---
 
 ## 6. Capturing Diagnostics for Bug Reports
+
+Use synthetic input while recording. Remove names, addresses and report data before sharing.
 
 If you experience connection drops, unresponsive buttons, or incorrect joystick axes, capturing an in-app diagnostic log helps diagnose the problem quickly.
 

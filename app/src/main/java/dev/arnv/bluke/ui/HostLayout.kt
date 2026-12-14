@@ -179,7 +179,9 @@ object HostLayouts {
             put('|', a(K.KEY_NONUS_BACKSLASH))
             put('{', a(K.KEY_7)); put('[', a(K.KEY_8))
             put(']', a(K.KEY_9)); put('}', a(K.KEY_0))
-        }
+            put('^', k(K.KEY_GRAVE)); put('`', s(K.KEY_EQUAL))
+        },
+        deadSymbols = setOf('^', '`'),
     )
 
     // ---------------------------------------------------------------------------------------------

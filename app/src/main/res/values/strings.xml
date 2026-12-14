@@ -511,4 +511,8 @@
     <string name="ui_composing_1_s">Composing: %1$s</string>
     <string name="ui_sending_1_d_keystrokes_to_go">Sending - %1$d keystrokes to go</string>
     <string name="ui_android" translatable="false">Android</string>
+    <string name="input_unsupported">Skipped unsupported characters (%1$d). Check the host layout and Unicode settings.</string>
+    <string name="input_clip_limit">Wait until typing finishes. Paste up to 4,096 UTF-16 units at a time.</string>
+    <string name="ui_paired_again">I paired again</string>
+    <string name="ui_direction_pad">Directional pad</string>
 </resources>

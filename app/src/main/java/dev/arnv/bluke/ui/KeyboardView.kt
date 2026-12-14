@@ -1,5 +1,6 @@
 package dev.arnv.bluke.ui
 
+import androidx.compose.ui.semantics.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -98,6 +99,7 @@ fun KeyboardView(
                             // Map of PointerId to List of KeyCodes currently being pressed by that pointer
                             val currentPointers = mutableMapOf<Long, List<Int>>()
                             
+                            try {
                             while (true) {
                                 val event = awaitPointerEvent()
                                 val eventChanges = event.changes
@@ -147,6 +149,9 @@ fun KeyboardView(
                                 
                                 currentPointers.clear()
                                 currentPointers.putAll(newPointerStates)
+                            }
+                            } finally {
+                                currentPointers.values.flatten().toSet().forEach { onKeyPressChange(it, false) }
                             }
                         }
                     }
@@ -204,7 +209,19 @@ fun KeyboardView(
                             .offset(
                                 x = baseUnitWidth * keyX,
                                 y = baseUnitWidth * keyY
-                            ),
+                            ).semantics(mergeDescendants = true) {
+                                role = Role.Button
+                                contentDescription = displayLegend.ifBlank { "Space" }
+                                selected = isPressed || selectedStyleId == key.styleId
+                                onClick {
+                                    if (onKeySelected != null) onKeySelected(key)
+                                    else if (!isPressed) {
+                                        onKeyPressChange(key.keyCode, true)
+                                        onKeyPressChange(key.keyCode, false)
+                                    }
+                                    true
+                                }
+                            },
                         glowColor = finalGlowColor
                     )
                 }

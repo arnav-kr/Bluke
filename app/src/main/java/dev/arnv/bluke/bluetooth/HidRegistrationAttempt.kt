@@ -20,6 +20,11 @@ internal class HidRegistrationAttempt(val mode: GamepadDpadOutputMode) {
         }
     }
 
+    fun rollbackUnregister(previous: State?) {
+        if (mutableState.value == State.UNREGISTERING &&
+            (previous == State.REGISTERED || previous == State.WAITING)) mutableState.value = previous
+    }
+
     fun statusChanged(registered: Boolean): Boolean {
         val current = mutableState.value
         if (current in setOf(State.PENDING, State.REJECTED, State.UNREGISTERED)) return false

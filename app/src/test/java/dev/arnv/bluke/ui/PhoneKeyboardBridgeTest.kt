@@ -12,6 +12,15 @@ import org.junit.Test
  */
 class PhoneKeyboardBridgeTest {
 
+    @Test fun keypadAndShiftedNavigationUseIndependentHidUsages() {
+        for ((label, usage) in listOf("1" to 0x59, "9" to 0x61, "0" to 0x62, "." to 0x63,
+            "Enter" to 0x58, "Num" to 0x53, "/" to 0x54, "*" to 0x55, "-" to 0x56, "+" to 0x57)) {
+            assertEquals(listOf(usage to true, usage to false), numpadStrokes(label, HostLayouts.DEFAULT))
+        }
+        bridge.onAndroidKey(KeyEvent.KEYCODE_TAB, null, shift = true)
+        assertEquals(listOf(0xE1 to true, 0x2B to true, 0x2B to false, 0xE1 to false), sent)
+    }
+
     private val sent = mutableListOf<Pair<Int, Boolean>>()
     private val dropped = mutableListOf<String>()
     private val latch = ModifierLatch()

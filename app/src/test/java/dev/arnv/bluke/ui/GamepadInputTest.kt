@@ -42,4 +42,40 @@ class GamepadInputTest {
             }
         }
     }
+
+    @Test
+    fun nearestFaceButtonPicksOneButtonInsideAnOverlap() {
+        val centers = listOf(
+            FaceButtonCenter(3, 67f, 27f),
+            FaceButtonCenter(1, 107f, 67f),
+            FaceButtonCenter(0, 67f, 107f),
+            FaceButtonCenter(2, 27f, 67f),
+        )
+
+        assertEquals(3, nearestFaceButton(67f, 27f, centers, 35f))
+        assertEquals(1, nearestFaceButton(107f, 67f, centers, 35f))
+        assertEquals(0, nearestFaceButton(67f, 107f, centers, 35f))
+        assertEquals(2, nearestFaceButton(27f, 67f, centers, 35f))
+    }
+
+    @Test
+    fun nearestFaceButtonNeverReturnsTwoButtonsFromOneThumb() {
+        val centers = listOf(
+            FaceButtonCenter(3, 67f, 27f),
+            FaceButtonCenter(1, 107f, 67f),
+            FaceButtonCenter(0, 67f, 107f),
+            FaceButtonCenter(2, 27f, 67f),
+        )
+
+        val midpoint = nearestFaceButton(87f, 47f, centers, 35f)
+        assertTrue(midpoint == 3 || midpoint == 1)
+        assertEquals(null, nearestFaceButton(67f, 67f, centers, 35f))
+    }
+
+    @Test
+    fun nearestFaceButtonRejectsTouchesOutsideTheRadius() {
+        val centers = listOf(FaceButtonCenter(0, 67f, 67f))
+        assertEquals(null, nearestFaceButton(67f, 110f, centers, 35f))
+        assertEquals(0, nearestFaceButton(67f, 102f, centers, 35f))
+    }
 }

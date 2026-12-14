@@ -126,7 +126,7 @@ fun MyApplicationTheme(
       useDarkTheme -> DarkColorScheme.copy(
           primary = baseColor,
           primaryContainer = baseColor.copy(alpha = 0.3f),
-          onPrimaryContainer = baseColor.copy(alpha = 0.9f),
+          onPrimaryContainer = Color.White,
           secondary = if (isVibrant) Color(0xFFE8DEF8) else if (isMonochrome) Color.LightGray else DarkColorScheme.secondary,
           background = if (highContrastMode) Color.Black else DarkColorScheme.background,
           surface = if (highContrastMode) Color.Black else DarkColorScheme.surface,

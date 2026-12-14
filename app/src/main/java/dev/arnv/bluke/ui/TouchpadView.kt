@@ -70,8 +70,6 @@ fun TouchpadView(
 ) {
     val resourceContext = androidx.compose.ui.platform.LocalContext.current
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    
     // Preferences & Config States
     var buttonMode by remember { mutableStateOf(TrackpadButtonMode.CLICKPAD) }
     var showNumpadLed by rememberSaveable { mutableStateOf(false) }
@@ -107,7 +105,7 @@ fun TouchpadView(
 
     // Capture standard top-row numeric inputs for keyboard emulation
     val simulateKeyPress = { keyCode: Int, isPress: Boolean ->
-        scope.launch {
+        run {
             if (isPress) {
                 triggerVibration(15)
                 btManager.sendKey(keyCode, true)
@@ -489,7 +487,7 @@ fun TouchpadView(
                                     .fillMaxHeight(if (buttonMode != TrackpadButtonMode.CLICKPAD) 0.82f else 1f)
                                     .padding(12.dp)
                             ) {
-                                NumpadLedGrid(onKeyPress = simulateKeyPress)
+                                NumpadLedGrid(onKeyPress = simulateKeyPress, layout = HostLayouts.byId(sharedPrefs.getString(HOST_LAYOUT_PREFERENCE, null)))
                             }
                     }
                 }
@@ -580,31 +578,27 @@ private fun MechanicalModifierKey(
     )
 }
 
+internal fun numpadStrokes(label: String, layout: HostLayouts.HostLayout): List<Pair<Int, Boolean>> {
+    val usage = when (label) {
+        "Num" -> 0x53
+        "/" -> 0x54
+        "*" -> 0x55
+        "-" -> 0x56
+        "+" -> 0x57
+        "Enter" -> 0x58
+        "0" -> 0x62
+        "." -> 0x63
+        "⌫" -> 0x2A
+        "%", "=" -> return HidCharMap.translate(label, layout).events.map { it.keyCode to it.isPress }
+        else -> 0x58 + label.toInt().also { require(it in 1..9) }
+    }
+    return listOf(usage to true, usage to false)
+}
+
 @Composable
-fun NumpadLedGrid(onKeyPress: (Int, Boolean) -> Unit) {
-    val getKeyCode: (String) -> Int = { char ->
-        when (char) {
-            "1" -> 0x1E
-            "2" -> 0x1F
-            "3" -> 0x20
-            "4" -> 0x21
-            "5" -> 0x22
-            "6" -> 0x23
-            "7" -> 0x24
-            "8" -> 0x25
-            "9" -> 0x26
-            "0" -> 0x27
-            "." -> 0x37
-            "/" -> 0x38
-            "*" -> 0x25
-            "-" -> 0x2D
-            "+" -> 0x2E
-            "⌫" -> 0x2A
-            "Enter" -> 0x28
-            "%" -> 0x22
-            "=" -> 0x2E
-            else -> 0x2C
-        }
+fun NumpadLedGrid(onKeyPress: (Int, Boolean) -> Unit, layout: HostLayouts.HostLayout) {
+    fun tap(label: String) {
+        numpadStrokes(label, layout).forEach { (key, pressed) -> onKeyPress(key, pressed) }
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -623,35 +617,18 @@ fun NumpadLedGrid(onKeyPress: (Int, Boolean) -> Unit) {
             cols.forEach { col ->
                 Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
                     col.forEach { char ->
-                        var isPressed by remember { mutableStateOf(false) }
-                        val animatedAlpha by animateFloatAsState(
-                            targetValue = if (isPressed) 0.2f else 0.0f,
-                            animationSpec = tween(durationMillis = if (isPressed) 50 else 150),
-                            label = "fill_anim"
-                        )
                         Box(
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxWidth()
-                                .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = animatedAlpha))
-                                .pointerInput(char) {
-                                    detectTapGestures(
-                                        onPress = {
-                                            isPressed = true
-                                            onKeyPress(getKeyCode(char), true)
-                                            tryAwaitRelease()
-                                            isPressed = false
-                                            onKeyPress(getKeyCode(char), false)
-                                        }
-                                    )
-                                },
+                                .clickable(role = androidx.compose.ui.semantics.Role.Button) { tap(char) },
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = char,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontSize = 16.sp,
-                                fontWeight = FontWeight.Light,
+                                fontWeight = FontWeight.Medium,
                                 fontFamily = FontFamily.SansSerif
                             )
                         }
@@ -662,40 +639,24 @@ fun NumpadLedGrid(onKeyPress: (Int, Boolean) -> Unit) {
             // 5th Column (Backspace, Enter, =)
             Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
                 val keys5th = listOf(
-                    "⌫" to 2f,
+                    "Num" to 1f,
+                    "⌫" to 1f,
                     "Enter" to 1f,
                     "=" to 1f
                 )
                 keys5th.forEach { (char, weight) ->
-                    var isPressed by remember { mutableStateOf(false) }
-                    val animatedAlpha by animateFloatAsState(
-                        targetValue = if (isPressed) 0.2f else 0.0f,
-                        animationSpec = tween(durationMillis = if (isPressed) 50 else 150),
-                        label = "fill_anim"
-                    )
                     Box(
                         modifier = Modifier
                             .weight(weight)
                             .fillMaxWidth()
-                            .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = animatedAlpha))
-                            .pointerInput(char) {
-                                detectTapGestures(
-                                    onPress = {
-                                        isPressed = true
-                                        onKeyPress(getKeyCode(char), true)
-                                        tryAwaitRelease()
-                                        isPressed = false
-                                        onKeyPress(getKeyCode(char), false)
-                                    }
-                                )
-                            },
+                            .clickable(role = androidx.compose.ui.semantics.Role.Button) { tap(char) },
                         contentAlignment = Alignment.Center
                     ) { 
                         Text(
                             text = char,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = if (char == "Enter") 12.sp else 16.sp,
-                            fontWeight = FontWeight.Light,
+                            fontWeight = FontWeight.Medium,
                             fontFamily = FontFamily.SansSerif
                         )
                     }
@@ -725,7 +686,7 @@ fun NumpadLedGrid(onKeyPress: (Int, Boolean) -> Unit) {
             // 3 horizontal lines (1/4, 2/4, 3/4)
             for (i in 1..3) {
                 val y = size.height * (i / 4f)
-                val endX = if (i == 1) size.width * (4f / 5f) else size.width
+                val endX = size.width
                 drawLine(
                     color = lineColor,
                     start = Offset(0f, y),
@@ -914,7 +875,7 @@ fun TouchGestureLayer(
                                     if (now - lastReportTime >= 10L) {
                                         val sendScroll = accumulatedScrollY.roundToInt().coerceIn(-127, 127)
                                         if (sendScroll != 0) {
-                                            btManager.sendMouseReport(0, 0, 0, sendScroll.toByte())
+                                            btManager.sendMouseReport(activeMouseButton, 0, 0, sendScroll.toByte())
                                             accumulatedScrollY -= sendScroll
                                             lastReportTime = now
                                         }
@@ -929,7 +890,8 @@ fun TouchGestureLayer(
                             val sendX = accumulatedX.roundToInt().coerceIn(-127, 127)
                             val sendY = accumulatedY.roundToInt().coerceIn(-127, 127)
                             if (sendX != 0 || sendY != 0) {
-                                if (tapDrag.move()) {
+                                // Flushing a sub-frame remainder on lift cannot start a drag.
+                                if (tapDrag.dragging) {
                                     btManager.sendMouseReport(1, sendX.toByte(), sendY.toByte(), 0)
                                 } else {
                                     btManager.sendMouseReport(activeMouseButton, sendX.toByte(), sendY.toByte(), 0)
@@ -937,7 +899,7 @@ fun TouchGestureLayer(
                             }
                             val sendScroll = accumulatedScrollY.roundToInt().coerceIn(-127, 127)
                             if (sendScroll != 0) {
-                                btManager.sendMouseReport(0, 0, 0, sendScroll.toByte())
+                                btManager.sendMouseReport(activeMouseButton, 0, 0, sendScroll.toByte())
                             }
                             accumulatedX = 0f
                             accumulatedY = 0f

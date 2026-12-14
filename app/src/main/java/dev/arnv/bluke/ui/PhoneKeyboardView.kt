@@ -61,6 +61,8 @@ private val PhoneKeyboardCanvasColor = Color(0xFF1D1D1D)
 /** How long the record of sent keys stays up after the last keystroke. */
 private const val ECHO_TIMEOUT_MILLIS = 4_000L
 
+private data class QueuedStroke(val epoch: Long, val code: Int, val press: Boolean)
+
 /** Queued strokes (about half a second's worth) above which progress and Stop are shown. */
 private const val SHOW_PROGRESS_STROKES = 100
 
@@ -80,7 +82,8 @@ fun PhoneKeyboardView(
     launchMode: Int,
     onModeChange: (Int) -> Unit,
     onClose: () -> Unit,
-    sendKey: (keyCode: Int, isPress: Boolean) -> Unit,
+    inputEpoch: () -> Long?,
+    sendKey: (epoch: Long, keyCode: Int, isPress: Boolean) -> Boolean,
     /** Lets go of every key and modifier on the host. */
     releaseAll: () -> Unit,
 ) {
@@ -134,18 +137,23 @@ fun PhoneKeyboardView(
         }
     }
 
-    // One unbounded queue drained by one long-lived consumer. A clipboard send is hundreds of
-    // strokes; they must go out in order, and nothing may be dropped if more arrives mid-drain.
-    val strokeQueue = remember { Channel<Pair<Int, Boolean>>(Channel.UNLIMITED) }
+    // Admit entire batches on the main thread so a full buffer never splits a down/up pair.
+    val capacity = 32768
+    val strokeQueue = remember { Channel<QueuedStroke>(capacity) }
     // pendingStrokes counts strokes queued but not yet sent. Everything that touches it runs on
     // the main thread.
-    fun enqueue(stroke: Pair<Int, Boolean>) {
-        if (strokeQueue.trySend(stroke).isSuccess) pendingStrokes++
+    fun enqueue(epoch: Long, code: Int, press: Boolean) {
+        check(strokeQueue.trySend(QueuedStroke(epoch, code, press)).isSuccess)
+        pendingStrokes++
     }
     LaunchedEffect(strokeQueue) {
-        for ((code, press) in strokeQueue) {
-            sendKey(code, press)
+        for ((epoch, code, press) in strokeQueue) {
+            val sent = sendKey(epoch, code, press)
             pendingStrokes = (pendingStrokes - 1).coerceAtLeast(0)
+            if (!sent) {
+                statusNotice = resourceContext.getString(R.string.ui_stopped_the_rest_was_not_sent)
+                continue
+            }
             // Paced so hosts do not coalesce fast repeats of the same key.
             delay(4)
         }
@@ -153,6 +161,8 @@ fun PhoneKeyboardView(
 
     /** Drops whatever has not gone out yet, such as the rest of a long clipboard send. */
     fun stopSending() {
+        latch.clear()
+        latchRevision++
         if (pendingStrokes == 0) return
         while (strokeQueue.tryReceive().isSuccess) Unit
         pendingStrokes = 0
@@ -160,6 +170,8 @@ fun PhoneKeyboardView(
         releaseAll()
         statusNotice = resourceContext.getString(R.string.ui_stopped_the_rest_was_not_sent)
     }
+
+    LaunchedEffect(isConnected) { if (!isConnected) stopSending() }
 
     // Leaving the app mid-send must not keep typing into the host where nobody is watching.
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -177,9 +189,16 @@ fun PhoneKeyboardView(
             unicodeMode = { unicodeMode },
             modifiers = latch,
             emit = { strokes ->
-                strokes.forEach(::enqueue)
+                val epoch = inputEpoch()
                 droppedNotice = null
-                statusNotice = null
+                statusNotice = when {
+                    epoch == null -> resourceContext.getString(R.string.ui_host_offline)
+                    strokes.size > capacity - pendingStrokes -> resourceContext.getString(R.string.input_clip_limit)
+                    else -> {
+                        strokes.forEach { enqueue(epoch, it.first, it.second) }
+                        null
+                    }
+                }
                 latchRevision++
             },
             onDropped = { droppedNotice = it },
@@ -193,22 +212,35 @@ fun PhoneKeyboardView(
     }
 
     fun sendClipboard() {
+        val epoch = inputEpoch() ?: run {
+            statusNotice = resourceContext.getString(R.string.ui_host_offline)
+            return
+        }
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
         val clip = clipboard?.primaryClip
         val text = if (clip != null && clip.itemCount > 0) {
-            clip.getItemAt(0).coerceToText(context).toString()
+            clip.getItemAt(0).text?.toString().orEmpty()
         } else ""
         if (text.isEmpty()) {
             statusNotice = resourceContext.getString(R.string.ui_clipboard_is_empty)
             return
         }
+        if (text.length > 4096 || pendingStrokes > 0) {
+            statusNotice = resourceContext.getString(R.string.input_clip_limit)
+            return
+        }
         // Typed as plain text: a modifier latched for the next key should not turn a pasted
         // password into a string of shortcuts.
         val translation = HidCharMap.translate(text, hostLayout, unicodeMode)
-        translation.events.forEach { enqueue(it.keyCode to it.isPress) }
-        echo.pasted(text)
+        if (translation.events.size > capacity) {
+            statusNotice = resourceContext.getString(R.string.input_clip_limit)
+            return
+        }
+        latch.clear()
+        translation.events.forEach { enqueue(epoch, it.keyCode, it.isPress) }
+        echo.clear()
         latchRevision++
-        statusNotice = resourceContext.getString(R.string.ui_typing_1_d_characters_from_the_clipboard, text.length)
+        statusNotice = resourceContext.getString(R.string.ui_typing_1_d_characters_from_the_clipboard, text.codePointCount(0, text.length))
         droppedNotice = translation.droppedChars.takeIf { it.isNotEmpty() }
     }
 
@@ -394,12 +426,7 @@ fun PhoneKeyboardView(
                 }
                 droppedNotice?.let { dropped ->
                     Text(
-                        text = if (unicodeMode == UnicodeEntry.UnicodeEntryMode.OFF) {
-                            "Skipped \"$dropped\" - not on a ${hostLayout.displayName} keyboard. " +
-                                "Turn on Unicode entry in Phone Keyboard settings to send these."
-                        } else {
-                            "Skipped \"$dropped\" - ${unicodeMode.displayName} cannot express these"
-                        },
+                        text = stringResource(R.string.input_unsupported, dropped.codePointCount(0, dropped.length)),
                         color = MaterialTheme.colorScheme.error,
                         fontSize = 11.sp,
                         textAlign = TextAlign.Center,

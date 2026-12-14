@@ -15,6 +15,8 @@ Bluke turns your Android phone into a Bluetooth keyboard, touchpad, gamepad, and
 
 ---
 
+[Website source](website/index.html) · [Bluetooth replay guide](docs/Bluetooth-replay.md)
+
 ## Features
 
 - Direct Bluetooth HID connection with no companion apps or server software running on the host
@@ -33,7 +35,7 @@ Bluke turns your Android phone into a Bluetooth keyboard, touchpad, gamepad, and
 ## Requirements
 
 - **Android 9 (API level 28) or higher** with firmware supporting the Bluetooth HID Device profile. Profile availability depends on device chipset and OEM ROM.
-- A compatible Bluetooth host (Windows, Linux, Android, ChromeOS). Apple and macOS devices are currently unsupported / future scope.
+- A host that accepts Bluetooth HID input. Windows, Linux, Android and ChromeOS are targets. Individual devices, games and controller mappings vary. Apple and macOS devices are currently unsupported / future scope.
 
 ## Build and Installation
 

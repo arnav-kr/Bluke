@@ -9,19 +9,26 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-private val Context.gamepadLayoutDataStore by preferencesDataStore(name = "gamepad_layout")
+private val Context.gamepadLayoutDataStore by preferencesDataStore(
+    name = "gamepad_layout",
+    corruptionHandler = androidx.datastore.core.handlers.ReplaceFileCorruptionHandler {
+        androidx.datastore.preferences.core.emptyPreferences()
+    },
+)
 
 class LayoutRepository(context: Context) {
     private val appContext = context.applicationContext
     private val dataStore = appContext.gamepadLayoutDataStore
     private val migrationMutex = Mutex()
 
-    suspend fun load(consoleId: String): Map<String, Float> {
+    suspend fun load(consoleId: String): Map<String, Float> = try {
         migrateLegacyValuesOnce()
-        return dataStore.data.first().asMap().mapNotNull { (key, value) ->
+        dataStore.data.first().asMap().mapNotNull { (key, value) ->
             val name = key.name
-            if (name.startsWith("${consoleId}_") && value is Float) name to value else null
+            if (name.startsWith("${consoleId}_") && value is Float && value.isFinite()) name to value else null
         }.toMap()
+    } catch (_: java.io.IOException) {
+        emptyMap()
     }
 
     suspend fun save(values: Map<String, Float>) {

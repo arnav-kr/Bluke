@@ -4,6 +4,39 @@ import kotlin.math.abs
 import kotlin.math.min
 import kotlin.math.sqrt
 
+internal data class FaceButtonCenter(
+    val mappingId: Int,
+    val x: Float,
+    val y: Float,
+)
+
+/**
+ * Returns the single nearest face button under a pointer, or null when the
+ * pointer is outside [maxDistance] of every button.
+ *
+ * Face-button caps are 48 dp and overlap slightly. Picking only the nearest
+ * button keeps one thumb from emitting an unintended two-button combination.
+ */
+internal fun nearestFaceButton(
+    x: Float,
+    y: Float,
+    centers: List<FaceButtonCenter>,
+    maxDistance: Float,
+): Int? {
+    var nearest: FaceButtonCenter? = null
+    var nearestDistance = Float.MAX_VALUE
+    for (center in centers) {
+        val dx = x - center.x
+        val dy = y - center.y
+        val distance = sqrt(dx * dx + dy * dy)
+        if (distance < nearestDistance) {
+            nearestDistance = distance
+            nearest = center
+        }
+    }
+    return nearest?.mappingId?.takeIf { nearestDistance <= maxDistance }
+}
+
 internal fun determineDpadBit(
     x: Float,
     y: Float,

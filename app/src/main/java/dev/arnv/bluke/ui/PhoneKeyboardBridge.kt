@@ -117,8 +117,10 @@ class PhoneKeyboardBridge(
         ctrl: Boolean = false,
         alt: Boolean = false,
         meta: Boolean = false,
+        shift: Boolean = false,
     ): Boolean {
         val extra = buildList {
+            if (shift) add(KeyboardLayouts.MOD_LSHIFT)
             if (ctrl) add(KeyboardLayouts.MOD_LCTRL)
             if (alt) add(KeyboardLayouts.MOD_LALT)
             if (meta) add(KeyboardLayouts.MOD_LWIN)
@@ -133,7 +135,7 @@ class PhoneKeyboardBridge(
         } else {
             // Ctrl+C from a hardware-style key event: translate the character for the layout, then
             // hold the modifiers around it.
-            val translation = HidCharMap.translate(char.toString(), hostLayout(), unicodeMode())
+            val translation = HidCharMap.translate(char.toString(), hostLayout(), UnicodeEntry.UnicodeEntryMode.OFF)
             if (translation.events.isEmpty()) return false
             val mods = (modifiers.active() + extra).distinct()
             emit(withModifiers(mods, translation.events.map { it.keyCode to it.isPress }))

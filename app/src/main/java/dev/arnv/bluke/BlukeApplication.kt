@@ -24,7 +24,7 @@ class BlukeApplication : Application() {
             }
             override fun onActivityStopped(activity: Activity) {
                 startedActivities--
-                if (startedActivities == 0 && bluetoothKeyboardManagerDelegate.isInitialized()) {
+                if (startedActivities == 0 && !activity.isChangingConfigurations && bluetoothKeyboardManagerDelegate.isInitialized()) {
                     bluetoothKeyboardManager.setAppInForeground(false)
                 }
             }

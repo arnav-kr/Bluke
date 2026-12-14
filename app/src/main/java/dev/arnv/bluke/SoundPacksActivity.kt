@@ -80,7 +80,11 @@ class SoundPacksActivity : BlukeActivity() {
         setContent {
             val resourceContext = androidx.compose.ui.platform.LocalContext.current
             MyApplicationTheme {
-                var packs by remember { mutableStateOf(repository.listPacks()) }
+                val loadedPacks by androidx.compose.runtime.produceState<List<CustomSoundPack>?>(null, repository) {
+                    value = withContext(Dispatchers.IO) { repository.listPacks() }
+                }
+                val initialPacks = loadedPacks ?: return@MyApplicationTheme
+                var packs by remember { mutableStateOf(initialPacks) }
                 val initialProfileIds = remember {
                     SwitchType.entries.map(::builtInSoundProfileId) + packs.map { customSoundProfileId(it.id) }
                 }
@@ -111,7 +115,7 @@ class SoundPacksActivity : BlukeActivity() {
                         selectedProfileId = profileId
                         return
                     }
-                    val custom = repository.listPacks().firstOrNull { customSoundProfileId(it.id) == profileId }
+                    val custom = packs.firstOrNull { customSoundProfileId(it.id) == profileId }
                     if (custom != null) {
                         repository.select(custom.id)
                         selectedProfileId = profileId
@@ -134,7 +138,7 @@ class SoundPacksActivity : BlukeActivity() {
                             importing = false
                             when (result) {
                                 is SoundPackImportResult.Success -> {
-                                    packs = repository.listPacks()
+                                    packs = withContext(Dispatchers.IO) { repository.listPacks() }
                                     selectedProfileId = customSoundProfileId(result.pack.id)
                                     cycleSelection = cycleSelection + customSoundProfileId(result.pack.id)
                                     saveSoundCycleSelection(preferences, cycleSelection)
@@ -166,7 +170,7 @@ class SoundPacksActivity : BlukeActivity() {
                                             repository.deletePack(pack.id)
                                         }
                                         if (deleted) {
-                                            val updatedPacks = repository.listPacks()
+                                            val updatedPacks = withContext(Dispatchers.IO) { repository.listPacks() }
                                             packs = updatedPacks
                                             val profileIds = SwitchType.entries.map(::builtInSoundProfileId) +
                                                 updatedPacks.map { customSoundProfileId(it.id) }

@@ -24,6 +24,7 @@ internal class TouchpadTapDragGesture(
     var isArmed = false
         private set
     private var moved = false
+    val dragging: Boolean get() = isArmed && moved
 
     fun down(timeMillis: Long, x: Float, y: Float) {
         val release = lastReleaseTime

@@ -46,6 +46,7 @@ fun soundCycleSelection(
 
     if (preferences.getInt(SOUND_CYCLE_SCHEMA_KEY, 0) < 1) {
         selected.addAll(custom)
+        if (selected.isEmpty()) selected.addAll(available)
         preferences.edit {
             putStringSet(CYCLE_KEY_SOUNDS_PREFERENCE, selected)
             putInt(SOUND_CYCLE_SCHEMA_KEY, 1)

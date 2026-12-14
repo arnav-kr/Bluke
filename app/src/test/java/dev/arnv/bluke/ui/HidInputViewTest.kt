@@ -106,6 +106,16 @@ class HidInputViewTest {
     }
 
     @Test
+    fun codePointDeleteDoesNotForwardLocalCompositionToHost() {
+        connection.setComposingText("a\uD83D\uDE03", 1)
+        connection.deleteSurroundingTextInCodePoints(1, 0)
+        assertEquals(emptyList<Int>(), taps())
+        connection.commitText("a", 1)
+        connection.deleteSurroundingTextInCodePoints(1, 0)
+        assertEquals(keys("a") + KeyboardLayouts.KEY_BACKSPACE, taps())
+    }
+
+    @Test
     fun deletingWithNothingLocalBackspacesTheHost() {
         connection.commitText("ab", 1)
         sent.clear()

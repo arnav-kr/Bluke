@@ -18,6 +18,17 @@ import java.util.zip.ZipOutputStream
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class CustomSoundPackRepositoryTest {
+    @Test fun unfinishedImportsAreNeverSelectable() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val directory = java.io.File(context.filesDir, "soundpacks/.import-1")
+        directory.mkdirs()
+        java.io.File(directory, "config.json").writeText(
+            """{"name":"Ghost","id":"ghost","version":2,"sound":"press.ogg"}"""
+        )
+        java.io.File(directory, "press.ogg").writeBytes(byteArrayOf(1))
+        assertTrue(CustomSoundPackRepository(context).listPacks().none { it.id == "ghost" })
+    }
+
     @Test
     fun importsAndSelectsV2MultiFilePack() {
         val context = ApplicationProvider.getApplicationContext<Context>()

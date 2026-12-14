@@ -29,7 +29,9 @@ object DeveloperLogManager {
     private val _logs = MutableStateFlow<List<LogEntry>>(emptyList())
     val logs: StateFlow<List<LogEntry>> = _logs
 
-    private val scope = CoroutineScope(Dispatchers.IO)
+    private val scope = CoroutineScope(Dispatchers.IO.limitedParallelism(1))
+    private val address = Regex("(?i)(?:[0-9a-f]{2}:){5}[0-9a-f]{2}")
+    internal fun redact(message: String): String = address.replace(message, "[host]").take(1024)
     private var prefs: SharedPreferences? = null
     private var autoSaveFile: File? = null
 
@@ -60,7 +62,7 @@ object DeveloperLogManager {
         // Zero-cost abstraction for normal users
         if (!isEnabled) return
 
-        val entry = LogEntry(tag = tag, message = message, type = type)
+        val entry = LogEntry(tag = tag, message = redact(message), type = type)
         
         // Update in-memory state for the LogViewer UI
         _logs.update { current -> (current + entry).takeLast(MAX_LOG_COUNT) }
@@ -71,8 +73,8 @@ object DeveloperLogManager {
                 try {
                     val sdf = SimpleDateFormat("HH:mm:ss.SSS", Locale.US)
                     val time = sdf.format(Date(entry.timestamp))
-                    val line = "[$time] [${entry.type}] $tag: $message\n"
-                    FileWriter(file, true).use { it.write(line) }
+                    val line = "[$time] [${entry.type}] $tag: ${entry.message}\n"
+                    FileWriter(file, file.length() < 1_048_576).use { it.write(line) }
                 } catch (e: Exception) {
                     Log.e("DeveloperLogManager", "Failed to autosave log", e)
                 }

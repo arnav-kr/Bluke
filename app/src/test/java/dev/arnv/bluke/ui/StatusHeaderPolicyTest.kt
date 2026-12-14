@@ -10,9 +10,9 @@ import org.junit.Test
 
 class StatusHeaderPolicyTest {
     @Test fun recoveryIsNotLabelledOfflineUntilItActuallyFails() {
-        assertEquals("Starting HID", hidStatusLabel(BluetoothState.ReadyDisconnected, HidLifecycleState.Registering(1)))
+        assertEquals(dev.arnv.bluke.R.string.ui_starting_hid, hidStatusLabel(BluetoothState.ReadyDisconnected, HidLifecycleState.Registering(1)))
         val failure = HidLifecycleState.Error(HidFailure.REGISTRATION_TIMEOUT)
-        assertEquals("Offline", hidStatusLabel(BluetoothState.Connected("stale"), failure))
+        assertEquals(dev.arnv.bluke.R.string.ui_offline, hidStatusLabel(BluetoothState.Connected("stale"), failure))
         assertTrue(shouldOfferHidRestart(failure))
     }
     @Test

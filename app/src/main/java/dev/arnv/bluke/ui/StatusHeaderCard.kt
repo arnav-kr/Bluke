@@ -48,16 +48,16 @@ internal fun shouldOfferHidRestart(state: HidLifecycleState): Boolean =
         HidFailure.CONNECTION_REJECTED -> false
     }
 
-internal fun hidStatusLabel(state: BluetoothState, lifecycle: HidLifecycleState): String = when {
-    state is BluetoothState.PermissionRequired -> "Permission Denied"
-    state is BluetoothState.BluetoothOff -> "Bluetooth Off"
-    lifecycle is HidLifecycleState.BindingProxy -> "Starting HID"
-    lifecycle is HidLifecycleState.Registering -> "Starting HID"
-    lifecycle is HidLifecycleState.Connecting -> "Connecting"
-    shouldOfferHidRestart(lifecycle) -> "Offline"
-    state is BluetoothState.Connected -> "Connected"
-    state is BluetoothState.PairingMode -> "Ready"
-    else -> "Offline"
+internal fun hidStatusLabel(state: BluetoothState, lifecycle: HidLifecycleState): Int = when {
+    state is BluetoothState.PermissionRequired -> R.string.ui_permission_denied
+    state is BluetoothState.BluetoothOff -> R.string.ui_bluetooth_off
+    lifecycle is HidLifecycleState.BindingProxy -> R.string.ui_starting_hid
+    lifecycle is HidLifecycleState.Registering -> R.string.ui_starting_hid
+    lifecycle is HidLifecycleState.Connecting -> R.string.ui_connecting
+    shouldOfferHidRestart(lifecycle) -> R.string.ui_offline
+    state is BluetoothState.Connected -> R.string.ui_connected
+    state is BluetoothState.PairingMode -> R.string.ui_ready
+    else -> R.string.ui_offline
 }
 
 @Composable
@@ -90,7 +90,7 @@ internal fun StatusHeaderCard(
                     Spacer(modifier = Modifier.width(16.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = if (isScanning) resourceContext.getString(R.string.ui_scanning) else resourceContext.getString(R.string.ui_ready_to_scan),
+                            text = if (bluetoothState.blocksInputLaunch()) stringResource(hidStatusLabel(bluetoothState, hidLifecycleState)) else if (isScanning) resourceContext.getString(R.string.ui_scanning) else resourceContext.getString(R.string.ui_ready_to_scan),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
@@ -110,15 +110,17 @@ internal fun StatusHeaderCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Card(
+                    modifier = Modifier.weight(1f, fill = false),
                     shape = RoundedCornerShape(12.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.5f))
                 ) {
                     Row(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        val statusColor = if (bluetoothState is BluetoothState.Connected) Color(0xFF4CAF50) else MaterialTheme.colorScheme.primary
+                        val status = hidStatusLabel(bluetoothState, hidLifecycleState)
+                        val statusColor = if (status == R.string.ui_connected) Color(0xFF4CAF50) else MaterialTheme.colorScheme.primary
                         Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(statusColor))
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = hidStatusLabel(bluetoothState, hidLifecycleState),
+                            text = stringResource(status),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
@@ -127,6 +129,7 @@ internal fun StatusHeaderCard(
                 }
                 Button(
                     onClick = onToggleScan,
+                    enabled = !bluetoothState.blocksInputLaunch(),
                     shape = RoundedCornerShape(20.dp),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                     colors = ButtonDefaults.buttonColors(
@@ -136,7 +139,7 @@ internal fun StatusHeaderCard(
                 ) {
                     Icon(
                         imageVector = if (isScanning) Icons.Default.Close else Icons.Default.PlayArrow,
-                        contentDescription = if (isScanning) resourceContext.getString(R.string.ui_stop) else resourceContext.getString(R.string.ui_scan),
+                        contentDescription = null,
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))

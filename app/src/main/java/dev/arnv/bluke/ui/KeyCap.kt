@@ -10,12 +10,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+
+internal fun readableLegend(foreground: Color, surface: Color): Color {
+    val bg = surface.luminance() + 0.05f
+    val fg = foreground.compositeOver(surface).luminance() + 0.05f
+    if (maxOf(bg, fg) / minOf(bg, fg) >= 4.5f) return foreground
+    return if (bg / 0.05f >= 4.5f) Color.Black else Color.White
+}
 
 @Composable
 fun KeyCap(
@@ -33,6 +42,7 @@ fun KeyCap(
     glowColor: Color? = null
 ) {
     val keyBorderColor = keyBgColor.darker()
+    val ink = readableLegend(legendColor, if (isPressed) keyBorderColor else keyBgColor)
     
     // Proportional radii mapped directly from KBSim's 5px/3px on a 54px keysize
     val outerRadius = baseUnitWidth * 0.092f
@@ -131,7 +141,7 @@ fun KeyCap(
                     Text(
                         text = shiftedLegend,
                         fontSize = shiftFontSize,
-                        color = legendColor.copy(alpha = 0.82f),
+                        color = ink,
                         fontWeight = FontWeight.Bold,
                         fontFamily = FontFamily.SansSerif,
                         maxLines = 1,
@@ -144,7 +154,7 @@ fun KeyCap(
                     Text(
                         text = legend,
                         fontSize = mainFontSize,
-                        color = legendColor,
+                        color = ink,
                         fontWeight = FontWeight.Bold,
                         fontFamily = FontFamily.SansSerif,
                         maxLines = 1,
@@ -160,7 +170,7 @@ fun KeyCap(
                 Text(
                     text = legend,
                     fontSize = mainFontSize,
-                    color = legendColor,
+                    color = ink,
                     fontWeight = FontWeight.Bold,
                     fontFamily = FontFamily.SansSerif,
                     maxLines = 1,

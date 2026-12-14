@@ -74,6 +74,11 @@ class HidCharMapTest {
 
   @Test
   fun deadKeySymbols_areFollowedBySpace() {
+    for (symbol in "^\u0060") {
+      val strokes = HidCharMap.translate(symbol.toString(), HostLayouts.byId("de")).events
+      assertEquals(KeyboardLayouts.KEY_SPACE, strokes.last().keyCode)
+      assertFalse(strokes.last().isPress)
+    }
     // On Spanish ^ is a dead key: without the Space, "^a" would arrive as â.
     assertEquals(
       listOf(KeyboardLayouts.KEY_LBRACKET, KeyboardLayouts.KEY_SPACE, KeyboardLayouts.KEY_A),

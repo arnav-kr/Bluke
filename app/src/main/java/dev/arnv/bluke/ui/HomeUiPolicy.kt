@@ -12,26 +12,13 @@ internal fun BluetoothState.blocksInputLaunch(): Boolean =
     this is BluetoothState.InitializingCapabilities ||
         this is BluetoothState.CheckingCapabilities ||
         this is BluetoothState.BluetoothOff ||
+        this is BluetoothState.PermissionRequired ||
         this is BluetoothState.Unsupported ||
         this is BluetoothState.ProfileNotSupported
 
 internal fun shouldShowBluetoothErrorToast(
     bluetoothState: BluetoothState,
-    message: String
-): Boolean {
-    if (bluetoothState is BluetoothState.InitializingCapabilities ||
-        bluetoothState is BluetoothState.CheckingCapabilities ||
-        bluetoothState is BluetoothState.ProfileNotSupported
-    ) return false
-
-    val normalizedMessage = message.lowercase()
-    if (normalizedMessage.contains("appears incompatible") ||
-        normalizedMessage.contains("repeatedly rejected hid")
-    ) return false
-
-    return normalizedMessage.contains("timed out") ||
-        normalizedMessage.contains("rejected") ||
-        normalizedMessage.contains("failed") ||
-        normalizedMessage.contains("refused") ||
-        normalizedMessage.contains("error")
-}
+    lifecycle: dev.arnv.bluke.bluetooth.HidLifecycleState,
+): Boolean = !bluetoothState.blocksInputLaunch() &&
+    lifecycle is dev.arnv.bluke.bluetooth.HidLifecycleState.Error &&
+    lifecycle.failure == dev.arnv.bluke.bluetooth.HidFailure.CONNECTION_REJECTED

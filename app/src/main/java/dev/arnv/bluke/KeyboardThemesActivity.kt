@@ -100,11 +100,15 @@ class KeyboardThemesActivity : BlukeActivity() {
             val resourceContext = androidx.compose.ui.platform.LocalContext.current
             MyApplicationTheme {
                 val repository = remember { KeyboardThemeRepository(this) }
-                var customThemes by remember { mutableStateOf(repository.listCustomThemes()) }
+                val loadedThemes by androidx.compose.runtime.produceState<List<KeyboardThemeDefinition>?>(null, repository) {
+                    value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { repository.listCustomThemes() }
+                }
+                val initialThemes = loadedThemes ?: return@MyApplicationTheme
+                var customThemes by remember { mutableStateOf(initialThemes) }
                 var editingTheme by remember { mutableStateOf<KeyboardThemeDefinition?>(null) }
                 var pendingDelete by remember { mutableStateOf<KeyboardThemeDefinition?>(null) }
                 val preferences = remember { getSharedPreferences("app_prefs", MODE_PRIVATE) }
-                val initialThemeIds = remember { repository.allThemes().map { it.id } }
+                val initialThemeIds = remember { (KeyboardThemeCatalog.builtIns + customThemes).map { it.id } }
                 val initialCycleThemes = remember {
                     normalizedCycleSelection(preferences.getStringSet(CYCLE_KEYBOARD_THEMES_PREFERENCE, null), initialThemeIds)
                 }
@@ -165,7 +169,7 @@ class KeyboardThemesActivity : BlukeActivity() {
                             onDelete = { pendingDelete = it },
                             onCycleToggle = { id ->
                                 val nextCycle = toggledCycleSelection(cycleThemes, id)
-                                val themeIds = repository.allThemes().map { it.id }
+                                val themeIds = (KeyboardThemeCatalog.builtIns + customThemes).map { it.id }
                                 val nextSelected = selectedOrFirstEnabled(selectedThemeId, nextCycle, themeIds)!!
                                 cycleThemes = nextCycle
                                 selectedThemeId = nextSelected
@@ -204,7 +208,7 @@ class KeyboardThemesActivity : BlukeActivity() {
                             TextButton(onClick = {
                                 repository.delete(themeToDelete.id)
                                 customThemes = repository.listCustomThemes()
-                                val themeIds = repository.allThemes().map { it.id }
+                                val themeIds = (KeyboardThemeCatalog.builtIns + customThemes).map { it.id }
                                 val nextCycle = normalizedCycleSelection(cycleThemes - themeToDelete.id, themeIds)
                                 val nextSelected = selectedOrFirstEnabled(repository.selectedThemeId(), nextCycle, themeIds)!!
                                 cycleThemes = nextCycle

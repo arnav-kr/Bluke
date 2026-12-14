@@ -1,0 +1,73 @@
+package dev.arnv.bluke
+
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import dev.arnv.bluke.bluetooth.BluetoothState
+import dev.arnv.bluke.bluetooth.HidLifecycleState
+import dev.arnv.bluke.ui.*
+import dev.arnv.bluke.ui.theme.MyApplicationTheme
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "en-rUS-w360dp-h640dp-port-xhdpi", sdk = [36])
+class InputAccessibilityTest {
+    @get:Rule val compose = createComposeRule()
+
+    @Test fun malformedThemeDoesNotHideValidNeighbor() {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        val themes = dev.arnv.bluke.data.KeyboardThemeRepository(app)
+        val id = CUSTOM_KEYBOARD_THEME_PREFIX + "recover"
+        themes.save(KeyboardThemeCatalog.defaultTheme.copy(id = id, name = "Saved"))
+        val file = java.io.File(app.filesDir, "keyboard-themes.json")
+        val json = org.json.JSONObject(file.readText())
+        json.getJSONArray("themes").put(org.json.JSONObject())
+        file.writeText(json.toString())
+        assertEquals("Saved", themes.resolve(id)?.name)
+    }
+
+    @Test fun legendsKeepReadableThemeColorsAndCorrectLowContrast() {
+        val dark = androidx.compose.ui.graphics.Color.Black
+        val light = androidx.compose.ui.graphics.Color.White
+        assertEquals(dark, readableLegend(light, light))
+        assertEquals(light, readableLegend(dark, dark))
+        assertEquals(light, readableLegend(light, dark))
+    }
+
+    @Test fun keypadActionsEmitBalancedUsagesAtLargeFontScale() {
+        val strokes = mutableListOf<Pair<Int, Boolean>>()
+        compose.setContent {
+            CompositionLocalProvider(
+                LocalDensity provides Density(LocalDensity.current.density, 1.6f),
+                LocalLayoutDirection provides LayoutDirection.Rtl,
+            ) {
+                MyApplicationTheme {
+                    NumpadLedGrid({ key, down -> strokes.add(key to down) }, HostLayouts.byId(null))
+                }
+            }
+        }
+        for (label in listOf("Num", "1", "0", "Enter")) {
+            compose.onNodeWithText(label).assertHasClickAction().assertIsDisplayed().performClick()
+        }
+        assertEquals(listOf(0x53, 0x59, 0x62, 0x58).flatMap { listOf(it to true, it to false) }, strokes)
+    }
+
+    @Test fun missingPermissionOverridesStaleScanReadiness() {
+        compose.setContent {
+            MyApplicationTheme {
+                StatusHeaderCard(BluetoothState.PermissionRequired, HidLifecycleState.Registered, false, {}, {})
+            }
+        }
+        compose.onNodeWithText("Scan").assertIsNotEnabled()
+        compose.onNodeWithText("Ready to scan", ignoreCase = true).assertDoesNotExist()
+    }
+}

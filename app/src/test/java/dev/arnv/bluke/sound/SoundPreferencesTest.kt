@@ -19,6 +19,13 @@ class SoundPreferencesTest {
             .getSharedPreferences("sound-migration-test", Context.MODE_PRIVATE)
     }
 
+    @Test fun obsoleteOnlyCycleIsRepairedOnDisk() {
+        preferences.edit().putStringSet(CYCLE_KEY_SOUNDS_PREFERENCE, setOf("missing")).commit()
+        val available = soundCycleSelection(preferences, emptyList())
+        assertTrue(available.isNotEmpty())
+        assertEquals(available, preferences.getStringSet(CYCLE_KEY_SOUNDS_PREFERENCE, null))
+    }
+
     @Before
     fun clearPreferences() {
         preferences.edit().clear().commit()

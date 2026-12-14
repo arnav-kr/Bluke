@@ -12,6 +12,7 @@ import android.content.pm.ActivityInfo
 import android.os.Build
 import android.os.SystemClock
 import android.view.View
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.animation.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -203,6 +204,17 @@ fun HomeScreen(
     var showGamepadGuide by rememberSaveable { mutableStateOf(false) }
     var pendingGamepadMode by rememberSaveable { mutableStateOf<Int?>(null) }
 
+    DisposableEffect(launchMode, isKeyboardActive) {
+        onDispose {
+            activePressedKeys.clear()
+            fnConsumedKeys.clear()
+            isFnActive = false
+            activeConsumerKey = null
+            layoutCycleSpaceActive = false
+            btManager.releaseAllInputs()
+        }
+    }
+
     fun switchInputMode(newMode: Int) {
         if (shouldShowGamepadGuide(newMode, sharedPrefs.getBoolean("has_seen_gamepad_guide", false))) {
             pendingGamepadMode = newMode
@@ -275,13 +287,9 @@ fun HomeScreen(
             text = {
                 Text(
                     if (descriptorRefreshRequired) {
-                        "Bluke now uses one shared HID descriptor for Native, Android and Web, " +
-                            "but Bluetooth hosts cache the old layout. To use the new controls, forget the host on this phone, " +
-                            "remove Bluke on the host, then pair again once. Reinstalling the app alone is not enough. " +
-                            "After this one-time refresh, all controller modes switch live without reconnecting or re-pairing."
+                        stringResource(R.string.ui_bluke_now_uses_one_shared_hid_descriptor_for_native_android_and_web_but_)
                     } else {
-                        "We've added new features and made significant underlying changes to the controller!\n" +
-                            "For detailed information, see the changelog."
+                        stringResource(R.string.ui_we_ve_added_new_features_and_made_significant_underlying_changes_to_the_)
                     }
                 )
             },
@@ -296,11 +304,16 @@ fun HomeScreen(
                     }
                     descriptorRefreshRequired = false
                 }) {
-                    Text(stringResource(R.string.ui_got_it))
+                    Text(stringResource(if (descriptorRefreshRequired) R.string.ui_paired_again else R.string.ui_got_it))
                 }
             },
             dismissButton = {
-                androidx.compose.material3.TextButton(onClick = { 
+                if (descriptorRefreshRequired) {
+                    androidx.compose.material3.TextButton(onClick = {
+                        showUpdateDialog = false
+                        sharedPrefs.edit { putBoolean("mock_update_popup", false) }
+                    }) { Text(stringResource(R.string.ui_not_now)) }
+                } else androidx.compose.material3.TextButton(onClick = {
                     uriHandler.openUri("https://github.com/arnav-kr/Bluke/releases")
                 }) {
                     Text(stringResource(R.string.ui_changelog))
@@ -340,10 +353,9 @@ fun HomeScreen(
         }
     }
 
-    LaunchedEffect(btMessage, isConnected) {
-        val attemptInProgress = btMessage.contains("connecting", ignoreCase = true) ||
-            btMessage.contains("pairing", ignoreCase = true) ||
-            btMessage.contains("switching", ignoreCase = true)
+    LaunchedEffect(homeUiState.connectionTargetAddress, homeUiState.hidLifecycleState, isConnected) {
+        val attemptInProgress = homeUiState.connectionTargetAddress != null ||
+            homeUiState.hidLifecycleState is dev.arnv.bluke.bluetooth.HidLifecycleState.Connecting
         if (!isConnected && attemptInProgress) {
             kotlinx.coroutines.delay(CONNECTION_HELP_STALL_MILLIS)
             if (shouldOfferConnectionHelp(stalledForMillis = CONNECTION_HELP_STALL_MILLIS)) {
@@ -421,15 +433,15 @@ fun HomeScreen(
         }
     }
 
-    // Show Toast for connection errors, timeouts, rejections, or pairing failures
-    LaunchedEffect(btMessage, btState) {
-        if (shouldShowBluetoothErrorToast(btState, btMessage)) {
-            android.widget.Toast.makeText(context, btMessage, android.widget.Toast.LENGTH_SHORT).show()
+    // Use typed connection errors. Startup and registration failures have their own UI.
+    LaunchedEffect(homeUiState.hidLifecycleState, btState) {
+        if (shouldShowBluetoothErrorToast(btState, homeUiState.hidLifecycleState)) {
+            android.widget.Toast.makeText(context, R.string.ui_bluetooth_hid_connection_interrupted_retry_connecting_or_toggle_bluetoot, android.widget.Toast.LENGTH_SHORT).show()
         }
     }
 
     // Phone Keyboard mode needs the soft keyboard, which cannot share the screen with the
-    // forced-landscape immersive plate - so it stays portrait with system bars, like the home screen.
+    // forced-landscape immersive plate - so it follows the user orientation with system bars, like the home screen.
     val immersiveKeyboard = isKeyboardActive && launchMode != InputMode.PHONE_KEYBOARD.id
 
     // Toggle orientation and full-screen layout helper automatically
@@ -438,7 +450,7 @@ fun HomeScreen(
         val window = activity.window ?: return@LaunchedEffect
         if (immersiveKeyboard) {
             try {
-                activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                activity.requestedOrientation = if (activity.isInMultiWindowMode) ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED else ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
             } catch (e: Exception) {
                 Log.e("HomeScreen", "Error setting orientation to landscape: ${e.message}")
             }
@@ -464,9 +476,9 @@ fun HomeScreen(
         } else {
             try {
                 @Suppress("SourceLockedOrientationActivity")
-                activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_USER
             } catch (e: Exception) {
-                Log.e("HomeScreen", "Error setting orientation to portrait: ${e.message}")
+                Log.e("HomeScreen", "Error restoring user orientation: ${e.message}")
             }
             // Show system UI normally in config mode
             try {
@@ -636,6 +648,9 @@ fun HomeScreen(
                         onSurface = Color(0xFFE6E0E9),
                         onSurfaceVariant = Color(0xFFCBC4D0)
                     )
+                    androidx.compose.runtime.CompositionLocalProvider(
+                        androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr
+                    ) {
                     MaterialTheme(colorScheme = darkScheme) {
                         when (launchMode) {
                             1 -> {
@@ -682,12 +697,14 @@ fun HomeScreen(
                                     launchMode = launchMode,
                                     onModeChange = { newMode -> switchInputMode(newMode) },
                                     onClose = { isKeyboardActive = false },
-                                    sendKey = btManager::sendKey,
+                                    inputEpoch = btManager::inputEpoch,
+                                    sendKey = btManager::sendQueuedKey,
                                     releaseAll = btManager::releaseAllInputs,
                                 )
                             }
                         }
                     }
+                }
                 }
                 else -> {
                     // Seamless full-screen canvas acting as the aluminum keyboard plate and chassis
@@ -703,8 +720,9 @@ fun HomeScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(38.dp)
+                                .height(52.dp)
                                 .background(Color.Black.copy(alpha = 0.45f))
+                                .horizontalScroll(androidx.compose.foundation.rememberScrollState())
                                 .padding(horizontal = 8.dp, vertical = 2.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
@@ -717,7 +735,7 @@ fun HomeScreen(
                                 // Exit Button (Pill style to match other buttons)
                                 Row(
                                     modifier = Modifier
-                                        .height(28.dp)
+                                        .height(48.dp)
                                         .clip(RoundedCornerShape(6.dp))
                                         .background(Color.White.copy(alpha = 0.15f))
                                         .clickable { isKeyboardActive = false }
@@ -743,7 +761,7 @@ fun HomeScreen(
                                 // Rotating Mode Switcher
                                 Row(
                                     modifier = Modifier
-                                        .height(28.dp)
+                                        .height(48.dp)
                                         .clip(RoundedCornerShape(6.dp))
                                         .background(Color.White.copy(alpha = 0.15f))
                                         .combinedClickable(
@@ -815,7 +833,7 @@ fun HomeScreen(
                                 // 1. Keyboard Status Lock LEDs Panel
                                 Row(
                                     modifier = Modifier
-                                        .height(28.dp)
+                                        .height(48.dp)
                                         .clip(RoundedCornerShape(6.dp))
                                         .background(Color.White.copy(alpha = 0.15f))
                                         .padding(horizontal = 8.dp),
@@ -937,7 +955,7 @@ fun HomeScreen(
                                 // 2. Layout Selector Pill
                                 Row(
                                     modifier = Modifier
-                                        .height(28.dp)
+                                        .height(48.dp)
                                         .clip(RoundedCornerShape(6.dp))
                                         .background(Color.White.copy(alpha = 0.15f))
                                         .combinedClickable(
@@ -984,7 +1002,7 @@ fun HomeScreen(
                                 // 3. Switch Selector Pill
                                 Row(
                                     modifier = Modifier
-                                        .height(28.dp)
+                                        .height(48.dp)
                                         .clip(RoundedCornerShape(6.dp))
                                         .background(Color.White.copy(alpha = 0.15f))
                                         .combinedClickable(
@@ -1025,7 +1043,7 @@ fun HomeScreen(
                                 // 4. Keyboard Theme Selector Pill
                                 Row(
                                     modifier = Modifier
-                                        .height(28.dp)
+                                        .height(48.dp)
                                         .clip(RoundedCornerShape(6.dp))
                                         .background(Color.White.copy(alpha = 0.15f))
                                         .combinedClickable(
@@ -1082,10 +1100,10 @@ fun HomeScreen(
                                     )
                                 }
 
-                                // 5. Mute Speaker Button (Squarish, height 28dp, radius 6dp)
+                                // 5. Mute Speaker Button (Squarish, height 48dp, radius 6dp)
                                 Box(
                                     modifier = Modifier
-                                        .size(28.dp)
+                                        .size(48.dp)
                                         .clip(RoundedCornerShape(6.dp))
                                         .background(Color.White.copy(alpha = 0.15f))
                                         .clickable {

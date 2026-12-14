@@ -73,6 +73,7 @@ class HidInputView(
             androidKeyCode = event.keyCode,
             char = char,
             ctrl = event.isCtrlPressed,
+            shift = event.isShiftPressed,
             alt = event.isAltPressed,
             meta = event.isMetaPressed,
         )
@@ -130,8 +131,12 @@ class HidInputView(
             return true
         }
 
-        override fun deleteSurroundingTextInCodePoints(beforeLength: Int, afterLength: Int): Boolean =
-            deleteSurroundingText(beforeLength, afterLength)
+        override fun deleteSurroundingTextInCodePoints(beforeLength: Int, afterLength: Int): Boolean {
+            if (editable.isNullOrEmpty()) return deleteSurroundingText(beforeLength, afterLength)
+            val handled = super.deleteSurroundingTextInCodePoints(beforeLength, afterLength)
+            onComposingChanged(editable?.toString().orEmpty())
+            return handled
+        }
 
         override fun sendKeyEvent(event: KeyEvent): Boolean {
             // Anything still composing goes out first, so it lands before this key on the host.

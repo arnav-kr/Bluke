@@ -87,7 +87,7 @@ class KeyboardSoundSynthesizer(private val context: Context) {
     init {
         createSoundPool()
         val selectedPack = customSoundPacks.selectedPack()
-        if (selectedPack == null) recompileSounds(SwitchType.CHERRY_MX_BROWN)
+        if (selectedPack == null) recompileSounds(currentSwitchType)
         else loadCustomSoundPack(selectedPack)
     }
 

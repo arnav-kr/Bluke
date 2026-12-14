@@ -22,9 +22,10 @@ object LanguagePreferences {
         val preferences = context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
         if (!preferences.contains("app_language")) return
         val legacy = preferences.getString("app_language", null)
-        preferences.edit().remove("app_language").apply()
         if (AppCompatDelegate.getApplicationLocales().isEmpty) {
             set(AppLanguage.fromStorage(legacy))
         }
+        if (!AppCompatDelegate.getApplicationLocales().isEmpty || AppLanguage.fromStorage(legacy) == AppLanguage.SYSTEM)
+            preferences.edit().remove("app_language").apply()
     }
 }

@@ -49,7 +49,7 @@ internal fun LazyListScope.DeviceListSection(
             val resourceContext = androidx.compose.ui.platform.LocalContext.current
             Column(modifier = Modifier.fillMaxWidth()) {
                 SectionTitle(resourceContext.getString(R.string.ui_active_connection))
-                val deviceMessage = if ((currentlyConnectedState.name != null && statusMessage.contains(currentlyConnectedState.name)) || bluetoothState is BluetoothState.Connected) statusMessage else null
+                val deviceMessage = if (connectionTargetAddress == null || connectionTargetAddress == currentlyConnectedState.address) statusMessage else null
                 DeviceRow(
                     name = currentlyConnectedState.name ?: resourceContext.getString(R.string.ui_unknown_host),
                     address = currentlyConnectedState.address,
@@ -67,7 +67,7 @@ internal fun LazyListScope.DeviceListSection(
         val activeDeviceAttempt = (bondedDevices + scannedDevices).firstOrNull {
             it.address == connectionTargetAddress
         }
-        if (activeDeviceAttempt != null && statusMessage.isNotEmpty() && statusMessage != "Disconnected") {
+        if (activeDeviceAttempt != null && statusMessage.isNotBlank()) {
             item {
                 val resourceContext = androidx.compose.ui.platform.LocalContext.current
                 Column(modifier = Modifier.fillMaxWidth()) {

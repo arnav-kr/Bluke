@@ -116,10 +116,15 @@ class MainActivity : BlukeActivity(), RemoteVolumeKeyHost {
         }
     }
 
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus && ::btManager.isInitialized) btManager.releaseAllInputs()
+    }
+
     override fun onStop() {
         if (::btManager.isInitialized) {
             btManager.releaseAllInputs()
-            if (!btManager.isAppVisible() && btManager.connectedDevice.value == null && !btManager.hasPendingConnection.value) {
+            if (!isChangingConfigurations && !btManager.isAppVisible() && btManager.connectedDevice.value == null && !btManager.hasPendingConnection.value) {
                 stopService(android.content.Intent(this, BluetoothSessionService::class.java))
             }
         }

@@ -7,7 +7,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 
 internal enum class HostLinkState { DISCONNECTED, CONNECTING, CONNECTED, DISCONNECTING }
-internal enum class ConnectionResult { CONNECTED, COMMAND_REJECTED, TIMED_OUT, DISCONNECT_TIMED_OUT, HOST_ALREADY_CONNECTED }
+internal enum class ConnectionResult { CONNECTED, COMMAND_REJECTED, LINK_DROPPED, TIMED_OUT, DISCONNECT_TIMED_OUT, HOST_ALREADY_CONNECTED }
 
 internal interface BluetoothConnectionFacade {
     fun state(address: String): HostLinkState
@@ -24,14 +24,16 @@ internal class HidConnectionCoordinator(
     private val retryDelayMillis: Long = 500,
     private val maxAttempts: Int = 3,
 ) {
-    private data class Event(val revision: Long, val state: HostLinkState)
+    private data class Event(val revision: Long, val state: HostLinkState, val lastConnected: Long)
     private val events = MutableStateFlow<Map<String, Event>>(emptyMap())
     private val eventLock = Any()
     private val transactionMutex = Mutex()
     private var revision = 0L
 
     fun onStateChanged(address: String, state: HostLinkState) = synchronized(eventLock) {
-        events.value = events.value + (address to Event(++revision, state))
+        val next = ++revision
+        val connected = if (state == HostLinkState.CONNECTED) next else events.value[address]?.lastConnected ?: 0L
+        events.value = events.value + (address to Event(next, state, connected))
     }
 
     private suspend fun awaitEvent(address: String, after: Long, timeout: Long, states: Set<HostLinkState>): HostLinkState? =
@@ -40,8 +42,11 @@ internal class HidConnectionCoordinator(
             // waiting as well as at the boundary; a command's Boolean is not completion.
             while (true) {
                 val event = events.value[address]
-                if (event != null && event.revision > after && event.state in states) return@withTimeoutOrNull event.state
                 val actual = facade.state(address)
+                // A late callback can belong to a previous handshake. Never switch
+                // hosts or report success while the profile proxy disagrees.
+                if (event != null && event.revision > after && event.state == actual && actual in states)
+                    return@withTimeoutOrNull actual
                 if (actual == HostLinkState.CONNECTED && actual in states) return@withTimeoutOrNull actual
                 if (states == setOf(HostLinkState.DISCONNECTED) && actual in states) return@withTimeoutOrNull actual
                 delay(50)
@@ -105,9 +110,12 @@ internal class HidConnectionCoordinator(
             }
             if (facade.state(address) == HostLinkState.CONNECTED) return@withLock ConnectionResult.CONNECTED
             if (accepted) {
-                val state = awaitEvent(address, before, connectionTimeoutMillis,
+                awaitEvent(address, before, connectionTimeoutMillis,
                     setOf(HostLinkState.CONNECTED, HostLinkState.DISCONNECTED))
-                if (state == HostLinkState.CONNECTED || facade.state(address) == HostLinkState.CONNECTED) return@withLock ConnectionResult.CONNECTED
+                if (facade.state(address) == HostLinkState.CONNECTED) return@withLock ConnectionResult.CONNECTED
+                val latest = events.value[address]
+                if (latest != null && latest.lastConnected > before && latest.state == HostLinkState.DISCONNECTED)
+                    return@withLock ConnectionResult.LINK_DROPPED
                 result = ConnectionResult.TIMED_OUT
             } else {
                 result = ConnectionResult.COMMAND_REJECTED

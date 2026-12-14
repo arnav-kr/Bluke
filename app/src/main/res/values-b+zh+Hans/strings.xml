@@ -511,4 +511,8 @@
     <string name="ui_typing_straight_into_the_host_as_1_s">正以 %1$s 布局直接输入主机</string>
     <string name="ui_composing_1_s">正在组合：%1$s</string>
     <string name="ui_sending_1_d_keystrokes_to_go">正在发送，剩余 %1$d 次按键</string>
+    <string name="input_unsupported">已跳过不支持的字符（%1$d）。请检查主机布局和 Unicode 设置。</string>
+    <string name="input_clip_limit">请等待输入完成。每次最多粘贴 4,096 个 UTF-16 单元。</string>
+    <string name="ui_paired_again">我已重新配对</string>
+    <string name="ui_direction_pad">方向键</string>
 </resources>

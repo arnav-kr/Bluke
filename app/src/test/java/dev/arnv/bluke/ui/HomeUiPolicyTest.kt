@@ -4,6 +4,8 @@ import dev.arnv.bluke.bluetooth.BluetoothState
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import dev.arnv.bluke.bluetooth.HidLifecycleState
+import dev.arnv.bluke.bluetooth.HidFailure
 
 class HomeUiPolicyTest {
     @org.junit.Test fun discoveryReconcilesByAddressNotDeviceName() {
@@ -31,36 +33,13 @@ class HomeUiPolicyTest {
     }
 
     @Test
-    fun incompatibilityScreenReplacesDuplicateErrorToast() {
-        assertFalse(
-            shouldShowBluetoothErrorToast(
-                BluetoothState.InitializingCapabilities,
-                "Previous registration failed"
-            )
-        )
-        assertFalse(
-            shouldShowBluetoothErrorToast(
-                BluetoothState.CheckingCapabilities,
-                "Previous registration failed"
-            )
-        )
-        assertFalse(
-            shouldShowBluetoothErrorToast(
-                BluetoothState.ProfileNotSupported,
-                "Android repeatedly rejected HID Device registration"
-            )
-        )
-        assertFalse(
-            shouldShowBluetoothErrorToast(
-                BluetoothState.ReadyDisconnected,
-                "This device appears incompatible: Android repeatedly rejected HID Device registration."
-            )
-        )
-        assertTrue(
-            shouldShowBluetoothErrorToast(
-                BluetoothState.ReadyDisconnected,
-                "Connection refused by the host"
-            )
-        )
+    fun onlyAnActionableConnectionFailureShowsAToast() {
+        val rejected = HidLifecycleState.Error(HidFailure.CONNECTION_REJECTED)
+        assertFalse(shouldShowBluetoothErrorToast(BluetoothState.InitializingCapabilities, rejected))
+        assertFalse(shouldShowBluetoothErrorToast(BluetoothState.CheckingCapabilities, rejected))
+        assertFalse(shouldShowBluetoothErrorToast(BluetoothState.ProfileNotSupported, rejected))
+        assertFalse(shouldShowBluetoothErrorToast(BluetoothState.ReadyDisconnected,
+            HidLifecycleState.Error(HidFailure.REGISTRATION_REJECTED)))
+        assertTrue(shouldShowBluetoothErrorToast(BluetoothState.ReadyDisconnected, rejected))
     }
 }

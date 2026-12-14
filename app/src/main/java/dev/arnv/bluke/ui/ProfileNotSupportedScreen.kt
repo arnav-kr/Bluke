@@ -42,7 +42,7 @@ internal fun ProfileNotSupportedScreen(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Icon(
-            imageVector = if (bluetoothState is BluetoothState.CheckingCapabilities) {
+            imageVector = if (bluetoothState is BluetoothState.CheckingCapabilities || bluetoothState is BluetoothState.InitializingCapabilities) {
                 Icons.AutoMirrored.Filled.BluetoothSearching
             } else {
                 Icons.Default.BluetoothDisabled
@@ -54,7 +54,8 @@ internal fun ProfileNotSupportedScreen(
         Spacer(Modifier.height(24.dp))
         Text(
             text = when (bluetoothState) {
-                is BluetoothState.CheckingCapabilities -> resourceContext.getString(R.string.ui_checking_compatibility)
+                is BluetoothState.InitializingCapabilities, is BluetoothState.CheckingCapabilities -> resourceContext.getString(R.string.ui_checking_compatibility)
+                is BluetoothState.PermissionRequired -> resourceContext.getString(R.string.ui_permissions_needed)
                 is BluetoothState.Unsupported -> resourceContext.getString(R.string.ui_bluetooth_not_supported)
                 is BluetoothState.ProfileNotSupported -> resourceContext.getString(R.string.ui_device_not_compatible)
                 else -> resourceContext.getString(R.string.ui_bluetooth_is_off)
@@ -65,7 +66,7 @@ internal fun ProfileNotSupportedScreen(
             textAlign = TextAlign.Center
         )
         Spacer(Modifier.height(12.dp))
-        if (bluetoothState is BluetoothState.CheckingCapabilities) {
+        if (bluetoothState is BluetoothState.CheckingCapabilities || bluetoothState is BluetoothState.InitializingCapabilities) {
             Text(
                 text = resourceContext.getString(R.string.ui_verifying_that_this_phone_s_firmware_provides_the_bluetooth_hid_device_r),
                 style = MaterialTheme.typography.bodyMedium,
@@ -98,7 +99,7 @@ internal fun ProfileNotSupportedScreen(
             )
         }
         Spacer(Modifier.height(32.dp))
-        if (bluetoothState is BluetoothState.CheckingCapabilities) {
+        if (bluetoothState is BluetoothState.CheckingCapabilities || bluetoothState is BluetoothState.InitializingCapabilities) {
             CircularProgressIndicator(modifier = Modifier.size(32.dp))
         } else if (bluetoothState is BluetoothState.BluetoothOff) {
             Button(

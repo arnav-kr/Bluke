@@ -1,0 +1,85 @@
+# Cancel an outstanding handshake. Physical teardown must precede the new command.
+0 select A
+1 both A CONNECTING
+2 select B
+10 callback A DISCONNECTED
+60 expect connect:A disconnect:A
+75 proxy A DISCONNECTED
+110 expect connect:A disconnect:A connect:B
+120 both B CONNECTED
+165 result CONNECTED
+---
+# Stale success must not confirm a disconnected proxy.
+0 select A
+10 callback A CONNECTED
+60 result pending
+90 proxy A CONNECTED
+110 result CONNECTED
+---
+0 both A CONNECTED
+0 auto B
+1 result HOST_ALREADY_CONNECTED
+1 expect
+---
+0 reject connect:A
+0 select A
+65 result COMMAND_REJECTED
+65 expect connect:A connect:A connect:A
+---
+0 both A CONNECTED
+0 fresh A
+20 both A DISCONNECTED
+60 both A CONNECTED
+110 result CONNECTED
+110 expect disconnect:A connect:A
+---
+0 select A
+1 cancel
+50 callback A CONNECTED
+800 expect connect:A
+---
+0 select A
+700 result TIMED_OUT
+700 expect connect:A connect:A connect:A
+---
+0 both A CONNECTED
+0 teardown
+30 callback A DISCONNECTED
+60 proxy A DISCONNECTED
+110 result true
+110 expect disconnect:A
+---
+# Registration callback missing on first attempt. No connect until registered.
+0 start A
+110 expect unregister:HID register:HID unregister:HID
+130 registered true
+135 expect unregister:HID register:HID unregister:HID register:HID connect:A
+155 proxy A CONNECTED
+190 result CONNECTED
+---
+0 reject unregister:HID
+0 start A
+1 result TeardownFailed
+1 expect unregister:HID
+---
+0 start A
+10 cancel
+15 registered true
+110 expect unregister:HID register:HID
+---
+# A 4 ms connection disappears between two polling intervals.
+0 select A
+10 both A CONNECTED
+14 both A DISCONNECTED
+51 result LINK_DROPPED
+51 expect connect:A
+---
+0 start A
+1 reject unregister:HID
+105 result TeardownFailed
+106 allow unregister:HID
+110 start A
+115 registered true
+120 both A CONNECTED
+170 result CONNECTED
+170 expect unregister:HID register:HID unregister:HID unregister:HID register:HID connect:A

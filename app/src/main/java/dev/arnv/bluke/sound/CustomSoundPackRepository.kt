@@ -59,7 +59,7 @@ internal class CustomSoundPackRepository(
 
     fun listPacks(): List<CustomSoundPack> = packsDirectory.listFiles()
         .orEmpty()
-        .filter { it.isDirectory }
+        .filter { it.isDirectory && !it.name.startsWith(".") }
         .mapNotNull { directory -> runCatching { parsePack(directory) }.getOrNull() }
         .sortedBy { it.name.lowercase() }
 
@@ -94,9 +94,14 @@ internal class CustomSoundPackRepository(
                 return SoundPackImportResult.Duplicate(existing)
             }
             val destination = File(packsDirectory, safePackId(parsed.id))
+            // Keep a damaged installation recoverable until the replacement is in place.
+            val backup = File(packsDirectory, ".backup-${System.nanoTime()}")
+            if (destination.exists()) check(destination.renameTo(backup))
             if (!root.renameTo(destination)) {
-                root.copyRecursively(destination, overwrite = true)
+                if (backup.exists()) check(backup.renameTo(destination))
+                error("Could not install sound pack.")
             }
+            if (backup.exists()) backup.deleteRecursively()
             staging.deleteRecursively()
             val installed = parsePack(destination)
             select(installed.id)
@@ -132,7 +137,7 @@ internal class CustomSoundPackRepository(
                 key = key,
                 startMillis = range.optLong(0, -1),
                 durationMillis = range.optLong(1, -1),
-            )
+            ).takeIf { it.startMillis >= 0 && it.durationMillis > 0 }
         }.toList()
         require(slices.isNotEmpty()) { "The audio-sprite pack has no valid key ranges." }
 

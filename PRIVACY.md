@@ -1,6 +1,6 @@
 # Privacy Policy for Bluke
 
-Last updated: June 5, 2026
+Last updated: December 14, 2026
 
 **Bluke** ("the App") is committed to protecting your privacy. This Privacy Policy explains how the App handles user information and data.
 
@@ -10,8 +10,9 @@ Last updated: June 5, 2026
 
 Bluke operates as a standalone tool that turns your Android device into a Bluetooth HID keyboard. 
 
-* **No Personal Data Collection**: The App does not collect, store, transmit, or share any personal information, such as your name, email address, phone number, location, or device identifiers.
-* **No Keystroke Logging**: The App emulates a physical keyboard and processes your key taps locally and in real time. Your keystrokes are transmitted directly to your paired target device (e.g., PC, Mac, Smart TV) via Bluetooth HID and are **never** logged, saved, cached, or transmitted over the internet or to any third party.
+* **Local data**. Bluke remembers settings and the last Bluetooth host for reconnection. Android manages pairing. Bluke does not send this data to a server.
+* **Keyboard and clipboard**. Input goes to the connected host over Bluetooth. The phone keyboard can temporarily display recent input. Your chosen Android keyboard has its own privacy settings.
+* **Optional diagnostics**. Developer mode can retain local connection details and timing. Older builds may include raw input reports. Review logs before sharing and never record sensitive input.
 * **No Telemetry or Analytics**: The App does not contain any tracking software, telemetry, cookies, or third-party analytics libraries.
 
 ---
@@ -20,7 +21,8 @@ Bluke operates as a standalone tool that turns your Android device into a Blueto
 
 To function properly, Bluke requires the following system permissions on your Android device:
 
-* **Bluetooth / Bluetooth Connect / Bluetooth Advertise / Bluetooth Scan**: Used exclusively to discover, pair with, and connect to host devices (PCs, Macs, TVs, etc.) as a Bluetooth HID device.
+* **Bluetooth / Bluetooth Connect / Bluetooth Advertise / Bluetooth Scan**: Used exclusively to discover, pair with, and connect to host devices (computers, tablets, TVs, etc.) as a Bluetooth HID device.
+* **Location**. Android may require location access for nearby device discovery.
 * **Vibrate**: Used solely to provide tactile feedback (haptics) when keys are pressed.
 
 None of these permissions are used to collect data or track your behavior.

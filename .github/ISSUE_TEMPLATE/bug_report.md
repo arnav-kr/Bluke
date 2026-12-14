@@ -37,3 +37,9 @@ If applicable, add screenshots or videos showing the app state and device UI.
 
 **Logs or Additional Context**
 If you have access to ADB logcat, please share the relevant logs. Add any other helpful context here.
+
+**For intermittent input or connection problems**
+- Bluke version and build, phone model, Android version, host OS and input mode
+- Fresh pairing or upgrade, last working version, attempts and failures
+- Ordered actions, approximate times and status shown on both screens
+- Use host A/B aliases. Remove addresses, names, typed content and raw reports. Do not attach unreviewed logs.
