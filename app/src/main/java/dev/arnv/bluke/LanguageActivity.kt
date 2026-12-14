@@ -1,5 +1,6 @@
 package dev.arnv.bluke
 
+import androidx.core.content.edit
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
@@ -38,6 +39,14 @@ private fun languageTitle(language: AppLanguage): String =
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun LanguageSettingsScreen(onBack: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val selection = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(LanguagePreferences.get()) }
+    fun choose(language: AppLanguage) {
+        selection.value = language
+        context.getSharedPreferences("app_prefs", android.content.Context.MODE_PRIVATE)
+            .edit { remove("app_language") }
+        LanguagePreferences.set(language)
+    }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -60,11 +69,11 @@ internal fun LanguageSettingsScreen(onBack: () -> Unit) {
                     title = languageTitle(language),
                     action = {
                         RadioButton(
-                            selected = LanguagePreferences.get() == language,
-                            onClick = { LanguagePreferences.set(language) }
+                            selected = selection.value == language,
+                            onClick = { choose(language) }
                         )
                     },
-                    onClick = { LanguagePreferences.set(language) }
+                    onClick = { choose(language) }
                 )
             })
         }

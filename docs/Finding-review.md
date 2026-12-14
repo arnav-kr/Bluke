@@ -1,5 +1,7 @@
 # Bluke reliability review
 
+For the follow-up branch review and remaining limits see [Branch verification](Branch-verification.md). The original 40 findings below describe the earlier pass.
+
 The [Bluke workspace](https://stitch.google.com/loop/arnav-kr/bluke/loops) reviewed main at 5e53952. These rows follow the findings in each loop in review order. The comparisons below apply to the local bluke-deterministic-replay branch. Stitch citations that mention simulations were treated as leads. Only the tests checked in here count as local replay evidence.
 
 Run ./gradlew :app:testDebugUnitTest :app:assembleDebug :app:lintDebug before each candidate. Record the commit, compare the ordered commands and outcomes in [replay](Bluetooth-replay.md), then inspect BluetoothManagerSessionTest for Android callbacks and InputAccessibilityTest for Compose semantics. CI saves debug reports on this branch after push and on PRs to main. A remote loop must identify the same revision before closing a finding. A local commit cannot trigger remote verification.

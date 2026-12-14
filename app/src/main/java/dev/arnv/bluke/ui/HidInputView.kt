@@ -35,6 +35,17 @@ class HidInputView(
         isFocusableInTouchMode = true
     }
 
+    private var current: RawConnection? = null
+
+    fun flushComposition() {
+        current?.finishComposingText()
+    }
+
+    fun discardComposition() {
+        current = null
+        onComposingChanged("")
+    }
+
     override fun onCheckIsTextEditor(): Boolean = true
 
     override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection {
@@ -42,7 +53,8 @@ class HidInputView(
         outAttrs.imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI or
             EditorInfo.IME_FLAG_NO_FULLSCREEN or
             EditorInfo.IME_ACTION_NONE
-        return RawConnection()
+        discardComposition()
+        return RawConnection().also { current = it }
     }
 
     fun showKeyboard() {
@@ -99,6 +111,7 @@ class HidInputView(
         }
 
         override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean {
+            if (current !== this) return false
             // Replaces any composing region, which was never sent, so the editable now holds
             // exactly the committed text.
             super.commitText(text, newCursorPosition)
@@ -107,18 +120,21 @@ class HidInputView(
         }
 
         override fun setComposingText(text: CharSequence?, newCursorPosition: Int): Boolean {
+            if (current !== this) return false
             super.setComposingText(text, newCursorPosition)
             onComposingChanged(editable?.toString().orEmpty())
             return true
         }
 
         override fun finishComposingText(): Boolean {
+            if (current !== this) return false
             super.finishComposingText()
             flush()
             return true
         }
 
         override fun deleteSurroundingText(beforeLength: Int, afterLength: Int): Boolean {
+            if (current !== this) return false
             val editable = editable
             if (editable != null && editable.isNotEmpty()) {
                 super.deleteSurroundingText(beforeLength, afterLength)
@@ -132,6 +148,7 @@ class HidInputView(
         }
 
         override fun deleteSurroundingTextInCodePoints(beforeLength: Int, afterLength: Int): Boolean {
+            if (current !== this) return false
             if (editable.isNullOrEmpty()) return deleteSurroundingText(beforeLength, afterLength)
             val handled = super.deleteSurroundingTextInCodePoints(beforeLength, afterLength)
             onComposingChanged(editable?.toString().orEmpty())
@@ -139,6 +156,7 @@ class HidInputView(
         }
 
         override fun sendKeyEvent(event: KeyEvent): Boolean {
+            if (current !== this) return false
             // Anything still composing goes out first, so it lands before this key on the host.
             if (event.action == KeyEvent.ACTION_DOWN) flush()
             handleKey(event)
@@ -146,6 +164,7 @@ class HidInputView(
         }
 
         override fun performEditorAction(actionCode: Int): Boolean {
+            if (current !== this) return false
             flush()
             bridge.tapKey(KeyboardLayouts.KEY_ENTER)
             onKeystroke()
@@ -159,6 +178,7 @@ class HidInputView(
         // anyway, or ask the editor to paste, which lands here. Cut, copy and select-all have nothing
         // local to act on.
         override fun performContextMenuAction(id: Int): Boolean {
+            if (current !== this) return false
             if (id != android.R.id.paste && id != android.R.id.pasteAsPlainText) return false
             flush()
             onPaste()

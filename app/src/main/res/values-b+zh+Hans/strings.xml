@@ -17,7 +17,6 @@
     <string name="ui_copy">复制</string>
     <string name="ui_share">分享</string>
     <string name="ui_edit">编辑</string>
-    <string name="ui_search">搜索</string>
     <string name="ui_expand">展开</string>
     <string name="ui_collapse">收起</string>
     <string name="ui_selected">已选择</string>
@@ -50,10 +49,8 @@
     <string name="ui_reset_defaults">恢复默认</string>
     <string name="ui_edit_layout">编辑布局</string>
     <string name="ui_consoles">手柄方案</string>
-    <string name="ui_share_layout">分享布局</string>
     <string name="ui_general">通用</string>
     <string name="ui_language">语言</string>
-    <string name="ui_app_language">应用语言</string>
     <string name="ui_personalization">个性化</string>
     <string name="ui_look_feel">外观与触感</string>
     <string name="ui_app_colors_dark_theme_haptics_and_key_sounds">应用配色、深色主题、触感反馈与按键音效</string>
@@ -74,11 +71,6 @@
     <string name="ui_testing_and_debugging_controls">测试与调试控制项</string>
     <string name="ui_choose_the_language_used_by_the_app">选择应用界面使用的语言。</string>
     <string name="ui_follow_system">跟随系统</string>
-    <string name="ui_uses_the_current_device_language">使用设备当前的语言</string>
-    <string name="ui_language_simplified_chinese">简体中文</string>
-    <string name="ui_language_traditional_chinese">繁體中文</string>
-    <string name="ui_changes_apply_immediately">更改会立即生效。</string>
-    <string name="ui_system_language_s">系统语言：%1$s</string>
     <string name="ui_reconnect_on_launch">启动时重新连接</string>
     <string name="ui_try_the_most_recently_connected_host_when_bluetooth_is_ready">蓝牙就绪后尝试连接最近使用的主机</string>
     <string name="ui_hide_unnamed_devices">隐藏未命名设备</string>
@@ -236,7 +228,6 @@
     <string name="ui_let_s_start">开始使用</string>
     <string name="ui_continue">继续</string>
     <string name="ui_grant_permissions">授予权限</string>
-    <string name="ui_let_s_go_d_s">开始吧（%1$d 秒）</string>
     <string name="ui_let_s_go">开始吧</string>
     <string name="ui_turn_your_android_device_into_a_completely_wireless_bluetooth_keyboard_f">将你的 Android 设备变成 PC、Mac 或智能电视的完全无线蓝牙键盘。</string>
     <string name="ui_permissions_needed">需要权限</string>
@@ -283,7 +274,7 @@
     <string name="ui_filter_logs">筛选日志…</string>
     <string name="ui_bluetooth_pairing_refresh_required">需要刷新蓝牙配对</string>
     <string name="ui_updated_to_v_s">已更新到 v%1$s</string>
-    <string name="ui_bluke_now_uses_one_shared_hid_descriptor_for_native_android_and_web_but_">Bluke 现在为原生、Android 和 Web 模式使用同一份 HID 描述符，但蓝牙主机会缓存旧布局。要使用新的控制方式，请在本机忽略该主机、在主机上移除 Bluke，然后重新配对一次。仅重装应用无法解决问题。完成这次一次性刷新后，所有手柄模式均可实时切换，无需重新连接或配对。</string>
+    <string name="ui_bluke_now_uses_one_shared_hid_descriptor_for_native_android_and_web_but_">请在手机上取消与每台使用 Bluke 的设备的配对，并在每台设备的蓝牙设置中移除 Bluke，然后重新配对以刷新控制布局。选择“暂不”可保留此提醒。</string>
     <string name="ui_we_ve_added_new_features_and_made_significant_underlying_changes_to_the_">我们新增了功能，并对手柄进行了重要的底层改动！\n详细信息请查看更新日志。</string>
     <string name="ui_got_it">知道了</string>
     <string name="ui_changelog">更新日志</string>
@@ -303,7 +294,9 @@
     <string name="ui_if_you_paired_through_bluetooth_settings_forget_the_pairing_on_both_devi">如果你是通过系统蓝牙设置完成配对的，请在两台设备上取消配对，然后使用 Bluke 中的扫描功能重新配对并连接。</string>
     <string name="ui_check_both_pairing_prompts_or_follow_the_safe_repair_steps_a_slow_attemp">请检查两台设备上的配对提示，或按安全的修复步骤操作。连接较慢并不代表这台手机不兼容。</string>
     <string name="ui_dismiss">关闭提示</string>
-    <string name="ui_d_more_clicks_to_activate">再点 %1$d 次即可激活</string>
+    <plurals name="ui_d_more_clicks_to_activate">
+        <item quantity="other">再点 %1$d 次即可激活</item>
+    </plurals>
     <string name="ui_scan_nearby_devices">扫描附近的设备</string>
     <string name="ui_scanning">正在扫描…</string>
     <string name="ui_ready_to_scan">准备扫描</string>
@@ -316,16 +309,18 @@
     <string name="ui_offline">离线</string>
     <string name="ui_connected">已连接</string>
     <string name="ui_ready">就绪</string>
-    <string name="ui_expand_section">展开分区</string>
     <string name="ui_active_connection">当前连接</string>
     <string name="ui_paired_devices">已配对设备</string>
     <string name="ui_discovered_devices">发现的设备</string>
     <string name="ui_unknown_host">未知主机</string>
     <string name="ui_unnamed_device">未命名设备</string>
     <string name="ui_no_paired_devices_yet">还没有已配对的设备。</string>
-    <string name="ui_d_devices">%1$d 台设备</string>
-    <string name="ui_d_found">发现 %1$d 台</string>
-    <string name="ui_disconnected">已断开</string>
+    <plurals name="ui_d_devices">
+        <item quantity="other">%1$d 台设备</item>
+    </plurals>
+    <plurals name="ui_d_found">
+        <item quantity="other">发现 %1$d 台</item>
+    </plurals>
     <string name="ui_unsupported">不支持</string>
     <string name="ui_failed">失败</string>
     <string name="ui_computer">电脑</string>
@@ -379,7 +374,6 @@
     <string name="ui_reconnecting_to_device">正在重新连接设备…</string>
     <string name="ui_switch_controller_compatibility">切换手柄兼容模式</string>
     <string name="ui_configure_controller_compatibility">配置手柄兼容模式</string>
-    <string name="ui_mode_s">模式：%1$s</string>
     <string name="ui_logo">标志</string>
     <string name="ui_host_input_source_s">主机输入源：%1$s</string>
     <string name="ui_hide_precise_value">隐藏精确数值</string>
@@ -394,7 +388,7 @@
     <string name="ui_bluetooth_is_not_supported_on_this_device_s_hardware">此设备的硬件不支持蓝牙。</string>
     <string name="ui_bluetooth_is_currently_turned_off_please_enable_bluetooth">蓝牙当前已关闭，请开启蓝牙。</string>
     <string name="ui_bluetooth_connect_advertise_scan_permissions_are_required">需要蓝牙连接、广播和扫描权限。</string>
-    <string name="ui_location_permission_is_required_on_android_10_and_earlier_to_use_bluetoo">在 Android 10 及更早版本上使用蓝牙需要位置权限。</string>
+    <string name="ui_location_permission_is_required_on_android_10_and_earlier_to_use_bluetoo">在 Android 11 及更早版本上使用蓝牙需要位置权限。</string>
     <string name="ui_this_device_appears_incompatible_with_the_bluetooth_hid_device_role">此设备似乎不兼容蓝牙 HID Device 角色。</string>
     <string name="ui_scanning_for_other_bluetooth_hosts">正在扫描其他蓝牙主机…</string>
     <string name="ui_failed_to_start_bluetooth_discovery_scanning">无法启动蓝牙发现扫描。</string>
@@ -451,7 +445,9 @@
     <string name="ui_search_libraries_authors_licenses">搜索库、作者、许可证…</string>
     <string name="ui_view_on_github">在 GitHub 查看</string>
     <string name="ui_full_license_text">完整许可证文本</string>
-    <string name="ui_d_libraries_detected">检测到 %1$d 个库</string>
+    <plurals name="ui_d_libraries_detected">
+        <item quantity="other">检测到 %1$d 个库</item>
+    </plurals>
     <string name="ui_this_is_free_software_you_can_redistribute_it_and_or_modify_it_under_the">本软件是自由软件：你可以根据自由软件基金会发布的 GNU Affero 通用公共许可证第三版或更高版本的条款，重新分发和/或修改它。</string>
     <string name="ui_checking_compatibility">正在检查兼容性</string>
     <string name="ui_bluetooth_not_supported">不支持蓝牙</string>
@@ -507,12 +503,18 @@
     <string name="ui_not_connected_nothing_is_being_sent">未连接，未发送任何内容</string>
     <string name="ui_watch_the_host_s_screen_tap_here_if_the_keyboard_goes_away">请查看主机屏幕。键盘隐藏时，轻触此处重新显示。</string>
     <string name="ui_stopped_the_rest_was_not_sent">已停止，剩余内容未发送</string>
-    <string name="ui_typing_1_d_characters_from_the_clipboard">正在输入剪贴板中的 %1$d 个字符</string>
+    <plurals name="ui_typing_1_d_characters_from_the_clipboard">
+        <item quantity="other">正在输入剪贴板中的 %1$d 个字符</item>
+    </plurals>
     <string name="ui_typing_straight_into_the_host_as_1_s">正以 %1$s 布局直接输入主机</string>
     <string name="ui_composing_1_s">正在组合：%1$s</string>
-    <string name="ui_sending_1_d_keystrokes_to_go">正在发送，剩余 %1$d 次按键</string>
+    <plurals name="ui_sending_1_d_keystrokes_to_go">
+        <item quantity="other">正在发送，剩余 %1$d 次按键</item>
+    </plurals>
     <string name="input_unsupported">已跳过不支持的字符（%1$d）。请检查主机布局和 Unicode 设置。</string>
     <string name="input_clip_limit">请等待输入完成。每次最多粘贴 4,096 个 UTF-16 单元。</string>
-    <string name="ui_paired_again">我已重新配对</string>
+    <string name="ui_paired_again">所有设备均已重新配对</string>
     <string name="ui_direction_pad">方向键</string>
+    <string name="ui_page_number">第 %1$d 页，共 %2$d 页</string>
+    <string name="ui_link_dropped">主机连接后立即断开。请检查两台设备的配对状态，然后重新连接。</string>
 </resources>

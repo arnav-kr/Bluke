@@ -47,7 +47,10 @@ internal class HidConnectionCoordinator(
                 // hosts or report success while the profile proxy disagrees.
                 if (event != null && event.revision > after && event.state == actual && actual in states)
                     return@withTimeoutOrNull actual
-                if (actual == HostLinkState.CONNECTED && actual in states) return@withTimeoutOrNull actual
+                val contradictoryDrop = event != null && event.lastConnected > after &&
+                    event.state == HostLinkState.DISCONNECTED
+                if (actual == HostLinkState.CONNECTED && actual in states && !contradictoryDrop)
+                    return@withTimeoutOrNull actual
                 if (states == setOf(HostLinkState.DISCONNECTED) && actual in states) return@withTimeoutOrNull actual
                 delay(50)
             }
@@ -80,7 +83,8 @@ internal class HidConnectionCoordinator(
         if (requireFreshConnection && !disconnectAllLocked()) return@withLock ConnectionResult.DISCONNECT_TIMED_OUT
         var result = ConnectionResult.COMMAND_REJECTED
         for (attempt in 1..maxAttempts) {
-            if (facade.state(address) == HostLinkState.CONNECTED) return@withLock ConnectionResult.CONNECTED
+            if (facade.state(address) == HostLinkState.CONNECTED &&
+                facade.busyAddresses().none { it != address }) return@withLock ConnectionResult.CONNECTED
             onAttempt(attempt)
             // A cancelled older request may still be connecting in the Bluetooth stack.
             for (other in facade.busyAddresses().filter { it != address }) {
@@ -102,20 +106,24 @@ internal class HidConnectionCoordinator(
                 ) return@withLock ConnectionResult.DISCONNECT_TIMED_OUT
             }
 
+            // A third host can arrive while teardown of the first is pending.
+            if (facade.busyAddresses().any { it != address }) return@withLock ConnectionResult.HOST_ALREADY_CONNECTED
             val before = events.value[address]?.revision ?: 0
             val accepted = when (facade.state(address)) {
                 HostLinkState.CONNECTED -> return@withLock ConnectionResult.CONNECTED
                 HostLinkState.CONNECTING -> true // Join the existing handshake, do not issue another connect.
                 else -> facade.connect(address)
             }
-            if (facade.state(address) == HostLinkState.CONNECTED) return@withLock ConnectionResult.CONNECTED
+            if (!accepted && facade.state(address) == HostLinkState.CONNECTED) return@withLock ConnectionResult.CONNECTED
             if (accepted) {
                 awaitEvent(address, before, connectionTimeoutMillis,
                     setOf(HostLinkState.CONNECTED, HostLinkState.DISCONNECTED))
-                if (facade.state(address) == HostLinkState.CONNECTED) return@withLock ConnectionResult.CONNECTED
                 val latest = events.value[address]
                 if (latest != null && latest.lastConnected > before && latest.state == HostLinkState.DISCONNECTED)
                     return@withLock ConnectionResult.LINK_DROPPED
+                if (facade.state(address) == HostLinkState.CONNECTED)
+                    return@withLock if (facade.busyAddresses().any { it != address })
+                        ConnectionResult.HOST_ALREADY_CONNECTED else ConnectionResult.CONNECTED
                 result = ConnectionResult.TIMED_OUT
             } else {
                 result = ConnectionResult.COMMAND_REJECTED

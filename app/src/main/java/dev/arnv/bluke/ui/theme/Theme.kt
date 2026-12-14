@@ -15,8 +15,8 @@ import androidx.compose.ui.platform.LocalContext
 
 private val DarkColorScheme =
   darkColorScheme(
-    primary = Color(0xFF0A3D91),
-    onPrimary = Color.White,
+    primary = Color(0xFFADC6FF),
+    onPrimary = Color(0xFF002E69),
     primaryContainer = Color(0xFF08265a),
     onPrimaryContainer = Color(0xFFd4e3ff),
     secondary = Color(0xFFCCC2DC),
@@ -124,7 +124,7 @@ fun MyApplicationTheme(
         } else baseScheme
       }
       useDarkTheme -> DarkColorScheme.copy(
-          primary = baseColor,
+          primary = androidx.compose.ui.graphics.lerp(baseColor, Color.White, 0.68f),
           primaryContainer = baseColor.copy(alpha = 0.3f),
           onPrimaryContainer = Color.White,
           secondary = if (isVibrant) Color(0xFFE8DEF8) else if (isMonochrome) Color.LightGray else DarkColorScheme.secondary,

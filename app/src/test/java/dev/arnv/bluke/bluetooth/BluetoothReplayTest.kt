@@ -120,15 +120,32 @@ private class Replay(private val clock: TestScope) : BluetoothConnectionFacade {
 }
 
 class BluetoothReplayTest {
+    @Test fun hostAliasesAreStableDistinctAndBounded() {
+        val logs = dev.arnv.bluke.utils.DeveloperLogManager
+        val first = logs.redact("AA:BB:CC:DD:EE:01")
+        check(first.startsWith("[host-"))
+        check(first == logs.redact("aa-bb-cc-dd-ee-01"))
+        check(first != logs.redact("AA:BB:CC:DD:EE:02"))
+        val row = logs.redact("host=AA:BB:CC:DD:EE:01\n" + "x".repeat(2000))
+        check(row.length == 1024 && '\n' !in row && "AA:" !in row)
+    }
+
     @Test fun slowSenderDropsMotionButPreservesEdgesAndNewSession() {
         val budget = MouseReportBudget(2)
-        check(budget.reserve(1, 1))
-        check(budget.reserve(1, 1))
-        repeat(1000) { check(!budget.reserve(1, 1)) }
-        check(budget.reserve(1, 0))
-        check(budget.reserve(2, 0))
+        val down = byteArrayOf(1, 1, 0, 0)
+        check(budget.reserve(1, down))
+        val motion = byteArrayOf(1, 1, 0, 0)
+        check(budget.reserve(1, motion))
+        repeat(100) { check(!budget.reserve(1, byteArrayOf(1, 1, 0, 0))) }
+        check(motion[1].toInt() == 101)
+        check(down[1].toInt() == 1)
+        budget.begin(motion)
+        repeat(1000) { check(!budget.reserve(1, byteArrayOf(1, 1, 0, 0))) }
+        check(motion[1].toInt() == 101)
+        check(budget.reserve(1, ByteArray(4)))
+        check(budget.reserve(2, ByteArray(4)))
         repeat(4) { budget.complete() }
-        check(budget.reserve(2, 0))
+        check(budget.reserve(2, ByteArray(4)))
     }
 
     @Test fun malformedOrIncompleteTracesFailClosed() {
@@ -168,6 +185,25 @@ class BluetoothReplayTest {
                     check(baseline == null || trace == baseline) { "Unstable replay for $script" }
                     baseline = trace
                 }
+            }
+        }
+    }
+
+    @Test fun replaySeededDuplicateBursts() {
+        repeat(64) { seed ->
+            val random = kotlin.random.Random(seed)
+            val script = buildString {
+                appendLine("0 select A")
+                val events = mutableListOf(random.nextInt(1, 190) to "proxy")
+                repeat(random.nextInt(1, 12)) { events.add(random.nextInt(1, 190) to "callback") }
+                events.sortedBy { it.first }.forEach { (time, type) -> appendLine("$time $type A CONNECTED") }
+                appendLine("201 result CONNECTED")
+                appendLine("201 expect connect:A")
+            }
+            try {
+                runTest { Replay(this).run(script) }
+            } catch (failure: AssertionError) {
+                throw AssertionError("seed=$seed\n$script", failure)
             }
         }
     }

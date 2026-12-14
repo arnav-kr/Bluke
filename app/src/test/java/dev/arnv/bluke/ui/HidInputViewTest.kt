@@ -27,6 +27,7 @@ class HidInputViewTest {
     private var keystrokes = 0
     private var pastes = 0
 
+    private val view: HidInputView
     private val connection: InputConnection
     private val editorInfo = EditorInfo()
 
@@ -38,7 +39,7 @@ class HidInputViewTest {
             modifiers = ModifierLatch(),
             emit = { sent += it },
         )
-        val view = HidInputView(
+        view = HidInputView(
             context,
             bridge,
             onComposingChanged = { composing += it },
@@ -46,6 +47,19 @@ class HidInputViewTest {
             onPaste = { pastes++ },
         )
         connection = view.onCreateInputConnection(editorInfo)
+    }
+
+    @Test fun flushOnceAndIgnoreCallbacksFromStoppedEditor() {
+        connection.setComposingText("abc", 1)
+        view.flushComposition()
+        connection.finishComposingText()
+        connection.setComposingText("bad", 1)
+        view.discardComposition()
+        val next = view.onCreateInputConnection(EditorInfo())
+        assertEquals(false, connection.commitText("late", 1))
+        assertEquals(false, connection.performEditorAction(EditorInfo.IME_ACTION_DONE))
+        next.commitText("d", 1)
+        assertEquals(keys("abcd"), taps())
     }
 
     private fun taps(): List<Int> = sent.filter { it.second && it.first !in 0xE0..0xE7 }.map { it.first }

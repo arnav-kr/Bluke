@@ -75,6 +75,10 @@ import dev.arnv.bluke.data.CYCLE_KEYBOARD_THEMES_PREFERENCE
 import dev.arnv.bluke.data.KEYBOARD_GEOMETRY_PREFERENCE
 import dev.arnv.bluke.data.KeyboardThemeRepository
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.withLock
 
 @SuppressLint("MissingPermission")
 @OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
@@ -99,7 +103,12 @@ fun HomeScreen(
             KeyboardGeometry.fromPreference(sharedPrefs.getString(KEYBOARD_GEOMETRY_PREFERENCE, null))
         )
     }
-    var selectedKeyboardTheme by remember { mutableStateOf(keyboardThemeRepository.selectedTheme()) }
+    val profileScope = rememberCoroutineScope()
+    val profileLock = remember { kotlinx.coroutines.sync.Mutex() }
+    fun updateProfile(action: suspend () -> Unit) {
+        profileScope.launch { profileLock.withLock { action() } }
+    }
+    var selectedKeyboardTheme by remember { mutableStateOf(KeyboardThemeCatalog.defaultTheme) }
     var characterLayout by rememberSaveable {
         mutableStateOf(
             KeyboardCharacterLayout.fromPreference(
@@ -128,7 +137,7 @@ fun HomeScreen(
 
     // Sound synth switch state
     var currentSwitch by remember { mutableStateOf(soundSynth.getCurrentSwitch()) }
-    var currentSoundProfileName by remember { mutableStateOf(soundSynth.getSelectedSoundProfileName()) }
+    var currentSoundProfileName by remember { mutableStateOf(soundSynth.getCurrentSoundProfileName()) }
 
     // Mute state
     var isMuted by rememberSaveable { mutableStateOf(!sharedPrefs.getBoolean("key_sound_enabled", true)) }
@@ -146,7 +155,6 @@ fun HomeScreen(
                 isMuted = !soundEnabled
                 soundSynth.setMute(!soundEnabled)
                 currentSwitch = soundSynth.getCurrentSwitch()
-                currentSoundProfileName = soundSynth.getSelectedSoundProfileName()
                 isHapticsEnabled = sharedPrefs.getBoolean("haptics_enabled", true)
                 keySensitivity = sharedPrefs.getFloat("key_sensitivity", 6f)
                 lockSyncMode = sharedPrefs.getString("lock_sync_mode", "host") ?: "host"
@@ -156,7 +164,10 @@ fun HomeScreen(
                 selectedGeometry = KeyboardGeometry.fromPreference(
                     sharedPrefs.getString(KEYBOARD_GEOMETRY_PREFERENCE, null)
                 )
-                selectedKeyboardTheme = keyboardThemeRepository.selectedTheme()
+                updateProfile {
+                    selectedKeyboardTheme = withContext(Dispatchers.IO) { keyboardThemeRepository.selectedTheme() }
+                    currentSoundProfileName = withContext(Dispatchers.IO) { soundSynth.getSelectedSoundProfileName() }
+                }
                 val enabledModes = sharedPrefs.enabledInputModes().map(InputMode::id)
                 val savedLaunchMode = sharedPrefs.getInt("launch_mode", 0)
                 launchMode = if (enabledModes.contains(savedLaunchMode)) savedLaunchMode else enabledModes.first()
@@ -181,7 +192,11 @@ fun HomeScreen(
         }
         realBtState
     }
-    val btMessage = homeUiState.statusMessage
+    val pendingConnection by btManager.hasPendingConnection.collectAsStateWithLifecycle()
+    val canLaunch = !btState.blocksInputLaunch() && !pendingConnection &&
+        !shouldOfferHidRestart(homeUiState.hidLifecycleState) &&
+        homeUiState.hidLifecycleState !is dev.arnv.bluke.bluetooth.HidLifecycleState.Registering &&
+        homeUiState.hidLifecycleState !is dev.arnv.bluke.bluetooth.HidLifecycleState.BindingProxy
     
 
     
@@ -391,7 +406,7 @@ fun HomeScreen(
                             sharedPrefs.edit { putInt("launch_mode", it) }
                         }
                         pendingGamepadMode = null
-                        isKeyboardActive = true
+                        isKeyboardActive = canLaunch
                     },
                 ) { Text(stringResource(R.string.ui_open_gamepad)) }
             },
@@ -867,7 +882,7 @@ fun HomeScreen(
                                         )
                                         Text(
                                             text = resourceContext.getString(R.string.ui_caps),
-                                            color = if (isCapsLockActive) Color.White else Color.White.copy(alpha = 0.4f),
+                                            color = if (isCapsLockActive) Color.White else Color.White.copy(alpha = 0.72f),
                                             fontSize = 8.sp,
                                             fontWeight = FontWeight.Bold,
                                             fontFamily = FontFamily.SansSerif,
@@ -904,7 +919,7 @@ fun HomeScreen(
                                         )
                                         Text(
                                             text = resourceContext.getString(R.string.ui_num),
-                                            color = if (isNumLockActive) Color.White else Color.White.copy(alpha = 0.4f),
+                                            color = if (isNumLockActive) Color.White else Color.White.copy(alpha = 0.72f),
                                             fontSize = 8.sp,
                                             fontWeight = FontWeight.Bold,
                                             fontFamily = FontFamily.SansSerif,
@@ -941,7 +956,7 @@ fun HomeScreen(
                                         )
                                         Text(
                                             text = resourceContext.getString(R.string.ui_scr),
-                                            color = if (isScrollLockActive) Color.White else Color.White.copy(alpha = 0.4f),
+                                            color = if (isScrollLockActive) Color.White else Color.White.copy(alpha = 0.72f),
                                             fontSize = 8.sp,
                                             fontWeight = FontWeight.Bold,
                                             fontFamily = FontFamily.SansSerif,
@@ -967,7 +982,7 @@ fun HomeScreen(
                                                     KeyboardGeometry.entries
                                                 } else {
                                                     KeyboardGeometry.entries.filter { savedSet.contains(it.name) }
-                                                }.ifEmpty { listOf(selectedGeometry) }
+                                                }.ifEmpty { KeyboardGeometry.entries }
                                                 val currentIndexInEnabled = enabledLayouts.indexOf(selectedGeometry)
                                                 val nextIndex = if (currentIndexInEnabled < 0) 0 else (currentIndexInEnabled + 1) % enabledLayouts.size
                                                 selectedGeometry = enabledLayouts[nextIndex]
@@ -989,7 +1004,7 @@ fun HomeScreen(
                                     )
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text(
-                                        text = selectedGeometry.displayName,
+                                        text = androidx.compose.ui.res.stringResource(selectedGeometry.labelRes),
                                         color = Color.White,
                                         fontSize = 9.sp,
                                         fontWeight = FontWeight.Bold,
@@ -1009,14 +1024,15 @@ fun HomeScreen(
                                             onClickLabel = resourceContext.getString(R.string.ui_next_key_sound),
                                             onLongClickLabel = resourceContext.getString(R.string.ui_manage_key_sounds),
                                             onClick = {
-                                                val enabledProfiles = soundCycleSelection(
-                                                    sharedPrefs,
-                                                    dev.arnv.bluke.sound.CustomSoundPackRepository(context).listPacks().map { it.id },
-                                                )
-                                                soundSynth.cycleSoundProfile(enabledProfiles)
-                                                currentSwitch = soundSynth.getCurrentSwitch()
-                                                currentSoundProfileName = soundSynth.getSelectedSoundProfileName()
-                                                soundSynth.playPress()
+                                                updateProfile {
+                                                    currentSoundProfileName = withContext(Dispatchers.IO) {
+                                                        val packs = dev.arnv.bluke.sound.CustomSoundPackRepository(context).listPacks()
+                                                        soundSynth.cycleSoundProfile(soundCycleSelection(sharedPrefs, packs.map { it.id }))
+                                                        soundSynth.getSelectedSoundProfileName()
+                                                    }
+                                                    currentSwitch = soundSynth.getCurrentSwitch()
+                                                    soundSynth.playPress()
+                                                }
                                             },
                                             onLongClick = {
                                                 context.startActivity(Intent(context, SoundPacksActivity::class.java))
@@ -1050,27 +1066,29 @@ fun HomeScreen(
                                             onClickLabel = resourceContext.getString(R.string.ui_next_keyboard_theme),
                                             onLongClickLabel = resourceContext.getString(R.string.ui_customize_keyboard_themes),
                                             onClick = {
-                                                val availableThemes = keyboardThemeRepository.allThemes()
-                                                val savedThemeIds = sharedPrefs.getStringSet(
-                                                    CYCLE_KEYBOARD_THEMES_PREFERENCE,
-                                                    null,
-                                                )
-                                                val enabledThemes = if (savedThemeIds == null) {
-                                                    availableThemes
-                                                } else {
-                                                    availableThemes.filter { theme -> theme.id in savedThemeIds }
-                                                }.ifEmpty { listOf(selectedKeyboardTheme) }
-                                                val currentIndex = enabledThemes.indexOfFirst {
-                                                    it.id == selectedKeyboardTheme.id
+                                                updateProfile {
+                                                    val availableThemes = withContext(Dispatchers.IO) { keyboardThemeRepository.allThemes() }
+                                                    val savedThemeIds = sharedPrefs.getStringSet(
+                                                        CYCLE_KEYBOARD_THEMES_PREFERENCE,
+                                                        null,
+                                                    )
+                                                    val enabledThemes = if (savedThemeIds == null) {
+                                                        availableThemes
+                                                    } else {
+                                                        availableThemes.filter { theme -> theme.id in savedThemeIds }
+                                                    }.ifEmpty { availableThemes }
+                                                    val currentIndex = enabledThemes.indexOfFirst {
+                                                        it.id == selectedKeyboardTheme.id
+                                                    }
+                                                    val nextIndex = if (currentIndex < 0) {
+                                                        0
+                                                    } else {
+                                                        (currentIndex + 1) % enabledThemes.size
+                                                    }
+                                                    selectedKeyboardTheme = enabledThemes[nextIndex]
+                                                    withContext(Dispatchers.IO) { keyboardThemeRepository.selectTheme(selectedKeyboardTheme.id) }
+                                                    soundSynth.playPress()
                                                 }
-                                                val nextIndex = if (currentIndex < 0) {
-                                                    0
-                                                } else {
-                                                    (currentIndex + 1) % enabledThemes.size
-                                                }
-                                                selectedKeyboardTheme = enabledThemes[nextIndex]
-                                                keyboardThemeRepository.selectTheme(selectedKeyboardTheme.id)
-                                                soundSynth.playPress()
                                             },
                                             onLongClick = {
                                                 context.startActivity(
@@ -1170,7 +1188,7 @@ fun HomeScreen(
                                     modifier = Modifier.clickable {
                                         easterEggClicks++
                                         if (easterEggClicks < 5) {
-                                            android.widget.Toast.makeText(context, context.getString(R.string.ui_d_more_clicks_to_activate, 5 - easterEggClicks), android.widget.Toast.LENGTH_SHORT).show()
+                                            android.widget.Toast.makeText(context, context.resources.getQuantityString(R.plurals.ui_d_more_clicks_to_activate, 5 - easterEggClicks, 5 - easterEggClicks), android.widget.Toast.LENGTH_SHORT).show()
                                         } else {
                                             easterEggClicks = 0
                                             val intent = Intent(Intent.ACTION_VIEW, "https://www.youtube.com/watch?v=dQw4w9WgXcQ".toUri())
@@ -1202,6 +1220,10 @@ fun HomeScreen(
                             bluetoothState = btState,
                             onEnableBluetooth = {
                                 btLauncher.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))
+                            },
+                            onOpenSettings = {
+                                context.startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    android.net.Uri.fromParts("package", context.packageName, null)))
                             },
                             onRetry = btManager::retryBluetoothCapabilities
                         )
@@ -1248,7 +1270,8 @@ fun HomeScreen(
 
                             DeviceListSection(
                                 bluetoothState = btState,
-                                statusMessage = btMessage,
+                                pending = pendingConnection,
+                                lifecycle = homeUiState.hidLifecycleState,
                                 connectedDevice = connectedDeviceState,
                                 connectionTargetAddress = homeUiState.connectionTargetAddress,
                                 bondedDevices = bondedDevices,
@@ -1274,7 +1297,7 @@ fun HomeScreen(
                     }
 
                     // Sticky Launch Button
-                    if (!btState.blocksInputLaunch()) Box(
+                    if (canLaunch) Box(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .fillMaxWidth()
@@ -1330,7 +1353,7 @@ fun HomeScreen(
                                     if (shouldShowGamepadGuide(launchMode, sharedPrefs.getBoolean("has_seen_gamepad_guide", false))) {
                                         showGamepadGuide = true
                                     } else {
-                                        isKeyboardActive = true
+                                        isKeyboardActive = canLaunch
                                     }
                                 },
                                 modifier = Modifier

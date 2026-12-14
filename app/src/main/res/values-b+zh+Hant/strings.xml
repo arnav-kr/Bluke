@@ -17,7 +17,6 @@
     <string name="ui_copy">複製</string>
     <string name="ui_share">分享</string>
     <string name="ui_edit">編輯</string>
-    <string name="ui_search">搜尋</string>
     <string name="ui_expand">展開</string>
     <string name="ui_collapse">收合</string>
     <string name="ui_selected">已選擇</string>
@@ -50,10 +49,8 @@
     <string name="ui_reset_defaults">恢復預設</string>
     <string name="ui_edit_layout">編輯配置</string>
     <string name="ui_consoles">手把配置</string>
-    <string name="ui_share_layout">分享配置</string>
     <string name="ui_general">一般</string>
     <string name="ui_language">語言</string>
-    <string name="ui_app_language">應用程式語言</string>
     <string name="ui_personalization">個人化</string>
     <string name="ui_look_feel">外觀與觸感</string>
     <string name="ui_app_colors_dark_theme_haptics_and_key_sounds">應用程式配色、深色主題、觸感回饋與按鍵音效</string>
@@ -74,11 +71,6 @@
     <string name="ui_testing_and_debugging_controls">測試與偵錯控制項</string>
     <string name="ui_choose_the_language_used_by_the_app">選擇應用程式介面使用的語言。</string>
     <string name="ui_follow_system">跟隨系統</string>
-    <string name="ui_uses_the_current_device_language">使用裝置目前的語言</string>
-    <string name="ui_language_simplified_chinese">简体中文</string>
-    <string name="ui_language_traditional_chinese">繁體中文</string>
-    <string name="ui_changes_apply_immediately">變更會立即生效。</string>
-    <string name="ui_system_language_s">系統語言：%1$s</string>
     <string name="ui_reconnect_on_launch">啟動時重新連線</string>
     <string name="ui_try_the_most_recently_connected_host_when_bluetooth_is_ready">藍牙就緒後嘗試連線最近使用的主機</string>
     <string name="ui_hide_unnamed_devices">隱藏未命名裝置</string>
@@ -236,7 +228,6 @@
     <string name="ui_let_s_start">開始使用</string>
     <string name="ui_continue">繼續</string>
     <string name="ui_grant_permissions">授予權限</string>
-    <string name="ui_let_s_go_d_s">開始吧（%1$d 秒）</string>
     <string name="ui_let_s_go">開始吧</string>
     <string name="ui_turn_your_android_device_into_a_completely_wireless_bluetooth_keyboard_f">將你的 Android 裝置變成 PC、Mac 或智慧電視的完全無線藍牙鍵盤。</string>
     <string name="ui_permissions_needed">需要權限</string>
@@ -283,7 +274,7 @@
     <string name="ui_filter_logs">篩選記錄…</string>
     <string name="ui_bluetooth_pairing_refresh_required">需要重新整理藍牙配對</string>
     <string name="ui_updated_to_v_s">已更新到 v%1$s</string>
-    <string name="ui_bluke_now_uses_one_shared_hid_descriptor_for_native_android_and_web_but_">Bluke 現在為原生、Android 和 Web 模式使用同一份 HID 描述符，但藍牙主機會快取舊配置。要使用新的控制方式，請在本機忽略該主機、在主機上移除 Bluke，然後重新配對一次。僅重新安裝應用程式無法解決問題。完成這次一次性重新整理後，所有手把模式均可即時切換，無需重新連線或配對。</string>
+    <string name="ui_bluke_now_uses_one_shared_hid_descriptor_for_native_android_and_web_but_">請在手機上取消與每台使用 Bluke 的裝置的配對，並在各裝置的藍牙設定中移除 Bluke，然後重新配對以更新控制配置。選擇「稍後」可保留此提醒。</string>
     <string name="ui_we_ve_added_new_features_and_made_significant_underlying_changes_to_the_">我們新增了功能，並對手把進行了重要的底層變更！\n詳細資訊請查看更新記錄。</string>
     <string name="ui_got_it">知道了</string>
     <string name="ui_changelog">更新記錄</string>
@@ -303,7 +294,9 @@
     <string name="ui_if_you_paired_through_bluetooth_settings_forget_the_pairing_on_both_devi">如果你是透過系統藍牙設定完成配對的，請在兩台裝置上取消配對，然後使用 Bluke 中的掃描功能重新配對並連線。</string>
     <string name="ui_check_both_pairing_prompts_or_follow_the_safe_repair_steps_a_slow_attemp">請檢查兩台裝置上的配對提示，或按安全的修復步驟操作。連線較慢並不代表這台手機不相容。</string>
     <string name="ui_dismiss">關閉提示</string>
-    <string name="ui_d_more_clicks_to_activate">再點 %1$d 次即可啟用</string>
+    <plurals name="ui_d_more_clicks_to_activate">
+        <item quantity="other">再點 %1$d 次即可啟用</item>
+    </plurals>
     <string name="ui_scan_nearby_devices">掃描附近的裝置</string>
     <string name="ui_scanning">正在掃描…</string>
     <string name="ui_ready_to_scan">準備掃描</string>
@@ -316,16 +309,18 @@
     <string name="ui_offline">離線</string>
     <string name="ui_connected">已連線</string>
     <string name="ui_ready">就緒</string>
-    <string name="ui_expand_section">展開分區</string>
     <string name="ui_active_connection">目前連線</string>
     <string name="ui_paired_devices">已配對裝置</string>
     <string name="ui_discovered_devices">發現的裝置</string>
     <string name="ui_unknown_host">未知主機</string>
     <string name="ui_unnamed_device">未命名裝置</string>
     <string name="ui_no_paired_devices_yet">還沒有已配對的裝置。</string>
-    <string name="ui_d_devices">%1$d 台裝置</string>
-    <string name="ui_d_found">發現 %1$d 台</string>
-    <string name="ui_disconnected">已中斷</string>
+    <plurals name="ui_d_devices">
+        <item quantity="other">%1$d 台裝置</item>
+    </plurals>
+    <plurals name="ui_d_found">
+        <item quantity="other">發現 %1$d 台</item>
+    </plurals>
     <string name="ui_unsupported">不支援</string>
     <string name="ui_failed">失敗</string>
     <string name="ui_computer">電腦</string>
@@ -379,7 +374,6 @@
     <string name="ui_reconnecting_to_device">正在重新連線裝置…</string>
     <string name="ui_switch_controller_compatibility">切換手把相容模式</string>
     <string name="ui_configure_controller_compatibility">設定手把相容模式</string>
-    <string name="ui_mode_s">模式：%1$s</string>
     <string name="ui_logo">標誌</string>
     <string name="ui_host_input_source_s">主機輸入來源：%1$s</string>
     <string name="ui_hide_precise_value">隱藏精確數值</string>
@@ -394,7 +388,7 @@
     <string name="ui_bluetooth_is_not_supported_on_this_device_s_hardware">此裝置的硬體不支援藍牙。</string>
     <string name="ui_bluetooth_is_currently_turned_off_please_enable_bluetooth">藍牙目前已關閉，請開啟藍牙。</string>
     <string name="ui_bluetooth_connect_advertise_scan_permissions_are_required">需要藍牙連線、廣播和掃描權限。</string>
-    <string name="ui_location_permission_is_required_on_android_10_and_earlier_to_use_bluetoo">在 Android 10 及更早版本上使用藍牙需要位置權限。</string>
+    <string name="ui_location_permission_is_required_on_android_10_and_earlier_to_use_bluetoo">在 Android 11 及更早版本上使用藍牙需要位置權限。</string>
     <string name="ui_this_device_appears_incompatible_with_the_bluetooth_hid_device_role">此裝置似乎不相容於藍牙 HID Device 角色。</string>
     <string name="ui_scanning_for_other_bluetooth_hosts">正在掃描其他藍牙主機…</string>
     <string name="ui_failed_to_start_bluetooth_discovery_scanning">無法啟動藍牙探索掃描。</string>
@@ -451,7 +445,9 @@
     <string name="ui_search_libraries_authors_licenses">搜尋程式庫、作者、授權…</string>
     <string name="ui_view_on_github">在 GitHub 查看</string>
     <string name="ui_full_license_text">完整授權條款</string>
-    <string name="ui_d_libraries_detected">偵測到 %1$d 個程式庫</string>
+    <plurals name="ui_d_libraries_detected">
+        <item quantity="other">偵測到 %1$d 個程式庫</item>
+    </plurals>
     <string name="ui_this_is_free_software_you_can_redistribute_it_and_or_modify_it_under_the">本軟體是自由軟體：你可以根據自由軟體基金會發布的 GNU Affero 通用公共授權第三版或更新版本的條款，重新散布和/或修改它。</string>
     <string name="ui_checking_compatibility">正在檢查相容性</string>
     <string name="ui_bluetooth_not_supported">不支援藍牙</string>
@@ -507,12 +503,18 @@
     <string name="ui_not_connected_nothing_is_being_sent">未連線，未傳送任何內容</string>
     <string name="ui_watch_the_host_s_screen_tap_here_if_the_keyboard_goes_away">請查看主機畫面。鍵盤隱藏時，輕觸此處重新顯示。</string>
     <string name="ui_stopped_the_rest_was_not_sent">已停止，剩餘內容未傳送</string>
-    <string name="ui_typing_1_d_characters_from_the_clipboard">正在輸入剪貼簿中的 %1$d 個字元</string>
+    <plurals name="ui_typing_1_d_characters_from_the_clipboard">
+        <item quantity="other">正在輸入剪貼簿中的 %1$d 個字元</item>
+    </plurals>
     <string name="ui_typing_straight_into_the_host_as_1_s">正以 %1$s 配置直接輸入主機</string>
     <string name="ui_composing_1_s">正在組字：%1$s</string>
-    <string name="ui_sending_1_d_keystrokes_to_go">正在傳送，剩餘 %1$d 次按鍵</string>
+    <plurals name="ui_sending_1_d_keystrokes_to_go">
+        <item quantity="other">正在傳送，剩餘 %1$d 次按鍵</item>
+    </plurals>
     <string name="input_unsupported">已略過不支援的字元（%1$d）。請檢查主機配置和 Unicode 設定。</string>
     <string name="input_clip_limit">請等待輸入完成。每次最多貼上 4,096 個 UTF-16 單元。</string>
-    <string name="ui_paired_again">我已重新配對</string>
+    <string name="ui_paired_again">所有裝置均已重新配對</string>
     <string name="ui_direction_pad">方向鍵</string>
+    <string name="ui_page_number">第 %1$d 頁，共 %2$d 頁</string>
+    <string name="ui_link_dropped">主機連線後立即中斷。請檢查兩台裝置的配對狀態，然後重新連線。</string>
 </resources>

@@ -36,7 +36,7 @@ A clear description of what you expected to happen.
 If applicable, add screenshots or videos showing the app state and device UI.
 
 **Logs or Additional Context**
-If you have access to ADB logcat, please share the relevant logs. Add any other helpful context here.
+If available, include a short, reviewed excerpt from Bluke developer logs. Give the build SHA or version, elapsed times, host aliases, operation, callback state and result. Omit typed text, Bluetooth addresses and personal details.
 
 **For intermittent input or connection problems**
 - Bluke version and build, phone model, Android version, host OS and input mode

@@ -1,5 +1,6 @@
 package dev.arnv.bluke.sound
 
+import androidx.core.content.edit
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.SoundPool
@@ -80,7 +81,7 @@ class KeyboardSoundSynthesizer(private val context: Context) {
     @Volatile private var trackLoadStatuses = false
     
     private var isMuted = false
-    private var currentSwitchType = selectedBuiltInSound(preferences)
+    @Volatile private var currentSwitchType = selectedBuiltInSound(preferences)
     private val sampleRate = 44100
     private val variationsCount = 3 // 3 different press variants to avoid repetitiveness
     
@@ -121,10 +122,10 @@ class KeyboardSoundSynthesizer(private val context: Context) {
     }
 
     fun changeSwitchType(switchType: SwitchType) {
-        if (currentSwitchType == switchType && customSoundBank == null) return
+        if (currentSwitchType == switchType && customSoundBank == null && customSoundPacks.selectedPackId() == null) return
         customSoundPacks.select(null)
         currentSwitchType = switchType
-        preferences.edit().putString(SELECTED_BUILT_IN_SOUND_PREFERENCE, switchType.name).apply()
+        preferences.edit { putString(SELECTED_BUILT_IN_SOUND_PREFERENCE, switchType.name) }
         recompileSounds(switchType)
     }
 
@@ -137,7 +138,7 @@ class KeyboardSoundSynthesizer(private val context: Context) {
         customSoundPacks.selectedPack()?.name ?: currentSwitchType.displayName
 
     fun getSelectedSoundProfileId(): String =
-        customSoundPacks.selectedPack()?.let { customSoundProfileId(it.id) }
+        customSoundPacks.selectedPackId()?.let(::customSoundProfileId)
             ?: builtInSoundProfileId(currentSwitchType)
 
     fun cycleSoundProfile(enabledProfileIds: Set<String>) {

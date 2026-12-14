@@ -23,6 +23,17 @@ import org.robolectric.annotation.Config
 class InputAccessibilityTest {
     @get:Rule val compose = createComposeRule()
 
+    @Test fun unreadableThemeStoreSurvivesFailedSave() {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        val file = java.io.File(app.filesDir, "keyboard-themes.json")
+        file.writeText("{broken")
+        val themes = dev.arnv.bluke.data.KeyboardThemeRepository(app)
+        val id = CUSTOM_KEYBOARD_THEME_PREFIX + "new"
+        val failure = runCatching { themes.save(KeyboardThemeCatalog.defaultTheme.copy(id = id)) }
+        check(failure.exceptionOrNull() is java.io.IOException)
+        assertEquals("{broken", file.readText())
+    }
+
     @Test fun malformedThemeDoesNotHideValidNeighbor() {
         val app = org.robolectric.RuntimeEnvironment.getApplication()
         val themes = dev.arnv.bluke.data.KeyboardThemeRepository(app)
@@ -33,6 +44,39 @@ class InputAccessibilityTest {
         json.getJSONArray("themes").put(org.json.JSONObject())
         file.writeText(json.toString())
         assertEquals("Saved", themes.resolve(id)?.name)
+    }
+
+    @Test @Config(sdk = [30]) fun legacyDiscoveryRequiresLocation() {
+        check(requiredBluetoothPermissions().single() == android.Manifest.permission.ACCESS_FINE_LOCATION)
+    }
+
+    @Test fun permissionRecoveryHasAnActionAndNeverAsksToEnableTheRadio() {
+        var opened = false
+        compose.setContent {
+            MyApplicationTheme {
+                ProfileNotSupportedScreen(BluetoothState.PermissionRequired, { error("radio") }, { opened = true }, {})
+            }
+        }
+        compose.onNodeWithText("Open Settings").performScrollTo().performClick()
+        compose.runOnIdle { check(opened) }
+        check(requiredBluetoothPermissions().size == 3)
+        check(requiredBluetoothPermissions().none { "LOCATION" in it })
+    }
+
+    @Test fun gamepadActionEmitsOneCompleteTap() {
+        val events = mutableListOf<String>()
+        compose.setContent {
+            androidx.compose.foundation.layout.Box(
+                androidx.compose.ui.Modifier.gamepadButtonTouch(
+                    name = "LB", held = false,
+                    onPress = { events.add("down") },
+                    onRelease = { events.add("up") },
+                    onPressedStateChange = {},
+                )
+            )
+        }
+        compose.onNodeWithContentDescription("LB").assertHasClickAction().performClick()
+        assertEquals(listOf("down", "up"), events)
     }
 
     @Test fun legendsKeepReadableThemeColorsAndCorrectLowContrast() {

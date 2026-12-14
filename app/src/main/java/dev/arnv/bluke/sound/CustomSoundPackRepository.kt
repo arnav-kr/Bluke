@@ -1,5 +1,6 @@
 package dev.arnv.bluke.sound
 
+import dev.arnv.bluke.R
 import android.content.Context
 import androidx.core.content.edit
 import org.json.JSONObject
@@ -28,12 +29,13 @@ sealed interface SoundPackImportResult {
 
 internal class CustomSoundPackRepository(
     private val context: Context,
-    private val audioSpriteConverter: AudioSpriteConverter = AndroidAudioSpriteConverter(),
+    private val audioSpriteConverter: AudioSpriteConverter = AndroidAudioSpriteConverter(context),
 ) {
     private companion object {
         const val MAX_ARCHIVE_ENTRIES = 512
         const val MAX_UNCOMPRESSED_BYTES = 64L * 1024L * 1024L
         const val MAX_ENTRY_BYTES = 16L * 1024L * 1024L
+        private val installLock = Any()
         val AUDIO_EXTENSIONS = setOf("mp3", "ogg", "wav", "m4a", "aac", "flac")
     }
 
@@ -57,19 +59,30 @@ internal class CustomSoundPackRepository(
         }
     }
 
-    fun listPacks(): List<CustomSoundPack> = packsDirectory.listFiles()
+    private fun recover(id: String) {
+        val destination = File(packsDirectory, id)
+        val backup = File(packsDirectory, ".restore-$id")
+        if (!destination.exists() && backup.isDirectory) backup.renameTo(destination)
+    }
+
+    fun listPacks(): List<CustomSoundPack> = synchronized(installLock) {
+        packsDirectory.listFiles().orEmpty().filter { it.name.startsWith(".restore-") }
+            .forEach { recover(safePackId(it.name.removePrefix(".restore-"))) }
+        packsDirectory.listFiles()
         .orEmpty()
         .filter { it.isDirectory && !it.name.startsWith(".") }
         .mapNotNull { directory -> runCatching { parsePack(directory) }.getOrNull() }
         .sortedBy { it.name.lowercase() }
+    }
 
-    fun findPack(id: String): CustomSoundPack? {
+    fun findPack(id: String): CustomSoundPack? = synchronized(installLock) {
+        recover(safePackId(id))
         val directory = File(packsDirectory, safePackId(id))
         if (!directory.isDirectory) return null
         return runCatching { parsePack(directory) }.getOrNull()
     }
 
-    fun deletePack(id: String): Boolean {
+    fun deletePack(id: String): Boolean = synchronized(installLock) {
         val pack = findPack(id) ?: return false
         val wasSelected = selectedPackId() == pack.id
         val deleted = pack.directory.deleteRecursively()
@@ -85,39 +98,53 @@ internal class CustomSoundPackRepository(
             extractZip(input, staging)
             val configFile = staging.walkTopDown()
                 .firstOrNull { it.isFile && it.name.equals("config.json", ignoreCase = true) }
-                ?: return SoundPackImportResult.Failure("The archive does not contain a config.json file.")
+                ?: return SoundPackImportResult.Failure(context.getString(R.string.ui_the_archive_does_not_contain_a_config_json_file))
                     .also { staging.deleteRecursively() }
             val root = configFile.parentFile ?: staging
             val parsed = preparePack(root)
-            findPack(parsed.id)?.let { existing ->
+            synchronized(installLock) {
+                findPack(parsed.id)?.let { existing ->
+                    staging.deleteRecursively()
+                    return SoundPackImportResult.Duplicate(existing)
+                }
+                val destination = File(packsDirectory, safePackId(parsed.id))
+                // Keep a damaged installation recoverable until the replacement is in place.
+                val backup = File(packsDirectory, ".restore-${destination.name}")
+                if (backup.exists()) check(backup.deleteRecursively())
+                if (destination.exists()) check(destination.renameTo(backup))
+                if (!root.renameTo(destination)) {
+                    if (backup.exists()) check(backup.renameTo(destination))
+                    error("Could not install sound pack.")
+                }
+                val installed = try {
+                    parsePack(destination)
+                } catch (failure: Exception) {
+                    if (destination.deleteRecursively() && backup.exists()) backup.renameTo(destination)
+                    throw failure
+                }
+                if (backup.exists()) backup.deleteRecursively()
                 staging.deleteRecursively()
-                return SoundPackImportResult.Duplicate(existing)
+                // Keep the cycle and active selection in a single preferences transaction
+                // even if the importing Activity is recreated during conversion.
+                val cycle = preferences.getStringSet(CYCLE_KEY_SOUNDS_PREFERENCE, null)
+                preferences.edit {
+                    putString(CUSTOM_SOUND_PACK_PREFERENCE, installed.id)
+                    if (cycle != null) putStringSet(CYCLE_KEY_SOUNDS_PREFERENCE, cycle + customSoundProfileId(installed.id))
+                }
+                SoundPackImportResult.Success(installed)
             }
-            val destination = File(packsDirectory, safePackId(parsed.id))
-            // Keep a damaged installation recoverable until the replacement is in place.
-            val backup = File(packsDirectory, ".backup-${System.nanoTime()}")
-            if (destination.exists()) check(destination.renameTo(backup))
-            if (!root.renameTo(destination)) {
-                if (backup.exists()) check(backup.renameTo(destination))
-                error("Could not install sound pack.")
-            }
-            if (backup.exists()) backup.deleteRecursively()
-            staging.deleteRecursively()
-            val installed = parsePack(destination)
-            select(installed.id)
-            SoundPackImportResult.Success(installed)
         } catch (error: UnsupportedSoundPackException) {
             staging.deleteRecursively()
-            SoundPackImportResult.Failure(error.message ?: "Unsupported sound pack.")
+            SoundPackImportResult.Failure(error.message ?: context.getString(R.string.ui_unsupported_sound_pack))
         } catch (error: Exception) {
             staging.deleteRecursively()
-            SoundPackImportResult.Failure(error.message ?: "Could not import this sound pack.")
+            SoundPackImportResult.Failure(error.message ?: context.getString(R.string.ui_could_not_import_this_sound_pack))
         }
     }
 
     private fun preparePack(root: File): CustomSoundPack {
         val configFile = File(root, "config.json")
-        require(configFile.isFile) { "The sound pack config.json must be at the pack root." }
+        require(configFile.isFile) { context.getString(R.string.ui_the_sound_pack_config_json_must_be_at_the_pack_root) }
         val config = JSONObject(configFile.readText())
         if (config.optString("key_define_type") == "single") {
             convertAudioSpritePack(root, configFile, config)
@@ -127,9 +154,9 @@ internal class CustomSoundPackRepository(
 
     private fun convertAudioSpritePack(root: File, configFile: File, config: JSONObject) {
         val sourceFiles = resolveAudioPattern(root, config.optString("sound"))
-        require(sourceFiles.size == 1) { "The audio-sprite pack must reference one playable sound file." }
+        require(sourceFiles.size == 1) { context.getString(R.string.ui_the_audio_sprite_pack_must_reference_one_playable_sound_file) }
         val definitions = config.optJSONObject("defines")
-            ?: error("The audio-sprite pack has no key definitions.")
+            ?: error(context.getString(R.string.ui_the_audio_sprite_pack_has_no_key_definitions))
         val slices = definitions.keys().asSequence().mapNotNull { key ->
             val range = definitions.optJSONArray(key) ?: return@mapNotNull null
             if (range.length() < 2) return@mapNotNull null
@@ -139,11 +166,11 @@ internal class CustomSoundPackRepository(
                 durationMillis = range.optLong(1, -1),
             ).takeIf { it.startMillis >= 0 && it.durationMillis > 0 }
         }.toList()
-        require(slices.isNotEmpty()) { "The audio-sprite pack has no valid key ranges." }
+        require(slices.isNotEmpty()) { context.getString(R.string.ui_the_audio_sprite_pack_has_no_valid_key_ranges) }
 
         val generatedDirectory = File(root, ".bluke-samples")
         val converted = audioSpriteConverter.convert(sourceFiles.single(), generatedDirectory, slices)
-        require(converted.isNotEmpty()) { "No audio-sprite samples could be converted." }
+        require(converted.isNotEmpty()) { context.getString(R.string.ui_no_audio_sprite_samples_could_be_converted) }
         val convertedDefinitions = JSONObject()
         converted.forEach { (key, file) ->
             convertedDefinitions.put(key, file.relativeTo(root).invariantSeparatorsPath)
@@ -167,12 +194,12 @@ internal class CustomSoundPackRepository(
             while (true) {
                 val entry = zip.nextEntry ?: break
                 entryCount++
-                require(entryCount <= MAX_ARCHIVE_ENTRIES) { "The archive contains too many files." }
-                val relativePath = validatedArchivePath(entry.name)
+                require(entryCount <= MAX_ARCHIVE_ENTRIES) { context.getString(R.string.ui_the_archive_contains_too_many_files) }
+                val relativePath = validatedArchivePath(entry.name, context)
                 if (relativePath.isEmpty()) continue
                 val output = File(destination, relativePath)
                 val destinationPath = destination.canonicalPath + File.separator
-                require(output.canonicalPath.startsWith(destinationPath)) { "Unsafe path in sound pack archive." }
+                require(output.canonicalPath.startsWith(destinationPath)) { context.getString(R.string.ui_unsafe_path_in_sound_pack_archive) }
                 if (entry.isDirectory) {
                     output.mkdirs()
                 } else {
@@ -185,8 +212,8 @@ internal class CustomSoundPackRepository(
                             if (count < 0) break
                             entryBytes += count
                             totalBytes += count
-                            require(entryBytes <= MAX_ENTRY_BYTES) { "A sound pack file is too large." }
-                            require(totalBytes <= MAX_UNCOMPRESSED_BYTES) { "The sound pack is too large." }
+                            require(entryBytes <= MAX_ENTRY_BYTES) { context.getString(R.string.ui_a_sound_pack_file_is_too_large) }
+                            require(totalBytes <= MAX_UNCOMPRESSED_BYTES) { context.getString(R.string.ui_the_sound_pack_is_too_large) }
                             target.write(buffer, 0, count)
                         }
                     }
@@ -198,19 +225,19 @@ internal class CustomSoundPackRepository(
 
     private fun parsePack(root: File): CustomSoundPack {
         val configFile = File(root, "config.json")
-        require(configFile.isFile) { "The sound pack config.json must be at the pack root." }
+        require(configFile.isFile) { context.getString(R.string.ui_the_sound_pack_config_json_must_be_at_the_pack_root) }
         val config = JSONObject(configFile.readText())
         val type = config.optString("key_define_type")
         if (type == "single") {
             throw UnsupportedSoundPackException(
-                "This audio-sprite pack has not been converted for low-latency playback."
+                context.getString(R.string.ui_this_audio_sprite_pack_has_not_been_converted_for_low_latency_playback)
             )
         }
-        require(type == "multi") { "Only Mechvibes V2 multi-file packs are supported." }
+        require(type == "multi") { context.getString(R.string.ui_only_mechvibes_v2_multi_file_packs_are_supported) }
 
-        val name = config.optString("name").trim().ifEmpty { "Imported sound pack" }
+        val name = config.optString("name").trim().ifEmpty { context.getString(R.string.ui_imported_sound_pack) }
         val configuredId = config.optString("id").trim()
-        val id = safePackId(configuredId.ifEmpty { stableId(name, configFile.readText()) })
+        val id = safePackId(configuredId.ifEmpty { stableId(config.optString("name").trim().ifEmpty { "Imported sound pack" }, configFile.readText()) })
         val defaultPress = resolveAudioPattern(root, config.optString("sound"))
         val defaultRelease = resolveAudioPattern(root, config.optString("soundup"))
         val press = mutableMapOf<Int, List<File>>()
@@ -225,7 +252,7 @@ internal class CustomSoundPackRepository(
             }
         }
         require(defaultPress.isNotEmpty() || press.isNotEmpty()) {
-            "The pack does not contain any playable key-down audio files."
+            context.getString(R.string.ui_the_pack_does_not_contain_any_playable_key_down_audio_files)
         }
         return CustomSoundPack(
             id = id,
@@ -240,7 +267,7 @@ internal class CustomSoundPackRepository(
 
     private fun resolveAudioPattern(root: File, pattern: String): List<File> {
         if (pattern.isBlank()) return emptyList()
-        val candidates = expandNumberRange(pattern)
+        val candidates = expandNumberRange(pattern, context)
         return candidates.mapNotNull { relativePath ->
             val safePath = runCatching { validatedArchivePath(relativePath) }.getOrNull() ?: return@mapNotNull null
             val file = File(root, safePath)
@@ -266,19 +293,19 @@ internal class CustomSoundPackRepository(
         .ifEmpty { "imported-pack" }
 }
 
-internal fun validatedArchivePath(path: String): String {
+internal fun validatedArchivePath(path: String, context: Context? = null): String {
     val normalized = path.replace('\\', '/').trimStart('/')
-    require(normalized.isNotBlank()) { "Empty path in sound pack archive." }
+    require(normalized.isNotBlank()) { context?.getString(R.string.ui_empty_path_in_sound_pack_archive) ?: "Empty path in sound pack archive." }
     require(!Regex("^[A-Za-z]:").containsMatchIn(normalized)) { "Unsafe path in sound pack archive." }
     require(normalized.split('/').none { it == ".." }) { "Unsafe path in sound pack archive." }
     return normalized
 }
 
-internal fun expandNumberRange(pattern: String): List<String> {
+internal fun expandNumberRange(pattern: String, context: Context? = null): List<String> {
     val match = Regex("\\{(-?\\d+)-(-?\\d+)\\}").find(pattern) ?: return listOf(pattern)
     val start = match.groupValues[1].toInt()
     val end = match.groupValues[2].toInt()
-    require(end >= start && end - start <= 64) { "Invalid or excessive audio-file range." }
+    require(end >= start && end - start <= 64) { context?.getString(R.string.ui_invalid_or_excessive_audio_file_range) ?: "Invalid or excessive audio-file range." }
     return (start..end).map { value -> pattern.replaceRange(match.range, value.toString()) }
 }
 

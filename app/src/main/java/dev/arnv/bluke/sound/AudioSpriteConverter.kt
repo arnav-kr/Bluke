@@ -1,5 +1,7 @@
 package dev.arnv.bluke.sound
 
+import dev.arnv.bluke.R
+
 import android.media.AudioFormat
 import android.media.MediaCodec
 import android.media.MediaExtractor
@@ -19,7 +21,7 @@ internal fun interface AudioSpriteConverter {
     fun convert(source: File, outputDirectory: File, slices: List<AudioSpriteSlice>): Map<String, File>
 }
 
-internal class AndroidAudioSpriteConverter : AudioSpriteConverter {
+internal class AndroidAudioSpriteConverter(private val context: android.content.Context) : AudioSpriteConverter {
     private data class DecodedPcm(
         val bytes: ByteArray,
         val sampleRate: Int,
@@ -31,27 +33,31 @@ internal class AndroidAudioSpriteConverter : AudioSpriteConverter {
         outputDirectory: File,
         slices: List<AudioSpriteSlice>,
     ): Map<String, File> {
-        require(slices.isNotEmpty()) { "The audio-sprite pack has no key definitions." }
+        require(slices.isNotEmpty()) { context.getString(R.string.ui_the_audio_sprite_pack_has_no_key_definitions) }
         val decoded = decodeToPcm16(source)
         outputDirectory.mkdirs()
         val bytesPerFrame = decoded.channelCount * 2
         val totalFrames = decoded.bytes.size / bytesPerFrame
         val convertedByRange = mutableMapOf<Pair<Long, Long>, File>()
 
-        return slices.associate { slice ->
-            require(slice.startMillis >= 0 && slice.durationMillis > 0) {
-                "Invalid audio-sprite range for key ${slice.key}."
-            }
+        require(decoded.sampleRate > 0)
+        val endMillis = (totalFrames * 1000L + decoded.sampleRate - 1) / decoded.sampleRate
+        var generatedBytes = 0L
+        return slices.filter { it.startMillis in 0 until endMillis && it.durationMillis > 0 }.associate { slice ->
             val range = slice.startMillis to slice.durationMillis
             val file = convertedByRange.getOrPut(range) {
                 val startFrame = (slice.startMillis * decoded.sampleRate / 1_000L)
                     .coerceIn(0, totalFrames.toLong())
                     .toInt()
-                val requestedFrames = (slice.durationMillis * decoded.sampleRate / 1_000L)
+                val requestedFrames = (slice.durationMillis.coerceAtMost(endMillis) * decoded.sampleRate / 1_000L)
                     .coerceAtLeast(1)
                     .toInt()
                 val frameCount = requestedFrames.coerceAtMost(totalFrames - startFrame)
                 require(frameCount > 0) { "Audio-sprite range for key ${slice.key} is outside the source audio." }
+                generatedBytes += frameCount.toLong() * bytesPerFrame + 44
+                require(generatedBytes <= MAX_DECODED_BYTES) {
+                    context.getString(R.string.ui_decoded_sound_pack_exceeds_the_64_mib_safety_limit)
+                }
                 val output = File(outputDirectory, "slice_${startFrame}_$frameCount.wav")
                 output.writeBytes(pcm16WavBytes(
                     pcm = decoded.bytes,
@@ -75,11 +81,11 @@ internal class AndroidAudioSpriteConverter : AudioSpriteConverter {
                 extractor.getTrackFormat(index)
                     .getString(MediaFormat.KEY_MIME)
                     ?.startsWith("audio/") == true
-            } ?: error("The sprite file does not contain an audio track.")
+            } ?: error(context.getString(R.string.ui_the_sprite_file_does_not_contain_an_audio_track))
             extractor.selectTrack(trackIndex)
             val inputFormat = extractor.getTrackFormat(trackIndex)
             val mime = inputFormat.getString(MediaFormat.KEY_MIME)
-                ?: error("The sprite audio format has no MIME type.")
+                ?: error(context.getString(R.string.ui_the_sprite_audio_format_has_no_mime_type))
             codec = MediaCodec.createDecoderByType(mime)
             codec.configure(inputFormat, null, null, 0)
             codec.start()
@@ -89,12 +95,16 @@ internal class AndroidAudioSpriteConverter : AudioSpriteConverter {
             var inputEnded = false
             var outputEnded = false
             var outputFormat = inputFormat
+            val started = android.os.SystemClock.elapsedRealtime()
             while (!outputEnded) {
+                check(android.os.SystemClock.elapsedRealtime() - started < 60_000L) {
+                    context.getString(R.string.ui_could_not_import_this_sound_pack)
+                }
                 if (!inputEnded) {
                     val inputIndex = codec.dequeueInputBuffer(CODEC_TIMEOUT_MICROS)
                     if (inputIndex >= 0) {
                         val inputBuffer = codec.getInputBuffer(inputIndex)
-                            ?: error("Audio decoder returned no input buffer.")
+                            ?: error(context.getString(R.string.ui_audio_decoder_returned_no_input_buffer))
                         inputBuffer.clear()
                         val sampleSize = extractor.readSampleData(inputBuffer, 0)
                         if (sampleSize < 0) {
@@ -125,14 +135,17 @@ internal class AndroidAudioSpriteConverter : AudioSpriteConverter {
                     else -> if (outputIndex >= 0) {
                         if (bufferInfo.size > 0 && bufferInfo.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0) {
                             val outputBuffer = codec.getOutputBuffer(outputIndex)
-                                ?: error("Audio decoder returned no output buffer.")
+                                ?: error(context.getString(R.string.ui_audio_decoder_returned_no_output_buffer))
                             outputBuffer.position(bufferInfo.offset)
                             outputBuffer.limit(bufferInfo.offset + bufferInfo.size)
+                            require(bufferInfo.size <= MAX_DECODED_BYTES - output.size()) {
+                                context.getString(R.string.ui_decoded_sound_pack_exceeds_the_64_mib_safety_limit)
+                            }
                             val chunk = ByteArray(bufferInfo.size)
                             outputBuffer.get(chunk)
                             output.write(chunk)
                             require(output.size() <= MAX_DECODED_BYTES) {
-                                "Decoded sound pack exceeds the 64 MiB safety limit."
+                                context.getString(R.string.ui_decoded_sound_pack_exceeds_the_64_mib_safety_limit)
                             }
                         }
                         outputEnded = bufferInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
@@ -153,7 +166,7 @@ internal class AndroidAudioSpriteConverter : AudioSpriteConverter {
                 AudioFormat.ENCODING_PCM_FLOAT -> floatPcmTo16Bit(output.toByteArray())
                 else -> error("Unsupported decoded PCM encoding: $pcmEncoding")
             }
-            require(pcm16.isNotEmpty()) { "The sprite audio decoder produced no samples." }
+            require(pcm16.isNotEmpty()) { context.getString(R.string.ui_the_sprite_audio_decoder_produced_no_samples) }
             return DecodedPcm(pcm16, sampleRate, channelCount)
         } finally {
             runCatching { codec?.stop() }

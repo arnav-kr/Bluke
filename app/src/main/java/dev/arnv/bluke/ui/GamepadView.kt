@@ -118,7 +118,7 @@ private val CONSOLES = listOf(
         name = "PlayStation 5",
         faceTop = ButtonDef("△", 3, Color(0xFF4DB6AC)),
         faceRight = ButtonDef("◯", 1, Color(0xFFEF5350)),
-        faceBottom = ButtonDef("✕", 0, Color(0xFF5C6BC0)),
+        faceBottom = ButtonDef("✕", 0, Color(0xFF9FA8FF)),
         faceLeft = ButtonDef("☐", 2, Color(0xFFEC407A)),
         leftBumper = ButtonDef("L1", 4),
         rightBumper = ButtonDef("R1", 5),
@@ -192,10 +192,23 @@ fun GamepadView(
     val saveLayoutPref = { key: String, value: Float ->
         pendingLayoutValues[key] = value
     }
+    fun persistLayout(change: suspend () -> Unit) {
+        scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                try {
+                    change()
+                } catch (_: java.io.IOException) {
+                    android.widget.Toast.makeText(context,
+                        context.getString(R.string.ui_failed_to_save_s, context.getString(R.string.ui_layout)),
+                        android.widget.Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
     val commitLayoutPrefs = {
         val values = pendingLayoutValues.toMap()
         pendingLayoutValues.clear()
-        scope.launch { layoutRepository.save(values) }
+        if (values.isNotEmpty()) persistLayout { layoutRepository.save(values) }
         Unit
     }
 
@@ -418,7 +431,7 @@ fun GamepadView(
             remove("${config.id}_start_scale")
         }
         pendingLayoutValues.clear()
-        scope.launch { layoutRepository.clear(config.id) }
+        persistLayout { layoutRepository.clear(config.id) }
             
         triggerVibration(50)
     }
@@ -476,8 +489,10 @@ fun GamepadView(
     var leftStickY by remember { mutableFloatStateOf(0f) }
     var rightStickX by remember { mutableFloatStateOf(0f) }
     var rightStickY by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(modeSwitchBusy) {
-        if (modeSwitchBusy) {
+    LaunchedEffect(modeSwitchBusy, config.id, isEditMode, dpadOutputMode, connectedDevNow) {
+        if (modeSwitchBusy || buttonMask != 0 || dpadMask != 0 ||
+            leftStickX != 0f || leftStickY != 0f || rightStickX != 0f || rightStickY != 0f || isGamepadDirty) {
+            btManager.sendGamepadReport(0, 0, 0f, 0f, 0f, 0f)
             buttonMask = 0
             dpadMask = 0
             leftStickX = 0f
@@ -537,6 +552,7 @@ fun GamepadView(
         }
         inputLifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
+            commitLayoutPrefs()
             inputLifecycleOwner.lifecycle.removeObserver(observer)
             // Do not leave the host with a sampled stick/button state after this UI and its
             // 8 ms ticker are disposed. Release reports are safety-critical and bypass sampling.
@@ -698,6 +714,7 @@ fun GamepadView(
                             .clip(RoundedCornerShape(6.dp))
                             .background(Color.White.copy(alpha = 0.15f))
                             .clickable {
+                                commitLayoutPrefs()
                                 isEditMode = !isEditMode
                                 triggerVibration(30)
                             }
@@ -727,6 +744,7 @@ fun GamepadView(
                             .clip(RoundedCornerShape(6.dp))
                             .background(Color.White.copy(alpha = 0.15f))
                             .clickable {
+                                commitLayoutPrefs()
                                 selectedIndex = (selectedIndex + 1) % CONSOLES.size
                                 triggerVibration(15)
                             }
@@ -1222,6 +1240,8 @@ fun GamepadView(
 
 @Composable
 fun Modifier.gamepadButtonTouch(
+    name: String,
+    held: Boolean,
     onPress: () -> Unit,
     onRelease: () -> Unit,
     onPressedStateChange: (Boolean) -> Unit
@@ -1229,7 +1249,17 @@ fun Modifier.gamepadButtonTouch(
     val currentOnPress by rememberUpdatedState(onPress)
     val currentOnRelease by rememberUpdatedState(onRelease)
     val currentOnPressedStateChange by rememberUpdatedState(onPressedStateChange)
-    return this.pointerInput(Unit) {
+    return this.semantics(mergeDescendants = true) {
+        role = Role.Button
+        contentDescription = name
+        selected = held
+        onClick {
+            if (held) false else {
+                try { currentOnPress() } finally { currentOnRelease() }
+                true
+            }
+        }
+    }.pointerInput(Unit) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
             val targetPointerId = down.id
@@ -1324,6 +1354,7 @@ private fun GamepadBumperButton(
                     innerShape
                 )
                 .gamepadButtonTouch(
+                    name = button.label, held = isPressed,
                     onPress = { onPress(button.mappingId) },
                     onRelease = { onRelease(button.mappingId) },
                     onPressedStateChange = { isPressed = it }
@@ -1408,6 +1439,7 @@ private fun GamepadTriggerButton(
                     innerShape
                 )
                 .gamepadButtonTouch(
+                    name = button.label, held = isPressed,
                     onPress = { onPress(button.mappingId) },
                     onRelease = { onRelease(button.mappingId) },
                     onPressedStateChange = { isPressed = it }
@@ -1658,6 +1690,18 @@ private fun FaceButtonsDiamond(
         activePressedButtons.removeAll(toRemove.toSet())
     }
 
+    fun Modifier.faceAction(button: ButtonDef) = semantics(mergeDescendants = true) {
+        role = Role.Button
+        contentDescription = button.label
+        selected = button.mappingId in activePressedButtons
+        onClick {
+            if (button.mappingId in activePressedButtons) false else {
+                try { currentOnPress(button.mappingId) } finally { currentOnRelease(button.mappingId) }
+                true
+            }
+        }
+    }
+
     Box(
         modifier = modifier
             .size(134.dp)
@@ -1699,10 +1743,10 @@ private fun FaceButtonsDiamond(
             },
         contentAlignment = Alignment.Center
     ) {
-        GamepadFaceButton(config.faceTop, isXboxStyle, Modifier.offset(y = -spacing), externalIsPressed = activePressedButtons.contains(config.faceTop.mappingId))
-        GamepadFaceButton(config.faceRight, isXboxStyle, Modifier.offset(x = spacing), externalIsPressed = activePressedButtons.contains(config.faceRight.mappingId))
-        GamepadFaceButton(config.faceBottom, isXboxStyle, Modifier.offset(y = spacing), externalIsPressed = activePressedButtons.contains(config.faceBottom.mappingId))
-        GamepadFaceButton(config.faceLeft, isXboxStyle, Modifier.offset(x = -spacing), externalIsPressed = activePressedButtons.contains(config.faceLeft.mappingId))
+        GamepadFaceButton(config.faceTop, isXboxStyle, Modifier.faceAction(config.faceTop).offset(y = -spacing), externalIsPressed = activePressedButtons.contains(config.faceTop.mappingId))
+        GamepadFaceButton(config.faceRight, isXboxStyle, Modifier.faceAction(config.faceRight).offset(x = spacing), externalIsPressed = activePressedButtons.contains(config.faceRight.mappingId))
+        GamepadFaceButton(config.faceBottom, isXboxStyle, Modifier.faceAction(config.faceBottom).offset(y = spacing), externalIsPressed = activePressedButtons.contains(config.faceBottom.mappingId))
+        GamepadFaceButton(config.faceLeft, isXboxStyle, Modifier.faceAction(config.faceLeft).offset(x = -spacing), externalIsPressed = activePressedButtons.contains(config.faceLeft.mappingId))
     }
 }
 
@@ -1751,6 +1795,7 @@ private fun GamepadCenterButton(
                 }
                 .clip(CircleShape)
                 .gamepadButtonTouch(
+                    name = button.label, held = isPressed,
                     onPress = { onPress(button.mappingId) },
                     onRelease = { onRelease(button.mappingId) },
                     onPressedStateChange = { isPressed = it }
@@ -1904,6 +1949,7 @@ private fun GamepadShareButton(
                 }
                 .clip(innerShape)
                 .gamepadButtonTouch(
+                    name = resourceContext.getString(R.string.ui_share), held = isPressed,
                     onPress = { onPress(18) },
                     onRelease = { onRelease(18) },
                     onPressedStateChange = { isPressed = it }
@@ -2010,6 +2056,7 @@ private fun XboxLogoGuideButton(
                 }
                 .clip(CircleShape)
                 .gamepadButtonTouch(
+                    name = button.label, held = isPressed,
                     onPress = { onPress(button.mappingId) },
                     onRelease = { onRelease(button.mappingId) },
                     onPressedStateChange = { isPressed = it }
@@ -2123,6 +2170,7 @@ private fun PlayStationLogoButton(
                 }
                 .clip(CircleShape)
                 .gamepadButtonTouch(
+                    name = button.label, held = isPressed,
                     onPress = { onPress(button.mappingId) },
                     onRelease = { onRelease(button.mappingId) },
                     onPressedStateChange = { isPressed = it }

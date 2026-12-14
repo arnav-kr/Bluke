@@ -726,19 +726,19 @@ private sealed interface RemoteAction {
 }
 
 private val muteAction = RemoteAction.Consumer("Mute", Icons.AutoMirrored.Filled.VolumeOff, ConsumerControl.MUTE)
-private val volumeUpAction = RemoteAction.Consumer("Volume up", Icons.AutoMirrored.Filled.VolumeUp, ConsumerControl.VOLUME_UP)
-private val volumeDownAction = RemoteAction.Consumer("Volume down", Icons.AutoMirrored.Filled.VolumeDown, ConsumerControl.VOLUME_DOWN)
-private val previousAction = RemoteAction.Consumer("Previous track", Icons.Default.SkipPrevious, ConsumerControl.PREVIOUS_TRACK)
-private val playAction = RemoteAction.Consumer("Play or pause", Icons.Default.PlayArrow, ConsumerControl.PLAY_PAUSE)
-private val nextAction = RemoteAction.Consumer("Next track", Icons.Default.SkipNext, ConsumerControl.NEXT_TRACK)
+private val volumeUpAction @Composable get() = RemoteAction.Consumer(androidx.compose.ui.res.stringResource(R.string.ui_volume_up), Icons.AutoMirrored.Filled.VolumeUp, ConsumerControl.VOLUME_UP)
+private val volumeDownAction @Composable get() = RemoteAction.Consumer(androidx.compose.ui.res.stringResource(R.string.ui_volume_down), Icons.AutoMirrored.Filled.VolumeDown, ConsumerControl.VOLUME_DOWN)
+private val previousAction @Composable get() = RemoteAction.Consumer(androidx.compose.ui.res.stringResource(R.string.ui_previous_track), Icons.Default.SkipPrevious, ConsumerControl.PREVIOUS_TRACK)
+private val playAction @Composable get() = RemoteAction.Consumer(androidx.compose.ui.res.stringResource(R.string.ui_play_or_pause), Icons.Default.PlayArrow, ConsumerControl.PLAY_PAUSE)
+private val nextAction @Composable get() = RemoteAction.Consumer(androidx.compose.ui.res.stringResource(R.string.ui_next_track), Icons.Default.SkipNext, ConsumerControl.NEXT_TRACK)
 private val escapeAction = RemoteAction.Key("Esc", null, KeyboardLayouts.KEY_ESC)
-private val homeAction = RemoteAction.Key("Home", null, KeyboardLayouts.KEY_HOME)
-private val endAction = RemoteAction.Key("End", null, KeyboardLayouts.KEY_END)
+private val homeAction @Composable get() = RemoteAction.Key(androidx.compose.ui.res.stringResource(R.string.ui_home), null, KeyboardLayouts.KEY_HOME)
+private val endAction @Composable get() = RemoteAction.Key(androidx.compose.ui.res.stringResource(R.string.ui_end), null, KeyboardLayouts.KEY_END)
 private val pageUpAction = RemoteAction.Key("PgUp", null, KeyboardLayouts.KEY_PAGEUP)
 private val pageDownAction = RemoteAction.Key("PgDn", null, KeyboardLayouts.KEY_PAGEDOWN)
-private val blackAction = RemoteAction.Key("Black", null, KeyboardLayouts.KEY_B)
+private val blackAction @Composable get() = RemoteAction.Key(androidx.compose.ui.res.stringResource(R.string.ui_black), null, KeyboardLayouts.KEY_B)
 
-private val landscapeMediaRows = listOf(
+private val landscapeMediaRows @Composable get() = listOf(
     listOf(muteAction, volumeUpAction, volumeDownAction),
     listOf(previousAction, playAction, nextAction),
     listOf(escapeAction, homeAction, endAction),
@@ -747,7 +747,7 @@ private val landscapeMediaRows = listOf(
 
 // Content is rotated -90 degrees when held upright, so later rows appear further to the
 // user's left. Next sits above Play and Previous below it so they read Previous, Play, Next.
-private val portraitHeldMediaRows = listOf(
+private val portraitHeldMediaRows @Composable get() = listOf(
     listOf(muteAction, volumeUpAction, volumeDownAction),
     listOf(nextAction, escapeAction, blackAction),
     listOf(playAction, pageDownAction, endAction),
@@ -779,10 +779,10 @@ private fun MultimediaUprightBar(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        UprightToolbarButton("Close Multimedia", onClose) {
+        UprightToolbarButton(LocalContext.current.getString(R.string.ui_close_multimedia), onClose) {
             Icon(Icons.Default.Close, null, tint = Color.White, modifier = Modifier.size(13.dp))
         }
-        UprightToolbarButton("Switch input mode", onModeChange) {
+        UprightToolbarButton(LocalContext.current.getString(R.string.ui_switch_input_mode), onModeChange) {
             Icon(Icons.Default.Mouse, null, tint = Color.White, modifier = Modifier.size(13.dp))
         }
         Box(
@@ -815,7 +815,7 @@ private fun MultimediaUprightBar(
             }
         }
         UprightToolbarButton(
-            if (isVibrationEnabled) "Disable vibration" else "Enable vibration",
+            if (isVibrationEnabled) LocalContext.current.getString(R.string.ui_disable_vibration) else LocalContext.current.getString(R.string.ui_enable_vibration),
             onToggleVibration,
         ) {
             Icon(
@@ -870,11 +870,11 @@ private fun MultimediaTopBar(
     val context = LocalContext.current
     val connectedDevice by btManager.connectedDevice.collectAsState()
     val hostLabel = try {
-        (connectedDevice ?: btManager.getReconnectTarget())?.name ?: "No Host"
+        (connectedDevice ?: btManager.getReconnectTarget())?.name ?: context.getString(R.string.ui_no_host)
     } catch (_: SecurityException) {
-        if (isConnected) "Host" else "No Host"
+        if (isConnected) context.getString(R.string.ui_host) else context.getString(R.string.ui_no_host)
     }
-    val hostStatusDescription = if (isConnected) "Host connected" else "Host offline"
+    val hostStatusDescription = context.getString(if (isConnected) R.string.ui_host_connected else R.string.ui_host_offline)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -919,7 +919,7 @@ private fun MultimediaTopBar(
             Text(hostLabel, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             ReconnectHostButton(btManager, iconOnly = true)
             if (!isConnected) {
-                Text("[offline]", color = Color.White.copy(alpha = 0.45f), fontSize = 9.sp)
+                Text(LocalContext.current.getString(R.string.ui_offline_marker), color = Color.White.copy(alpha = 0.45f), fontSize = 9.sp)
             }
         }
 
@@ -933,7 +933,7 @@ private fun MultimediaTopBar(
                 Text("${sensitivity}x", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
             }
             ToolbarPill(onClick = onScrollSensitivityChange) {
-                Icon(Icons.Default.KeyboardArrowUp, "Scroll speed", tint = Color.White, modifier = Modifier.size(12.dp))
+                Icon(Icons.Default.KeyboardArrowUp, LocalContext.current.getString(R.string.ui_scroll_speed), tint = Color.White, modifier = Modifier.size(12.dp))
                 Spacer(Modifier.width(4.dp))
                 Text("${scrollSensitivity}x", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
             }
@@ -946,7 +946,7 @@ private fun MultimediaTopBar(
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         Icons.Default.Vibration,
-                        if (isVibrationEnabled) "Disable vibration" else "Enable vibration",
+                        if (isVibrationEnabled) LocalContext.current.getString(R.string.ui_disable_vibration) else LocalContext.current.getString(R.string.ui_enable_vibration),
                         tint = if (isVibrationEnabled) Color.White else Color.White.copy(alpha = 0.4f),
                         modifier = Modifier.size(12.dp),
                     )

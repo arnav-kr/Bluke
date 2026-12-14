@@ -12,6 +12,16 @@ import org.junit.Test
  */
 class PhoneKeyboardBridgeTest {
 
+    @Test fun shiftedPrintableCharacterUsesHostLayoutWithoutDoubleShift() {
+        val french = PhoneKeyboardBridge(
+            hostLayout = { HostLayouts.byId("fr") },
+            unicodeMode = { UnicodeEntry.UnicodeEntryMode.OFF },
+            modifiers = latch, emit = { sent += it }, onDropped = { dropped += it },
+        )
+        assertTrue(french.onAndroidKey(KeyEvent.KEYCODE_1, '!', shift = true))
+        assertEquals(listOf(KeyboardLayouts.KEY_SLASH to true, KeyboardLayouts.KEY_SLASH to false), sent)
+    }
+
     @Test fun keypadAndShiftedNavigationUseIndependentHidUsages() {
         for ((label, usage) in listOf("1" to 0x59, "9" to 0x61, "0" to 0x62, "." to 0x63,
             "Enter" to 0x58, "Num" to 0x53, "/" to 0x54, "*" to 0x55, "-" to 0x56, "+" to 0x57)) {

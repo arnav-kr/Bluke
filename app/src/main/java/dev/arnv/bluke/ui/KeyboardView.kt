@@ -179,6 +179,8 @@ fun KeyboardView(
                     }
                     val fnLegend = if (isFnActive) fnLegendForKey(key.keyCode) else null
                     val displayLegend = fnLegend ?: baseDisplayLegend
+                    val actionLabel = if (isFnActive) consumerControlForFnKey(key.keyCode)?.actionLabel else null
+                    val spokenLabel = if (actionLabel == null) displayLegend else androidx.compose.ui.res.stringResource(actionLabel)
                     val displayShiftedLegend = if (fnLegend == null) key.shiftedLegend else ""
 
                     val isIndicatorActive = when (key.keyCode) {
@@ -211,7 +213,7 @@ fun KeyboardView(
                                 y = baseUnitWidth * keyY
                             ).semantics(mergeDescendants = true) {
                                 role = Role.Button
-                                contentDescription = displayLegend.ifBlank { "Space" }
+                                contentDescription = spokenLabel.ifBlank { "Space" }
                                 selected = isPressed || selectedStyleId == key.styleId
                                 onClick {
                                     if (onKeySelected != null) onKeySelected(key)

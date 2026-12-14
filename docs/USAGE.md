@@ -72,13 +72,16 @@ Bluke includes **three controller profiles** that switch instantly without disco
 
 | Profile | Best For | What it Does |
 | :--- | :--- | :--- |
-| **Native** | Windows & Linux PC games | Generic HID. Verify mappings in your game before play |
-| **Android** | Android games & Android TV | Calibrated for Android mobile games (fixes the right stick) |
-| **Web** | Browser games & online testers | Sends D-pad directions as buttons so browser games recognize them |
+| **Native** | PC games | Generic HID. Verify mappings in your game before play |
+| **Android** | Android games & Android TV | Try this mapping if the right stick or face buttons are swapped |
+| **Web** | Browser games & online testers | Sends D-pad directions as buttons. Browser mappings vary |
 
 > [!TIP]
+> **Linux and emulators**
+> Test both sticks, all four D-pad directions and each face button in the target game before playing. Try Android mode if the axes or buttons are mixed up. Some emulators ignore composite devices that also expose a keyboard and mouse. Bluke currently has no gamepad-only profile.
+
 > **Playing PC Games on Steam?**
-> Bluke is recognized by Windows as a standard generic controller. Many modern Windows games require Xbox controller format. Enable **Steam Input** to play any PC game with Bluke. See [Troubleshooting: PC Games & Steam](#pc-games-ignore-the-controller).
+> Windows may expose Bluke as a generic controller. If a game expects an Xbox controller, try **Steam Input** and verify the mapping in that game. See [Troubleshooting: PC Games & Steam](#pc-games-ignore-the-controller).
 
 ---
 

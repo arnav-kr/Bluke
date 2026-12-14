@@ -6,7 +6,8 @@ import dev.arnv.bluke.bluetooth.HidLifecycleState
 
 internal fun shouldOfferSettingsPairingHelp(state: BluetoothState, lifecycle: HidLifecycleState): Boolean =
     (state is BluetoothState.PairingMode || state is BluetoothState.ReadyDisconnected) &&
-        lifecycle == HidLifecycleState.Error(HidFailure.CONNECTION_REJECTED)
+        (lifecycle == HidLifecycleState.Error(HidFailure.CONNECTION_REJECTED) ||
+            lifecycle == HidLifecycleState.Error(HidFailure.LINK_DROPPED))
 
 internal const val CONNECTION_HELP_ATTEMPT_LIMIT = 3
 internal const val CONNECTION_HELP_STALL_MILLIS = 12_000L

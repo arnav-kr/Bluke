@@ -81,22 +81,9 @@ class MainActivity : BlukeActivity(), RemoteVolumeKeyHost {
 
         soundSynth = KeyboardSoundSynthesizer(applicationContext)
 
-        // Request Bluetooth and Location permissions dynamically
-        val permissions = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            arrayOf(
-                android.Manifest.permission.BLUETOOTH_CONNECT,
-                android.Manifest.permission.BLUETOOTH_ADVERTISE,
-                android.Manifest.permission.BLUETOOTH_SCAN,
-                android.Manifest.permission.ACCESS_FINE_LOCATION,
-                android.Manifest.permission.ACCESS_COARSE_LOCATION
-            )
-        } else {
-            arrayOf(
-                android.Manifest.permission.ACCESS_FINE_LOCATION,
-                android.Manifest.permission.ACCESS_COARSE_LOCATION
-            )
+        if (savedInstanceState == null && !hasBluetoothPermissions()) {
+            permissionLauncher.launch(requiredBluetoothPermissions())
         }
-        permissionLauncher.launch(permissions)
 
         enableEdgeToEdge()
         setContent {

@@ -217,7 +217,7 @@ class LicensesActivity : BlukeActivity() {
                                     Icon(Icons.AutoMirrored.Filled.List, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
-                                        text = resourceContext.getString(R.string.ui_d_libraries_detected, filteredLibraries.size),
+                                        text = resourceContext.resources.getQuantityString(R.plurals.ui_d_libraries_detected, filteredLibraries.size, filteredLibraries.size),
                                         style = MaterialTheme.typography.bodyMedium, 
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )

@@ -21,4 +21,5 @@ internal fun shouldShowBluetoothErrorToast(
     lifecycle: dev.arnv.bluke.bluetooth.HidLifecycleState,
 ): Boolean = !bluetoothState.blocksInputLaunch() &&
     lifecycle is dev.arnv.bluke.bluetooth.HidLifecycleState.Error &&
-    lifecycle.failure == dev.arnv.bluke.bluetooth.HidFailure.CONNECTION_REJECTED
+    (lifecycle.failure == dev.arnv.bluke.bluetooth.HidFailure.CONNECTION_REJECTED ||
+        lifecycle.failure == dev.arnv.bluke.bluetooth.HidFailure.LINK_DROPPED)

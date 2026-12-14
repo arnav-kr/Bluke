@@ -130,7 +130,9 @@ class PhoneKeyboardBridge(
             return true
         }
         if (char == null) return false
-        if (extra.isEmpty()) {
+        // Android has already applied Shift to printable text. The host layout
+        // determines whether that character needs Shift, AltGr or neither.
+        if (!ctrl && !alt && !meta) {
             typeText(char.toString())
         } else {
             // Ctrl+C from a hardware-style key event: translate the character for the layout, then

@@ -160,7 +160,12 @@ fun PhoneKeyboardView(
     }
 
     /** Drops whatever has not gone out yet, such as the rest of a long clipboard send. */
+    val editor = remember { androidx.compose.runtime.mutableStateOf<HidInputView?>(null) }
     fun stopSending() {
+        editor.value?.let {
+            it.discardComposition()
+            if (it.isAttachedToWindow) context.getSystemService(android.view.inputmethod.InputMethodManager::class.java)?.restartInput(it)
+        }
         latch.clear()
         latchRevision++
         if (pendingStrokes == 0) return
@@ -212,6 +217,7 @@ fun PhoneKeyboardView(
     }
 
     fun sendClipboard() {
+        editor.value?.flushComposition()
         val epoch = inputEpoch() ?: run {
             statusNotice = resourceContext.getString(R.string.ui_host_offline)
             return
@@ -240,7 +246,7 @@ fun PhoneKeyboardView(
         translation.events.forEach { enqueue(epoch, it.keyCode, it.isPress) }
         echo.clear()
         latchRevision++
-        statusNotice = resourceContext.getString(R.string.ui_typing_1_d_characters_from_the_clipboard, text.codePointCount(0, text.length))
+        statusNotice = resourceContext.resources.getQuantityString(R.plurals.ui_typing_1_d_characters_from_the_clipboard, text.codePointCount(0, text.length), text.codePointCount(0, text.length))
         droppedNotice = translation.droppedChars.takeIf { it.isNotEmpty() }
     }
 
@@ -255,6 +261,14 @@ fun PhoneKeyboardView(
                 feedback()
             },
         )
+    }
+
+    DisposableEffect(inputView) {
+        editor.value = inputView
+        onDispose {
+            inputView.discardComposition()
+            editor.value = null
+        }
     }
 
     // Bring the keyboard up as soon as the mode opens - it is the whole point of the mode. The
@@ -274,6 +288,7 @@ fun PhoneKeyboardView(
     }
 
     fun onKeyBarPress(def: ImeKeyBar.KeyDef) {
+        inputView.flushComposition()
         when (val action = def.action) {
             is ImeKeyBar.Action.Key -> bridge.tapKey(action.keyCode)
             is ImeKeyBar.Action.Combo -> bridge.tapKey(action.keyCode, action.modifiers)
@@ -389,7 +404,7 @@ fun PhoneKeyboardView(
             contentAlignment = Alignment.Center,
         ) {
             // Zero-size host for the view that actually owns the IME connection.
-            AndroidView(factory = { inputView }, modifier = Modifier.size(1.dp).alpha(0f))
+            androidx.compose.runtime.key(inputView) { AndroidView(factory = { inputView }, modifier = Modifier.size(1.dp).alpha(0f)) }
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -497,7 +512,7 @@ private fun SendProgress(pending: () -> Int, onStop: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
-            text = resourceContext.getString(R.string.ui_sending_1_d_keystrokes_to_go, left),
+            text = resourceContext.resources.getQuantityString(R.plurals.ui_sending_1_d_keystrokes_to_go, left, left),
             color = MaterialTheme.colorScheme.primary,
             fontSize = 11.sp,
             modifier = Modifier.testTag("phone_keyboard_send_progress"),

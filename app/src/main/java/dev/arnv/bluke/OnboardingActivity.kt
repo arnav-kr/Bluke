@@ -1,10 +1,9 @@
 package dev.arnv.bluke
 
-import android.Manifest
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import androidx.compose.ui.semantics.*
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.enableEdgeToEdge
@@ -38,7 +37,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import dev.arnv.bluke.bluetooth.CURRENT_HID_DESCRIPTOR_REVISION
 import dev.arnv.bluke.bluetooth.HID_DESCRIPTOR_REVISION_PREFERENCE
@@ -87,40 +85,10 @@ class OnboardingActivity : BlukeActivity() {
     }
 
     private fun launchPermissions() {
-        val permissions = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            arrayOf(
-                Manifest.permission.BLUETOOTH_CONNECT,
-                Manifest.permission.BLUETOOTH_ADVERTISE,
-                Manifest.permission.BLUETOOTH_SCAN,
-                Manifest.permission.ACCESS_FINE_LOCATION,
-                Manifest.permission.ACCESS_COARSE_LOCATION
-            )
-        } else {
-            arrayOf(
-                Manifest.permission.ACCESS_FINE_LOCATION,
-                Manifest.permission.ACCESS_COARSE_LOCATION
-            )
-        }
-        permissionLauncher.launch(permissions)
+        permissionLauncher.launch(requiredBluetoothPermissions())
     }
 
-    private fun hasRequiredPermissions(): Boolean {
-        val permissions = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            arrayOf(
-                Manifest.permission.BLUETOOTH_CONNECT,
-                Manifest.permission.BLUETOOTH_ADVERTISE,
-                Manifest.permission.BLUETOOTH_SCAN,
-                Manifest.permission.ACCESS_FINE_LOCATION,
-                Manifest.permission.ACCESS_COARSE_LOCATION
-            )
-        } else {
-            arrayOf(
-                Manifest.permission.ACCESS_FINE_LOCATION,
-                Manifest.permission.ACCESS_COARSE_LOCATION
-            )
-        }
-        return permissions.all { ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED }
-    }
+    private fun hasRequiredPermissions() = hasBluetoothPermissions()
 }
 
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
@@ -185,6 +153,7 @@ fun OnboardingScreen(
                     ) {
                         repeat(3) { iteration ->
                             val isSelected = pagerState.currentPage == iteration
+                            val pageLabel = resourceContext.getString(R.string.ui_page_number, iteration + 1, 3)
                             val color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
                             val shape = if (isSelected) {
                                 paginationIndicatorsAndShapes.getOrElse(iteration) { cookieShape7Indicator }
@@ -194,7 +163,13 @@ fun OnboardingScreen(
                             val size = if (isSelected) 22.dp else 12.dp
                             Box(
                                 modifier = Modifier
-                                    .padding(6.dp)
+                                    .size(48.dp)
+                                    .semantics {
+                                        contentDescription = pageLabel
+                                        selected = isSelected
+                                        role = Role.Tab
+                                    }
+                                    .padding((48.dp - size) / 2)
                                     .size(size)
                                     .clip(shape)
                                     .background(color)
@@ -235,7 +210,10 @@ fun OnboardingScreen(
                             .height(56.dp)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                            Text(buttonText, style = MaterialTheme.typography.titleMedium)
+                            Text(buttonText, style = MaterialTheme.typography.titleMedium,
+                                modifier = Modifier.semantics {
+                                    if (pagerState.currentPage == 2 && timer == 0) liveRegion = LiveRegionMode.Polite
+                                })
                             Spacer(Modifier.width(8.dp))
                             Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
                         }
@@ -305,13 +283,7 @@ fun WelcomePage() {
 @Composable
 fun PermissionsPage(isGranted: Boolean, attempts: Int, openSettings: () -> Unit) {
     val resourceContext = androidx.compose.ui.platform.LocalContext.current
-    val context = LocalContext.current
-    val hasLocation = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED && ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-    val hasBluetooth = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
-    } else {
-        true
-    }
+    val hasBluetooth = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || isGranted
 
     Column(
         modifier = Modifier
@@ -358,8 +330,7 @@ fun PermissionsPage(isGranted: Boolean, attempts: Int, openSettings: () -> Unit)
                 }
             }
 
-            // Location Permission item
-            Surface(
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) Surface(
                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
                 shape = RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomStart = 28.dp, bottomEnd = 28.dp),
                 modifier = Modifier.fillMaxWidth()
@@ -371,7 +342,7 @@ fun PermissionsPage(isGranted: Boolean, attempts: Int, openSettings: () -> Unit)
                         Text(stringResource(R.string.ui_location), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
                         Text(stringResource(R.string.ui_required_by_android_to_scan_for_bluetooth_devices), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    if (hasLocation) {
+                    if (isGranted) {
                         Icon(Icons.Default.Check, null, tint = MaterialTheme.colorScheme.primary)
                     }
                 }

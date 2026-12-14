@@ -1,5 +1,7 @@
 package dev.arnv.bluke.ui
 
+import dev.arnv.bluke.R
+
 import androidx.compose.ui.graphics.Color
 
 enum class KeyColorCategory {
@@ -22,16 +24,16 @@ enum class KeyboardLayoutType(val displayName: String) {
 }
 
 enum class KeyboardGeometry(
-    val displayName: String,
+    val labelRes: Int,
     internal val legacySource: KeyboardLayoutType,
 ) {
-    CLASSIC_75("Classic 75%", KeyboardLayoutType.OLIVIA_75),
-    STANDARD_65("Standard 65%", KeyboardLayoutType.CAFE_65),
-    HHKB_60("HHKB 60%", KeyboardLayoutType.HHKB_60),
-    BALANCED_65("Balanced 65%", KeyboardLayoutType.MIZU_65),
-    INLINE_75("Inline 75%", KeyboardLayoutType.LASER_75),
-    COMPACT_75("Compact 75%", KeyboardLayoutType.OBLIVION_75),
-    EXTENDED_65("Extended 65%", KeyboardLayoutType.EIGHT_ZERO_ZERO_EIGHT_65);
+    CLASSIC_75(R.string.ui_classic_75, KeyboardLayoutType.OLIVIA_75),
+    STANDARD_65(R.string.ui_standard_65, KeyboardLayoutType.CAFE_65),
+    HHKB_60(R.string.ui_hhkb_60, KeyboardLayoutType.HHKB_60),
+    BALANCED_65(R.string.ui_balanced_65, KeyboardLayoutType.MIZU_65),
+    INLINE_75(R.string.ui_inline_75, KeyboardLayoutType.LASER_75),
+    COMPACT_75(R.string.ui_compact_75, KeyboardLayoutType.OBLIVION_75),
+    EXTENDED_65(R.string.ui_extended_65, KeyboardLayoutType.EIGHT_ZERO_ZERO_EIGHT_65);
 
     companion object {
         fun fromPreference(value: String?): KeyboardGeometry =

@@ -1,5 +1,6 @@
 package dev.arnv.bluke
 
+import dev.arnv.bluke.R
 import androidx.compose.ui.res.stringResource
 import android.os.Bundle
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -95,7 +96,7 @@ class SoundPacksActivity : BlukeActivity() {
                     mutableStateOf(initialCycleSelection)
                 }
                 val storedProfileId = remember {
-                    repository.selectedPack()?.let { customSoundProfileId(it.id) }
+                    packs.firstOrNull { it.id == repository.selectedPackId() }?.let { customSoundProfileId(it.id) }
                         ?: builtInSoundProfileId(selectedBuiltInSound(preferences))
                 }
                 var selectedProfileId by remember {
@@ -132,7 +133,13 @@ class SoundPacksActivity : BlukeActivity() {
                         importing = true
                         scope.launch {
                             val result = withContext(Dispatchers.IO) {
-                                contentResolver.openInputStream(uri)?.use(repository::importZip)
+                                try {
+                                    contentResolver.openInputStream(uri)?.use(repository::importZip)
+                                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                    throw cancelled
+                                } catch (_: Exception) {
+                                    null
+                                }
                                     ?: SoundPackImportResult.Failure(resourceContext.getString(R.string.ui_could_not_read_the_selected_file))
                             }
                             importing = false
@@ -255,7 +262,7 @@ class SoundPacksActivity : BlukeActivity() {
                             choices.forEachIndexed { index, choice ->
                                 SoundProfileChoice(
                                     title = choice.title,
-                                    subtitle = choice.subtitle,
+                                    subtitle = resourceContext.getString(choice.subtitle),
                                     selected = selectedProfileId == choice.id,
                                     includedInCycle = choice.id in cycleSelection,
                                     canRemoveFromCycle = choice.id !in cycleSelection || cycleSelection.size > 1,
@@ -301,18 +308,18 @@ class SoundPacksActivity : BlukeActivity() {
 private sealed interface SoundChoice {
     val id: String
     val title: String
-    val subtitle: String
+    val subtitle: Int
 
     data class BuiltIn(val switchType: SwitchType) : SoundChoice {
         override val id = builtInSoundProfileId(switchType)
         override val title = switchType.displayName
-        override val subtitle = "Built-in"
+        override val subtitle = R.string.ui_built_in
     }
 
     data class Imported(val pack: CustomSoundPack) : SoundChoice {
         override val id = customSoundProfileId(pack.id)
         override val title = pack.name
-        override val subtitle = "Imported Mechvibes pack"
+        override val subtitle = R.string.ui_imported_mechvibes_pack
     }
 }
 

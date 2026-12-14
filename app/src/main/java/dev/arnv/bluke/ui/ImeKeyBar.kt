@@ -1,5 +1,6 @@
 package dev.arnv.bluke.ui
 
+import androidx.core.content.edit
 import android.content.SharedPreferences
 
 /**
@@ -239,7 +240,7 @@ object ImeKeyBar {
         deserialize(prefs.getString(PREF_KEY, null))
 
     fun save(prefs: SharedPreferences, rows: List<List<String>>) {
-        prefs.edit().putString(PREF_KEY, serialize(rows)).apply()
+        prefs.edit { putString(PREF_KEY, serialize(rows)) }
     }
 
     /** Resolves stored ids to definitions, skipping ids this build does not know. */

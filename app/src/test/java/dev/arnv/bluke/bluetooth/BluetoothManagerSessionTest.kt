@@ -50,6 +50,8 @@ class BluetoothManagerSessionTest {
             var callback: BluetoothHidDevice.Callback? = null
             var executor: Executor = Executor { it.run() }
         }
+        var wasClosed = false
+        @Implementation fun close() { wasClosed = true }
         @Implementation fun getConnectionState(device: BluetoothDevice): Int = states[device] ?: 0
         @Implementation fun getConnectedDevices(): List<BluetoothDevice> = states.filterValues { it == 2 }.keys.toList()
         @Implementation fun getDevicesMatchingConnectionStates(wanted: IntArray): List<BluetoothDevice> =
@@ -125,7 +127,21 @@ class BluetoothManagerSessionTest {
         HidShadow.callback!!.onConnectionStateChanged(device, BluetoothProfile.STATE_CONNECTED)
     }
 
-    @After fun tearDown() { manager.close() }
+    private fun closeAndDrain() {
+        manager.close()
+        val reports = ReflectionHelpers.getField<java.util.concurrent.ExecutorService>(manager, "reportExecutor")
+        check(reports.awaitTermination(5, java.util.concurrent.TimeUnit.SECONDS))
+    }
+
+    @After fun tearDown() = closeAndDrain()
+
+    @Test fun closeSendsNeutralReportsBeforeUnregistrationAndIsIdempotent() {
+        HidShadow.events.clear()
+        closeAndDrain()
+        closeAndDrain()
+        assertEquals(listOf("1", "2", "3", "4"), HidShadow.events.map { it.substringBefore("=") })
+        assertEquals(1, HidShadow.unregisterCalls.get())
+    }
 
     @Test fun rejectedKeyboardReleaseRetriesExactlyOnceBeforeTeardown() {
         HidShadow.rejectKeyboard.set(true)
@@ -133,6 +149,50 @@ class BluetoothManagerSessionTest {
         awaitIdle()
         assertEquals(2, HidShadow.events.count { it == "1=0, 0, 0, 0, 0, 0, 0, 0" })
         assertEquals("disconnect", HidShadow.events.last())
+    }
+
+    @Test fun lostUnregisterCallbackRetiresTheUncertainProxyBeforeRetry() {
+        HidShadow.deliverUnregisterCallback = false
+        ReflectionHelpers.setField(manager, "teardownTimeoutMillis", 40L)
+        val stale = HidShadow.callback!!
+        val oldListener = ReflectionHelpers.getField<BluetoothProfile.ServiceListener>(manager, "profileListener")
+        manager.restartHidService()
+        awaitIdle()
+        assertNull(ReflectionHelpers.getField<Any?>(manager, "hidDeviceProfile"))
+        assertNull(ReflectionHelpers.getField<Any?>(manager, "activeRegistrationAttempt"))
+        assertEquals(0, HidShadow.registerCalls.get())
+        val listener = ReflectionHelpers.getField<BluetoothProfile.ServiceListener>(manager, "profileListener")
+        assertNotSame(oldListener, listener)
+        val fresh = Shadow.newInstanceOf(BluetoothHidDevice::class.java)
+        listener.onServiceConnected(BluetoothProfile.HID_DEVICE, fresh)
+        oldListener.onServiceDisconnected(BluetoothProfile.HID_DEVICE)
+        stale.onAppStatusChanged(device, true)
+        assertNull(manager.connectedDevice.value)
+        assertSame(fresh, ReflectionHelpers.getField<Any>(manager, "hidDeviceProfile"))
+        HidShadow.deliverUnregisterCallback = true
+        manager.restartHidService()
+        awaitIdle()
+        assertEquals(1, HidShadow.registerCalls.get())
+    }
+
+    @Test fun lateProxyDisconnectAfterFirstPollClearsHost() = runBlocking {
+        HidShadow.callback!!.onConnectionStateChanged(device, BluetoothProfile.STATE_DISCONNECTED)
+        assertNull(manager.inputEpoch())
+        delay(240)
+        HidShadow.states[device] = BluetoothProfile.STATE_DISCONNECTED
+        withTimeout(3000) { while (manager.connectedDevice.value != null) delay(20) }
+        assertNull(manager.inputEpoch())
+    }
+
+    @Test fun duplicateProxyBeforeRegistrationCannotReplaceFirstBinding() {
+        val hid = ReflectionHelpers.getField<Any>(manager, "hidDeviceProfile")
+        ReflectionHelpers.setField(manager, "activeRegistrationAttempt", null)
+        val listener = ReflectionHelpers.getField<BluetoothProfile.ServiceListener>(manager, "profileListener")
+        val duplicate = Shadow.newInstanceOf(BluetoothHidDevice::class.java)
+        listener.onServiceConnected(BluetoothProfile.HID_DEVICE, duplicate)
+        assertTrue(Shadow.extract<HidShadow>(duplicate).wasClosed)
+        assertFalse(Shadow.extract<HidShadow>(hid).wasClosed)
+        assertSame(hid, ReflectionHelpers.getField<Any>(manager, "hidDeviceProfile"))
     }
 
     @Test fun heldInputsReleaseBeforePhysicalDisconnect() {

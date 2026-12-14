@@ -1,5 +1,9 @@
 package dev.arnv.bluke
 
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import dev.arnv.bluke.R
 import androidx.compose.ui.res.stringResource
 import android.os.Bundle
 import androidx.activity.compose.BackHandler
@@ -103,6 +107,23 @@ class KeyboardThemesActivity : BlukeActivity() {
                 val loadedThemes by androidx.compose.runtime.produceState<List<KeyboardThemeDefinition>?>(null, repository) {
                     value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { repository.listCustomThemes() }
                 }
+                val writes = androidx.compose.runtime.rememberCoroutineScope()
+                var writing by remember { mutableStateOf(false) }
+                fun writeTheme(operation: suspend () -> Unit) {
+                    if (writing) return
+                    writing = true
+                    writes.launch {
+                        try {
+                            operation()
+                        } catch (_: java.io.IOException) {
+                            android.widget.Toast.makeText(resourceContext,
+                                getString(R.string.ui_failed_to_save_s, getString(R.string.ui_keyboard_themes)),
+                                android.widget.Toast.LENGTH_LONG).show()
+                        } finally {
+                            writing = false
+                        }
+                    }
+                }
                 val initialThemes = loadedThemes ?: return@MyApplicationTheme
                 var customThemes by remember { mutableStateOf(initialThemes) }
                 var editingTheme by remember { mutableStateOf<KeyboardThemeDefinition?>(null) }
@@ -187,13 +208,15 @@ class KeyboardThemesActivity : BlukeActivity() {
                             ),
                             onCancel = { editingTheme = null },
                             onSave = { updated ->
-                                val saved = repository.save(updated)
-                                repository.selectTheme(saved.id)
-                                selectedThemeId = saved.id
-                                customThemes = repository.listCustomThemes()
-                                cycleThemes = cycleThemes + saved.id
-                                preferences.edit { putStringSet(CYCLE_KEYBOARD_THEMES_PREFERENCE, cycleThemes) }
-                                editingTheme = null
+                                writeTheme {
+                                    val saved = withContext(Dispatchers.IO) { repository.save(updated) }
+                                    withContext(Dispatchers.IO) { repository.selectTheme(saved.id) }
+                                    selectedThemeId = saved.id
+                                    customThemes = withContext(Dispatchers.IO) { repository.listCustomThemes() }
+                                    cycleThemes = cycleThemes + saved.id
+                                    preferences.edit { putStringSet(CYCLE_KEYBOARD_THEMES_PREFERENCE, cycleThemes) }
+                                    editingTheme = null
+                                }
                             },
                         )
                     }
@@ -206,16 +229,18 @@ class KeyboardThemesActivity : BlukeActivity() {
                         text = { Text(stringResource(R.string.ui_this_removes_the_custom_keyboard_theme_built_in_themes_are_not_affected)) },
                         confirmButton = {
                             TextButton(onClick = {
-                                repository.delete(themeToDelete.id)
-                                customThemes = repository.listCustomThemes()
-                                val themeIds = (KeyboardThemeCatalog.builtIns + customThemes).map { it.id }
-                                val nextCycle = normalizedCycleSelection(cycleThemes - themeToDelete.id, themeIds)
-                                val nextSelected = selectedOrFirstEnabled(repository.selectedThemeId(), nextCycle, themeIds)!!
-                                cycleThemes = nextCycle
-                                selectedThemeId = nextSelected
-                                repository.selectTheme(nextSelected)
-                                preferences.edit { putStringSet(CYCLE_KEYBOARD_THEMES_PREFERENCE, nextCycle) }
-                                pendingDelete = null
+                                writeTheme {
+                                    withContext(Dispatchers.IO) { repository.delete(themeToDelete.id) }
+                                    customThemes = withContext(Dispatchers.IO) { repository.listCustomThemes() }
+                                    val themeIds = (KeyboardThemeCatalog.builtIns + customThemes).map { it.id }
+                                    val nextCycle = normalizedCycleSelection(cycleThemes - themeToDelete.id, themeIds)
+                                    val nextSelected = selectedOrFirstEnabled(repository.selectedThemeId(), nextCycle, themeIds)!!
+                                    cycleThemes = nextCycle
+                                    selectedThemeId = nextSelected
+                                    withContext(Dispatchers.IO) { repository.selectTheme(nextSelected) }
+                                    preferences.edit { putStringSet(CYCLE_KEYBOARD_THEMES_PREFERENCE, nextCycle) }
+                                    pendingDelete = null
+                                }
                             }) { Text(stringResource(R.string.ui_delete)) }
                         },
                         dismissButton = {
@@ -441,13 +466,13 @@ private fun KeyboardThemeSwatches(theme: KeyboardThemeDefinition) {
     }
 }
 
-private enum class ThemeEditTarget(val label: String) {
-    CASE("Case"),
-    PLATE("Background"),
-    ALPHA("Alpha keys"),
-    MODIFIER("Control keys"),
-    ACCENT("Accent keys"),
-    KEY("One key"),
+private enum class ThemeEditTarget(val label: Int) {
+    CASE(R.string.ui_case_label),
+    PLATE(R.string.ui_background),
+    ALPHA(R.string.ui_alpha_keys),
+    MODIFIER(R.string.ui_control_keys),
+    ACCENT(R.string.ui_accent_keys),
+    KEY(R.string.ui_one_key),
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -553,7 +578,7 @@ private fun KeyboardThemeEditor(
                             previewGeometry = geometry
                             selectedKey = null
                         },
-                        label = { Text(geometry.displayName) },
+                        label = { Text(androidx.compose.ui.res.stringResource(geometry.labelRes)) },
                     )
                 }
             }
@@ -611,7 +636,7 @@ private fun KeyboardThemeEditor(
                                 if (editTarget == ThemeEditTarget.KEY && selectedKey != null) {
                                     resourceContext.getString(R.string.ui_key_s, selectedKey?.legend?.ifEmpty { "Space" })
                                 } else {
-                                    editTarget.label
+                                    androidx.compose.ui.res.stringResource(editTarget.label)
                                 },
                             )
                         },

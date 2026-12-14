@@ -51,11 +51,18 @@ class CustomSoundPackRepositoryTest {
             "pack/a.ogg" to byteArrayOf(4),
         )
 
+        val prefs = context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
+        prefs.edit().putStringSet(CYCLE_KEY_SOUNDS_PREFERENCE, setOf("previous")).apply()
         val result = repository.importZip(ByteArrayInputStream(archive))
 
         assertTrue(result is SoundPackImportResult.Success)
         val pack = (result as SoundPackImportResult.Success).pack
         assertEquals("test-multi-pack", repository.selectedPackId())
+        assertEquals(setOf("previous", customSoundProfileId(pack.id)), prefs.getStringSet(CYCLE_KEY_SOUNDS_PREFERENCE, null))
+        val backup = java.io.File(pack.directory.parentFile, ".restore-${pack.directory.name}")
+        assertTrue(pack.directory.renameTo(backup))
+        assertEquals(pack.id, CustomSoundPackRepository(context).selectedPack()?.id)
+        assertTrue(pack.directory.isDirectory)
         assertEquals(2, pack.defaultPressFiles.size)
         assertEquals(1, pack.pressFiles.getValue(30).size)
     }

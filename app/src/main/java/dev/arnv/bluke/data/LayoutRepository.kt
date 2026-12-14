@@ -33,6 +33,7 @@ class LayoutRepository(context: Context) {
 
     suspend fun save(values: Map<String, Float>) {
         if (values.isEmpty()) return
+        if (values.values.any { !it.isFinite() }) throw java.io.IOException("Invalid gamepad coordinates")
         migrateLegacyValuesOnce()
         dataStore.edit { preferences ->
             values.forEach { (name, value) -> preferences[floatPreferencesKey(name)] = value }
@@ -55,7 +56,7 @@ class LayoutRepository(context: Context) {
 
         val legacyValues = appContext.getSharedPreferences("app_prefs", Context.MODE_PRIVATE).all
             .filter { (key, value) ->
-                CONSOLE_PREFIXES.any(key::startsWith) && value is Float
+                CONSOLE_PREFIXES.any(key::startsWith) && value is Float && value.isFinite()
             }
         dataStore.edit { preferences ->
             // Another repository instance may have migrated while we awaited edit().

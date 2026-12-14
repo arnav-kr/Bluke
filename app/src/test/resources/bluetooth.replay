@@ -83,3 +83,37 @@
 120 both A CONNECTED
 170 result CONNECTED
 170 expect unregister:HID register:HID unregister:HID unregister:HID register:HID connect:A
+---
+# A third host arrives while A is being disconnected. B must not be started.
+0 both A CONNECTED
+0 select B
+10 both C CONNECTED
+20 both A DISCONNECTED
+51 result HOST_ALREADY_CONNECTED
+51 expect disconnect:A
+---
+# A connected target does not make the old host disappear.
+0 both A CONNECTED
+0 both B CONNECTED
+0 select B
+20 both A DISCONNECTED
+51 result CONNECTED
+51 expect disconnect:A
+---
+# The callback reports a bounce before the proxy catches up.
+0 select A
+10 both A CONNECTED
+14 callback A DISCONNECTED
+51 result pending
+72 proxy A DISCONNECTED
+102 result LINK_DROPPED
+102 expect connect:A
+---
+# A newer callback can resolve the contradiction.
+0 select A
+10 both A CONNECTED
+14 callback A DISCONNECTED
+51 result pending
+72 callback A CONNECTED
+102 result CONNECTED
+102 expect connect:A

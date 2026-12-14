@@ -163,26 +163,13 @@ fun DeviceRow(
     showAddress: Boolean = true,
     isConnected: Boolean,
     bondState: Int,
-    statusText: String? = null,
+    isWorking: Boolean = false,
+    isError: Boolean = false,
     shape: androidx.compose.ui.graphics.Shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
     device: BluetoothDevice? = null,
     onActionClick: () -> Unit
 ) {
     val resourceContext = androidx.compose.ui.platform.LocalContext.current
-    val isError = statusText?.let { 
-        it.contains("Failed", ignoreCase = true) || 
-        it.contains("error", ignoreCase = true) || 
-        it.contains("reject", ignoreCase = true) ||
-        it.contains("timed out", ignoreCase = true) ||
-        it.contains("refused", ignoreCase = true)
-    } == true
-    val isWorking = (!isError && !isConnected && statusText?.let { 
-        it.contains("connecting", ignoreCase = true) ||
-        it.contains("Pairing with", ignoreCase = true) ||
-        it.contains("Waiting for", ignoreCase = true) ||
-        it.contains("Switching to", ignoreCase = true)
-    } == true) || (isConnected && statusText?.contains("disconnect", ignoreCase = true) == true)
-    
     // Categorize device to show specialized icons and capability badges
     val deviceType = classifyDevice(name, device)
 
@@ -195,8 +182,6 @@ fun DeviceRow(
     val isSupported = deviceType.isSupported || isBonded || isHidCapable
 
     Surface(
-        onClick = onActionClick,
-        enabled = isConnected || isSupported,
         shape = shape,
         color = if (isConnected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
         modifier = Modifier.fillMaxWidth()
@@ -303,7 +288,7 @@ fun DeviceRow(
             
             Button(
                 onClick = onActionClick,
-                enabled = isConnected || isSupported,
+                enabled = !isWorking && (isConnected || isSupported),
                 shape = RoundedCornerShape(20.dp),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                 colors = if (isConnected) {
@@ -337,7 +322,8 @@ fun DeviceRow(
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = if (isConnected) resourceContext.getString(R.string.ui_disconnect)
+                    text = if (isWorking) resourceContext.getString(if (isConnected) R.string.ui_disconnecting_physical_link else R.string.ui_connecting)
+                           else if (isConnected) resourceContext.getString(R.string.ui_disconnect)
                            else resourceContext.getString(R.string.ui_connect),
                     fontWeight = FontWeight.Bold,
                     style = MaterialTheme.typography.labelLarge

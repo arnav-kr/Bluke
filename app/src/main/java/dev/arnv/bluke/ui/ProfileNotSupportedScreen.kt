@@ -22,6 +22,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -33,11 +35,12 @@ import dev.arnv.bluke.bluetooth.BluetoothState
 internal fun ProfileNotSupportedScreen(
     bluetoothState: BluetoothState,
     onEnableBluetooth: () -> Unit,
+    onOpenSettings: () -> Unit,
     onRetry: () -> Unit
 ) {
     val resourceContext = androidx.compose.ui.platform.LocalContext.current
     Column(
-        modifier = Modifier.fillMaxSize().padding(32.dp),
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(32.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -90,6 +93,10 @@ internal fun ProfileNotSupportedScreen(
         } else {
             Text(
                 text = when (bluetoothState) {
+                    BluetoothState.PermissionRequired -> resourceContext.getString(
+                        if (android.os.Build.VERSION.SDK_INT >= 31) R.string.ui_bluetooth_connect_advertise_scan_permissions_are_required
+                        else R.string.ui_location_permission_is_required_on_android_10_and_earlier_to_use_bluetoo
+                    )
                     is BluetoothState.Unsupported -> resourceContext.getString(R.string.ui_this_device_does_not_have_bluetooth_hardware)
                     else -> resourceContext.getString(R.string.ui_please_enable_bluetooth_to_connect_devices)
                 },
@@ -101,6 +108,8 @@ internal fun ProfileNotSupportedScreen(
         Spacer(Modifier.height(32.dp))
         if (bluetoothState is BluetoothState.CheckingCapabilities || bluetoothState is BluetoothState.InitializingCapabilities) {
             CircularProgressIndicator(modifier = Modifier.size(32.dp))
+        } else if (bluetoothState is BluetoothState.PermissionRequired) {
+            Button(onClick = onOpenSettings) { Text(stringResource(R.string.ui_open_settings)) }
         } else if (bluetoothState is BluetoothState.BluetoothOff) {
             Button(
                 onClick = onEnableBluetooth,

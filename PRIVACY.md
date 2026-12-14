@@ -22,7 +22,7 @@ Bluke operates as a standalone tool that turns your Android device into a Blueto
 To function properly, Bluke requires the following system permissions on your Android device:
 
 * **Bluetooth / Bluetooth Connect / Bluetooth Advertise / Bluetooth Scan**: Used exclusively to discover, pair with, and connect to host devices (computers, tablets, TVs, etc.) as a Bluetooth HID device.
-* **Location**. Android may require location access for nearby device discovery.
+* **Location**. Android 11 and earlier require location permission for Bluetooth discovery. On Android 12 and later Bluke requests Nearby devices access.
 * **Vibrate**: Used solely to provide tactile feedback (haptics) when keys are pressed.
 
 None of these permissions are used to collect data or track your behavior.

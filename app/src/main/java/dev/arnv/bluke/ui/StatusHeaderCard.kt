@@ -45,7 +45,7 @@ internal fun shouldOfferHidRestart(state: HidLifecycleState): Boolean =
         HidFailure.BINDING_TIMEOUT,
         HidFailure.REGISTRATION_REJECTED,
         HidFailure.REGISTRATION_TIMEOUT -> true
-        HidFailure.CONNECTION_REJECTED -> false
+        HidFailure.CONNECTION_REJECTED, HidFailure.LINK_DROPPED -> false
     }
 
 internal fun hidStatusLabel(state: BluetoothState, lifecycle: HidLifecycleState): Int = when {
@@ -69,6 +69,9 @@ internal fun StatusHeaderCard(
     onRestartHid: () -> Unit
 ) {
     val resourceContext = androidx.compose.ui.platform.LocalContext.current
+    val blocked = bluetoothState.blocksInputLaunch() || shouldOfferHidRestart(hidLifecycleState) ||
+        hidLifecycleState is HidLifecycleState.Registering || hidLifecycleState is HidLifecycleState.BindingProxy ||
+        hidLifecycleState is HidLifecycleState.Connecting
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
@@ -90,7 +93,7 @@ internal fun StatusHeaderCard(
                     Spacer(modifier = Modifier.width(16.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = if (bluetoothState.blocksInputLaunch()) stringResource(hidStatusLabel(bluetoothState, hidLifecycleState)) else if (isScanning) resourceContext.getString(R.string.ui_scanning) else resourceContext.getString(R.string.ui_ready_to_scan),
+                            text = if (blocked) stringResource(hidStatusLabel(bluetoothState, hidLifecycleState)) else if (isScanning) resourceContext.getString(R.string.ui_scanning) else resourceContext.getString(R.string.ui_ready_to_scan),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
@@ -129,7 +132,7 @@ internal fun StatusHeaderCard(
                 }
                 Button(
                     onClick = onToggleScan,
-                    enabled = !bluetoothState.blocksInputLaunch(),
+                    enabled = !blocked,
                     shape = RoundedCornerShape(20.dp),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                     colors = ButtonDefaults.buttonColors(

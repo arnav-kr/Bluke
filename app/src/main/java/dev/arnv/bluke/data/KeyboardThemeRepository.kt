@@ -1,5 +1,6 @@
 package dev.arnv.bluke.data
 
+import dev.arnv.bluke.R
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
@@ -19,7 +20,8 @@ const val KEYBOARD_THEME_PREFERENCE = "keyboard_theme_id"
 const val CYCLE_KEYBOARD_GEOMETRIES_PREFERENCE = "cycle_keyboard_geometries"
 const val CYCLE_KEYBOARD_THEMES_PREFERENCE = "cycle_keyboard_themes"
 
-class KeyboardThemeRepository(context: Context) {
+class KeyboardThemeRepository(private val context: Context) {
+    private companion object { val writeLock = Any() }
     private val file = File(context.filesDir, "keyboard-themes.json")
     private val preferences = context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
 
@@ -51,15 +53,15 @@ class KeyboardThemeRepository(context: Context) {
         }.sortedBy { it.name.lowercase() }
     }.getOrDefault(emptyList())
 
-    fun save(theme: KeyboardThemeDefinition): KeyboardThemeDefinition {
+    fun save(theme: KeyboardThemeDefinition): KeyboardThemeDefinition = synchronized(writeLock) {
         require(theme.id.startsWith(CUSTOM_KEYBOARD_THEME_PREFIX))
-        val normalized = theme.copy(name = theme.name.trim().take(40).ifEmpty { "Custom keyboard" }, editable = true)
+        val normalized = theme.copy(name = theme.name.trim().take(40).ifEmpty { context.getString(R.string.ui_custom_keyboard) }, editable = true)
         val themes = listCustomThemes().filterNot { it.id == normalized.id } + normalized
         writeThemes(themes)
         return normalized
     }
 
-    fun delete(id: String) {
+    fun delete(id: String): Unit = synchronized(writeLock) {
         if (!id.startsWith(CUSTOM_KEYBOARD_THEME_PREFIX)) return
         writeThemes(listCustomThemes().filterNot { it.id == id })
         if (selectedThemeId() == id) selectTheme(KeyboardThemeCatalog.defaultTheme.id)
@@ -71,9 +73,20 @@ class KeyboardThemeRepository(context: Context) {
             JSONArray().apply { themes.forEach { put(themeToJson(it)) } },
         )
         val temporary = File(file.parentFile, "${file.name}.tmp")
-        temporary.writeText(root.toString(2))
-        if (!temporary.renameTo(file)) {
-            temporary.copyTo(file, overwrite = true)
+        if (file.exists()) {
+            try {
+                JSONObject(file.readText()).getJSONArray("themes")
+            } catch (error: org.json.JSONException) {
+                throw java.io.IOException("Unreadable theme store", error)
+            }
+        }
+        try {
+            temporary.outputStream().use { stream ->
+                stream.write(root.toString(2).toByteArray())
+                stream.fd.sync()
+            }
+            if (!temporary.renameTo(file)) throw java.io.IOException("Theme replacement failed")
+        } finally {
             temporary.delete()
         }
     }
@@ -101,7 +114,7 @@ class KeyboardThemeRepository(context: Context) {
         }
         return KeyboardThemeDefinition(
             id = json.getString("id"),
-            name = json.optString("name", "Custom keyboard").take(40),
+            name = json.optString("name", context.getString(R.string.ui_custom_keyboard)).take(40),
             plateArgb = json.getInt("plate"),
             caseArgb = json.optInt("case", 0xFF1E1E20.toInt()),
             caseMetallic = json.optBoolean("caseMetallic", false),

@@ -23,6 +23,7 @@ enum class HidFailure {
     REGISTRATION_REJECTED,
     REGISTRATION_TIMEOUT,
     CONNECTION_REJECTED,
+    LINK_DROPPED,
 }
 
 internal fun shouldDiagnoseHidIncompatibility(
@@ -42,7 +43,7 @@ internal fun HidFailure.indicatesLikelyDeviceIncompatibility(): Boolean = when (
     HidFailure.REGISTRATION_REJECTED -> true
     HidFailure.BINDING_TIMEOUT,
     HidFailure.REGISTRATION_TIMEOUT,
-    HidFailure.CONNECTION_REJECTED -> false
+    HidFailure.CONNECTION_REJECTED, HidFailure.LINK_DROPPED -> false
 }
 
 internal fun isRegistrationCallbackActionable(

@@ -16,7 +16,6 @@
     <string name="ui_copy">Copy</string>
     <string name="ui_share">Share</string>
     <string name="ui_edit">Edit</string>
-    <string name="ui_search">Search</string>
     <string name="ui_expand">Expand</string>
     <string name="ui_collapse">Collapse</string>
     <string name="ui_selected">Selected</string>
@@ -49,10 +48,8 @@
     <string name="ui_reset_defaults">Reset Defaults</string>
     <string name="ui_edit_layout">Edit Layout</string>
     <string name="ui_consoles">Consoles</string>
-    <string name="ui_share_layout">Share layout</string>
     <string name="ui_general">General</string>
     <string name="ui_language">Language</string>
-    <string name="ui_app_language">App language</string>
     <string name="ui_personalization">Personalization</string>
     <string name="ui_look_feel">Look &amp; Feel</string>
     <string name="ui_app_colors_dark_theme_haptics_and_key_sounds">App colors, dark theme, haptics, and key sounds</string>
@@ -73,11 +70,6 @@
     <string name="ui_testing_and_debugging_controls">Testing and debugging controls</string>
     <string name="ui_choose_the_language_used_by_the_app">Choose the language used by the app.</string>
     <string name="ui_follow_system">Follow system</string>
-    <string name="ui_uses_the_current_device_language">Uses the current device language</string>
-    <string name="ui_language_simplified_chinese">简体中文</string>
-    <string name="ui_language_traditional_chinese">繁體中文</string>
-    <string name="ui_changes_apply_immediately">Changes apply immediately.</string>
-    <string name="ui_system_language_s">System language: %1$s</string>
     <string name="ui_reconnect_on_launch">Reconnect on launch</string>
     <string name="ui_try_the_most_recently_connected_host_when_bluetooth_is_ready">Try the most recently connected host when Bluetooth is ready</string>
     <string name="ui_hide_unnamed_devices">Hide unnamed devices</string>
@@ -235,7 +227,6 @@
     <string name="ui_let_s_start">Let\'s Start</string>
     <string name="ui_continue">Continue</string>
     <string name="ui_grant_permissions">Grant Permissions</string>
-    <string name="ui_let_s_go_d_s">Let\'s go (%1$d s)</string>
     <string name="ui_let_s_go">Let\'s go</string>
     <string name="ui_turn_your_android_device_into_a_completely_wireless_bluetooth_keyboard_f">Turn your Android device into a completely wireless Bluetooth keyboard for your PC, Mac, or Smart TV.</string>
     <string name="ui_permissions_needed">Permissions Needed</string>
@@ -279,10 +270,10 @@
     <string name="ui_failed_to_save_s">Failed to save: %1$s</string>
     <string name="ui_save_to_file">Save to File</string>
     <string name="ui_autosave_for_adb_files_bluke_dev_logs_txt">Autosave for ADB (files/bluke_dev_logs.txt)</string>
-    <string name="ui_filter_logs">Filter logs...</string>
+    <string name="ui_filter_logs">Filter logs…</string>
     <string name="ui_bluetooth_pairing_refresh_required">Bluetooth pairing refresh required</string>
     <string name="ui_updated_to_v_s">Updated to v%1$s</string>
-    <string name="ui_bluke_now_uses_one_shared_hid_descriptor_for_native_android_and_web_but_">Bluke now uses one shared HID descriptor for Native, Android and Web, but Bluetooth hosts cache the old layout. To use the new controls, forget the host on this phone, remove Bluke on the host, then pair again once. Reinstalling the app alone is not enough. After this one-time refresh, all controller modes switch live without reconnecting or re-pairing.</string>
+    <string name="ui_bluke_now_uses_one_shared_hid_descriptor_for_native_android_and_web_but_">For each device you use with Bluke, forget it on this phone, remove Bluke from its Bluetooth settings, then pair again. This refreshes the controls stored on that device. Choose Not now to keep this reminder until you finish.</string>
     <string name="ui_we_ve_added_new_features_and_made_significant_underlying_changes_to_the_">We\'ve added new features and made significant underlying changes to the controller!\nFor detailed information, see the changelog.</string>
     <string name="ui_got_it">Got it</string>
     <string name="ui_changelog">Changelog</string>
@@ -302,9 +293,12 @@
     <string name="ui_if_you_paired_through_bluetooth_settings_forget_the_pairing_on_both_devi">If you paired through Bluetooth settings, forget the pairing on both devices, then use Scan in Bluke to pair and connect again.</string>
     <string name="ui_check_both_pairing_prompts_or_follow_the_safe_repair_steps_a_slow_attemp">Check both pairing prompts or follow the safe repair steps. A slow attempt does not automatically mean this phone is incompatible.</string>
     <string name="ui_dismiss">Dismiss</string>
-    <string name="ui_d_more_clicks_to_activate">%1$d more clicks to activate</string>
+    <plurals name="ui_d_more_clicks_to_activate">
+        <item quantity="one">%1$d more click to activate</item>
+        <item quantity="other">%1$d more clicks to activate</item>
+    </plurals>
     <string name="ui_scan_nearby_devices">Scan nearby devices</string>
-    <string name="ui_scanning">Scanning...</string>
+    <string name="ui_scanning">Scanning…</string>
     <string name="ui_ready_to_scan">Ready to Scan</string>
     <string name="ui_restart_hid_service">Restart HID Service</string>
     <string name="ui_restart_hid">Restart HID</string>
@@ -315,16 +309,20 @@
     <string name="ui_offline">Offline</string>
     <string name="ui_connected">Connected</string>
     <string name="ui_ready">Ready</string>
-    <string name="ui_expand_section">Expand section</string>
     <string name="ui_active_connection">ACTIVE CONNECTION</string>
     <string name="ui_paired_devices">PAIRED DEVICES</string>
     <string name="ui_discovered_devices">DISCOVERED DEVICES</string>
     <string name="ui_unknown_host">Unknown Host</string>
     <string name="ui_unnamed_device">Unnamed Device</string>
     <string name="ui_no_paired_devices_yet">No paired devices yet.</string>
-    <string name="ui_d_devices">%1$d devices</string>
-    <string name="ui_d_found">%1$d found</string>
-    <string name="ui_disconnected">Disconnected</string>
+    <plurals name="ui_d_devices">
+        <item quantity="one">%1$d device</item>
+        <item quantity="other">%1$d devices</item>
+    </plurals>
+    <plurals name="ui_d_found">
+        <item quantity="one">%1$d found</item>
+        <item quantity="other">%1$d found</item>
+    </plurals>
     <string name="ui_unsupported">UNSUPPORTED</string>
     <string name="ui_failed">FAILED</string>
     <string name="ui_computer">Computer</string>
@@ -378,7 +376,6 @@
     <string name="ui_reconnecting_to_device">Reconnecting to device…</string>
     <string name="ui_switch_controller_compatibility">Switch controller compatibility</string>
     <string name="ui_configure_controller_compatibility">Configure controller compatibility</string>
-    <string name="ui_mode_s">Mode: %1$s</string>
     <string name="ui_logo">Logo</string>
     <string name="ui_host_input_source_s">Host input source: %1$s</string>
     <string name="ui_hide_precise_value">Hide precise value</string>
@@ -388,29 +385,29 @@
     <string name="ui_input_mode_cycle">Input mode cycle</string>
     <string name="ui_toolbar_taps_only_visit_checked_input_modes_configure_layout_theme_and_s">Toolbar taps only visit checked input modes. Configure layout, theme, and sound cycles in their own Keyboard settings lists.</string>
     <string name="ui_input_modes">Input modes</string>
-    <string name="ui_initializing_bluetooth_controller">Initializing Bluetooth Controller...</string>
+    <string name="ui_initializing_bluetooth_controller">Initializing Bluetooth Controller…</string>
     <string name="ui_bluetooth_hid_profile_is_not_supported_on_this_device_firmware">Bluetooth HID profile is not supported on this device firmware.</string>
     <string name="ui_bluetooth_is_not_supported_on_this_device_s_hardware">Bluetooth is not supported on this device\'s hardware.</string>
     <string name="ui_bluetooth_is_currently_turned_off_please_enable_bluetooth">Bluetooth is currently turned off. Please enable Bluetooth.</string>
     <string name="ui_bluetooth_connect_advertise_scan_permissions_are_required">Bluetooth Connect, Advertise &amp; Scan permissions are required.</string>
-    <string name="ui_location_permission_is_required_on_android_10_and_earlier_to_use_bluetoo">Location permission is required on Android 10 and earlier to use Bluetooth.</string>
+    <string name="ui_location_permission_is_required_on_android_10_and_earlier_to_use_bluetoo">Location permission is required on Android 11 and earlier to use Bluetooth.</string>
     <string name="ui_this_device_appears_incompatible_with_the_bluetooth_hid_device_role">This device appears incompatible with the Bluetooth HID Device role.</string>
-    <string name="ui_scanning_for_other_bluetooth_hosts">Scanning for other Bluetooth hosts...</string>
+    <string name="ui_scanning_for_other_bluetooth_hosts">Scanning for other Bluetooth hosts…</string>
     <string name="ui_failed_to_start_bluetooth_discovery_scanning">Failed to start Bluetooth discovery scanning.</string>
     <string name="ui_bluetooth_recovery_is_in_progress_connect_when_it_finishes">Bluetooth recovery is in progress. Connect when it finishes.</string>
-    <string name="ui_waiting_for_bluetooth_hid_service_will_connect_shortly">Waiting for Bluetooth HID service... Will connect shortly.</string>
+    <string name="ui_waiting_for_bluetooth_hid_service_will_connect_shortly">Waiting for Bluetooth HID service… Will connect shortly.</string>
     <string name="ui_android_could_not_start_the_connection_retry_or_toggle_bluetooth">Android could not start the connection. Retry or toggle Bluetooth.</string>
     <string name="ui_previous_host_has_not_disconnected_retry_connecting">Previous host has not disconnected. Retry connecting.</string>
     <string name="ui_connection_did_not_complete_after_repeated_attempts_retry_connecting">Connection did not complete after repeated attempts. Retry connecting.</string>
-    <string name="ui_disconnecting_physical_link">Disconnecting physical link...</string>
+    <string name="ui_disconnecting_physical_link">Disconnecting physical link…</string>
     <string name="ui_device_did_not_disconnect_retry_disconnect_or_restart_hid">Device did not disconnect. Retry Disconnect or restart HID.</string>
     <string name="ui_disconnect_failed_retry_or_restart_hid">Disconnect failed. Retry or restart HID.</string>
-    <string name="ui_connecting_to_hid_service_profile_proxy">Connecting to HID service profile proxy...</string>
+    <string name="ui_connecting_to_hid_service_profile_proxy">Connecting to HID service profile proxy…</string>
     <string name="ui_bluetooth_hid_connection_interrupted_retry_connecting_or_toggle_bluetoot">Bluetooth HID connection interrupted. Retry connecting or toggle Bluetooth.</string>
-    <string name="ui_rechecking_bluetooth_hid_device_compatibility">Rechecking Bluetooth HID Device compatibility...</string>
+    <string name="ui_rechecking_bluetooth_hid_device_compatibility">Rechecking Bluetooth HID Device compatibility…</string>
     <string name="ui_bluetooth_hid_service_did_not_respond_try_toggling_bluetooth">Bluetooth HID service did not respond. Try toggling Bluetooth.</string>
     <string name="ui_this_device_appears_incompatible_android_repeatedly_rejected_the_bluetoo">This device appears incompatible: Android repeatedly rejected the Bluetooth HID Device profile.</string>
-    <string name="ui_hid_service_proxy_disconnected_rebinding">HID Service Proxy disconnected. Rebinding...</string>
+    <string name="ui_hid_service_proxy_disconnected_rebinding">HID Service Proxy disconnected. Rebinding…</string>
     <string name="ui_classic_75">Classic 75%</string>
     <string name="ui_standard_65">Standard 65%</string>
     <string name="ui_hhkb_60">HHKB 60%</string>
@@ -447,10 +444,13 @@
     <string name="ui_license">LICENSE</string>
     <string name="ui_this_application">This application</string>
     <string name="ui_third_party_libraries">Third-party libraries</string>
-    <string name="ui_search_libraries_authors_licenses">Search libraries, authors, licenses...</string>
+    <string name="ui_search_libraries_authors_licenses">Search libraries, authors, licenses…</string>
     <string name="ui_view_on_github">View on GitHub</string>
     <string name="ui_full_license_text">Full license text</string>
-    <string name="ui_d_libraries_detected">%1$d libraries detected</string>
+    <plurals name="ui_d_libraries_detected">
+        <item quantity="one">%1$d library detected</item>
+        <item quantity="other">%1$d libraries detected</item>
+    </plurals>
     <string name="ui_this_is_free_software_you_can_redistribute_it_and_or_modify_it_under_the">This is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.</string>
     <string name="ui_checking_compatibility">Checking compatibility</string>
     <string name="ui_bluetooth_not_supported">Bluetooth Not Supported</string>
@@ -506,13 +506,21 @@
     <string name="ui_not_connected_nothing_is_being_sent">Not connected - nothing is being sent</string>
     <string name="ui_watch_the_host_s_screen_tap_here_if_the_keyboard_goes_away">Watch the host\'s screen. Tap here if the keyboard goes away.</string>
     <string name="ui_stopped_the_rest_was_not_sent">Stopped - the rest was not sent</string>
-    <string name="ui_typing_1_d_characters_from_the_clipboard">Typing %1$d characters from the clipboard</string>
+    <plurals name="ui_typing_1_d_characters_from_the_clipboard">
+        <item quantity="one">Typing %1$d character from the clipboard</item>
+        <item quantity="other">Typing %1$d characters from the clipboard</item>
+    </plurals>
     <string name="ui_typing_straight_into_the_host_as_1_s">Typing straight into the host as %1$s</string>
     <string name="ui_composing_1_s">Composing: %1$s</string>
-    <string name="ui_sending_1_d_keystrokes_to_go">Sending - %1$d keystrokes to go</string>
+    <plurals name="ui_sending_1_d_keystrokes_to_go">
+        <item quantity="one">Sending - %1$d keystroke to go</item>
+        <item quantity="other">Sending - %1$d keystrokes to go</item>
+    </plurals>
     <string name="ui_android" translatable="false">Android</string>
     <string name="input_unsupported">Skipped unsupported characters (%1$d). Check the host layout and Unicode settings.</string>
     <string name="input_clip_limit">Wait until typing finishes. Paste up to 4,096 UTF-16 units at a time.</string>
-    <string name="ui_paired_again">I paired again</string>
+    <string name="ui_paired_again">I paired all devices again</string>
     <string name="ui_direction_pad">Directional pad</string>
+    <string name="ui_page_number">Page %1$d of %2$d</string>
+    <string name="ui_link_dropped">The host disconnected immediately. Check pairing on both devices, then reconnect.</string>
 </resources>

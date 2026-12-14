@@ -122,7 +122,7 @@ class KeyboardLayoutsActivity : BlukeActivity() {
                                 ) {
                                     Icon(Icons.Default.Keyboard, null, tint = MaterialTheme.colorScheme.primary)
                                     Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
-                                        Text(layout.displayName, style = MaterialTheme.typography.titleMedium)
+                                        Text(androidx.compose.ui.res.stringResource(layout.labelRes), style = MaterialTheme.typography.titleMedium)
                                         Text(stringResource(R.string.ui_include_in_toolbar_cycle), style = MaterialTheme.typography.bodySmall)
                                     }
                                     if (active) Icon(Icons.Default.Check, resourceContext.getString(R.string.ui_selected))

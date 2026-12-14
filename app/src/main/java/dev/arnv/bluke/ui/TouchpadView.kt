@@ -14,6 +14,8 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.semantics.*
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -51,10 +53,10 @@ import dev.arnv.bluke.data.KeyboardThemeRepository
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-enum class TrackpadButtonMode(val displayName: String) {
-    CLICKPAD("Clickpad"),
-    TWO_BUTTONS("2-Button L/R"),
-    THREE_BUTTONS("3-Button L/M/R")
+enum class TrackpadButtonMode(val displayName: Int) {
+    CLICKPAD(R.string.ui_clickpad),
+    TWO_BUTTONS(R.string.ui_message_2_button_l_r),
+    THREE_BUTTONS(R.string.ui_message_3_button_l_m_r)
 }
 
 @SuppressLint("MissingPermission")
@@ -133,7 +135,8 @@ fun TouchpadView(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(38.dp)
+                    .height(52.dp)
+                    .horizontalScroll(androidx.compose.foundation.rememberScrollState())
                     .background(Color.Black.copy(alpha = 0.45f))
                     .padding(horizontal = 8.dp, vertical = 2.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -147,7 +150,7 @@ fun TouchpadView(
                     // Exit Button
                     Row(
                         modifier = Modifier
-                            .height(28.dp)
+                            .height(48.dp)
                             .clip(RoundedCornerShape(6.dp))
                             .background(Color.White.copy(alpha = 0.15f))
                             .clickable { onClose() }
@@ -173,7 +176,7 @@ fun TouchpadView(
                     // Rotating Mode Switcher (cycles active connection modes)
                     Row(
                         modifier = Modifier
-                            .height(28.dp)
+                            .height(48.dp)
                             .clip(RoundedCornerShape(6.dp))
                             .background(Color.White.copy(alpha = 0.15f))
                             .combinedClickable(
@@ -239,7 +242,7 @@ fun TouchpadView(
                 ) {
                     Row(
                         modifier = Modifier
-                            .height(28.dp)
+                            .height(48.dp)
                             .clip(RoundedCornerShape(6.dp))
                             .background(Color.White.copy(alpha = 0.15f))
                             .clickable {
@@ -259,7 +262,7 @@ fun TouchpadView(
                     ) {
                         Icon(Icons.Default.Keyboard, resourceContext.getString(R.string.ui_modifier_key_position), tint = Color.White, modifier = Modifier.size(12.dp))
                         Text(
-                            modifierPosition.displayName,
+                            resourceContext.getString(modifierPosition.displayName),
                             color = Color.White,
                             fontSize = 9.sp,
                             fontWeight = FontWeight.Bold,
@@ -268,7 +271,7 @@ fun TouchpadView(
 
                     Row(
                         modifier = Modifier
-                            .height(28.dp)
+                            .height(48.dp)
                             .clip(RoundedCornerShape(6.dp))
                             .background(Color.White.copy(alpha = 0.15f))
                             .clickable {
@@ -306,7 +309,7 @@ fun TouchpadView(
                     // Button Partition Mode selector
                     Row(
                         modifier = Modifier
-                            .height(28.dp)
+                            .height(48.dp)
                             .clip(RoundedCornerShape(6.dp))
                             .background(Color.White.copy(alpha = 0.15f))
                             .clickable {
@@ -326,7 +329,7 @@ fun TouchpadView(
                             modifier = Modifier.size(12.dp)
                         )
                         Text(
-                            text = buttonMode.displayName,
+                            text = resourceContext.getString(buttonMode.displayName),
                             color = Color.White,
                             fontSize = 9.sp,
                             fontWeight = FontWeight.Bold
@@ -336,7 +339,7 @@ fun TouchpadView(
                     // Mouse Sensitivity pill rotation (1.0x, 1.5x, 2.0x, 2.5x)
                     Row(
                         modifier = Modifier
-                            .height(28.dp)
+                            .height(48.dp)
                             .clip(RoundedCornerShape(6.dp))
                             .background(Color.White.copy(alpha = 0.15f))
                             .clickable {
@@ -366,7 +369,7 @@ fun TouchpadView(
                     // Scroll Speed pill rotation (1.0x, 1.5x, 2.0x, 2.5x)
                     Row(
                         modifier = Modifier
-                            .height(28.dp)
+                            .height(48.dp)
                             .clip(RoundedCornerShape(6.dp))
                             .background(Color.White.copy(alpha = 0.15f))
                             .clickable {
@@ -396,7 +399,7 @@ fun TouchpadView(
                     // Vibration Toggle
                     Box(
                         modifier = Modifier
-                            .size(28.dp)
+                            .size(48.dp)
                             .clip(RoundedCornerShape(6.dp))
                             .background(Color.White.copy(alpha = 0.15f))
                             .clickable {
@@ -560,7 +563,18 @@ private fun MechanicalModifierKey(
         legendColor = Color(style.legendArgb),
         legendScale = style.legendScale,
         baseUnitWidth = 68.dp,
-        modifier = Modifier.pointerInput(keyCode) {
+        modifier = Modifier.semantics(mergeDescendants = true) {
+            role = Role.Button
+            contentDescription = label
+            selected = isPressed
+            onClick {
+                if (isPressed) false else {
+                    btManager.sendKey(keyCode, true)
+                    btManager.sendKey(keyCode, false)
+                    true
+                }
+            }
+        }.pointerInput(keyCode) {
             detectTapGestures(
                 onPress = {
                     isPressed = true
@@ -721,6 +735,7 @@ fun TouchGestureLayer(
 
     // Tap tracking
     val pointerDownInfo = remember { mutableMapOf<PointerId, Pair<Long, Offset>>() }
+    var buttonGesture by remember { mutableStateOf(false) }
     var maxPointersInTap by remember { mutableIntStateOf(0) }
     val gestureScope = rememberCoroutineScope()
     val currentVibration by rememberUpdatedState(triggerVibration)
@@ -759,9 +774,31 @@ fun TouchGestureLayer(
         label = "thumbScale"
     )
 
+    val context = androidx.compose.ui.platform.LocalContext.current
+    fun clickButton(mask: Byte): Boolean {
+        if (isTouchActive || btManager.inputEpoch() == null) return false
+        btManager.sendMouseReport(mask, 0, 0, 0)
+        btManager.sendMouseReport(0, 0, 0, 0)
+        return true
+    }
+    fun moveAction(label: Int, dx: Byte, dy: Byte) = CustomAccessibilityAction(context.getString(label)) {
+        if (isTouchActive || btManager.inputEpoch() == null) false else {
+            btManager.sendMouseReport(0, dx, dy, 0)
+            true
+        }
+    }
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .then(if (showNumpadLed) Modifier else Modifier.semantics {
+                contentDescription = context.getString(R.string.ui_touchpad_mode)
+                onClick(label = context.getString(R.string.ui_left_mouse_button)) { clickButton(1) }
+                customActions = listOf(
+                    CustomAccessibilityAction(context.getString(R.string.ui_right_mouse_button)) { clickButton(2) },
+                    moveAction(R.string.ui_left, -16, 0), moveAction(R.string.ui_right, 16, 0),
+                    moveAction(R.string.ui_up, 0, -16), moveAction(R.string.ui_down, 0, 16),
+                )
+            })
             .pointerInput(sensitivity, scrollSensitivity, buttonMode, showNumpadLed) {
                 val tapSlopPx = TouchpadGesturePolicy.TAP_SLOP_DP.dp.toPx()
                 try {
@@ -799,10 +836,15 @@ fun TouchGestureLayer(
                             }
                         }
 
-                        if (downCount == 1) {
+                        // A finger holding the button strip owns the button. A second
+                        // finger moves the pointer independently during that drag.
+                        val dragPointer = if (downCount == 2 && activeMouseButton.toInt() != 0)
+                            pressedChanges.firstOrNull { (pointerDownInfo[it.id]?.second?.y ?: size.height.toFloat()) <= size.height * 0.82f }
+                        else null
+                        if (downCount == 1 || dragPointer != null) {
                             isTwoFingerActive = false
                             accumulatedScrollY = 0f
-                            val pointer = changes.first { it.pressed }
+                            val pointer = dragPointer ?: pressedChanges.first()
                             
                             if (lastActivePointerId != pointer.id || !pointer.previousPressed) {
                                 lastActivePointerId = pointer.id
@@ -814,7 +856,7 @@ fun TouchGestureLayer(
                                 accumulatedX += (pointer.position.x - lastPointX) * sensitivity
                                 accumulatedY += (pointer.position.y - lastPointY) * sensitivity
 
-                                val now = System.currentTimeMillis()
+                                val now = android.os.SystemClock.uptimeMillis()
                                 if (now - lastReportTime >= 10L) {
                                     val sendX = accumulatedX.roundToInt().coerceIn(-127, 127)
                                     val sendY = accumulatedY.roundToInt().coerceIn(-127, 127)
@@ -835,7 +877,7 @@ fun TouchGestureLayer(
                                 lastPointY = pointer.position.y
                             }
 
-                            if (!pointer.previousPressed) {
+                            if (!pointer.previousPressed && dragPointer == null) {
                                 val touchYVal = pointer.position.y
                                 val touchXVal = pointer.position.x
                                 val height = size.height
@@ -856,6 +898,7 @@ fun TouchGestureLayer(
                                         }
                                         TrackpadButtonMode.CLICKPAD -> 1
                                     }
+                                    buttonGesture = true
                                     activeMouseButton = btnMask.toByte()
                                     btManager.sendMouseReport(btnMask.toByte(), 0, 0, 0)
                                 }
@@ -871,7 +914,7 @@ fun TouchGestureLayer(
                                     lastTwoFingerY = currentYAverage
                                 } else {
                                     accumulatedScrollY += (currentYAverage - lastTwoFingerY) * 0.06f * scrollSensitivity
-                                    val now = System.currentTimeMillis()
+                                    val now = android.os.SystemClock.uptimeMillis()
                                     if (now - lastReportTime >= 10L) {
                                         val sendScroll = accumulatedScrollY.roundToInt().coerceIn(-127, 127)
                                         if (sendScroll != 0) {
@@ -931,7 +974,7 @@ fun TouchGestureLayer(
                                             distanceSquaredPx = distanceSq,
                                             tapSlopPx = tapSlopPx,
                                         )) {
-                                            if (downCount == 0) {
+                                            if (downCount == 0 && !buttonGesture) {
                                                 triggerVibration(20)
                                                 
                                                 val clickButton = if (maxPointersInTap >= 3) 4 else if (maxPointersInTap == 2) 2 else 1
@@ -954,6 +997,7 @@ fun TouchGestureLayer(
 
                         if (downCount == 0) {
                             maxPointersInTap = 0
+                            buttonGesture = false
                         }
                     }
                 }
@@ -965,6 +1009,7 @@ fun TouchGestureLayer(
                     activeMouseButton = 0
                     pointerDownInfo.clear()
                     lastActivePointerId = null
+                    buttonGesture = false
                     maxPointersInTap = 0
                     accumulatedX = 0f
                     accumulatedY = 0f
