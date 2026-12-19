@@ -1,5 +1,11 @@
 package dev.arnv.bluke
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -22,6 +28,22 @@ import org.robolectric.annotation.Config
 @Config(qualifiers = "en-rUS-w360dp-h640dp-port-xhdpi", sdk = [36])
 class InputAccessibilityTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test fun inputToolbarStaysCompactAndScrollsWhenControlsOverflow() {
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1.6f)) {
+                CompactInputToolbar(Modifier.width(160.dp).testTag("toolbar")) {
+                    repeat(10) { index ->
+                        Box(Modifier.size(InputToolbarButtonSize).testTag("control-$index"))
+                    }
+                }
+            }
+        }
+        compose.onNodeWithTag("toolbar").assertHeightIsEqualTo(38.dp)
+        compose.onNodeWithTag("control-0").assertHeightIsEqualTo(28.dp)
+        compose.onNodeWithTag("control-9").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("toolbar").assertHeightIsEqualTo(38.dp)
+    }
 
     @Test fun unreadableThemeStoreSurvivesFailedSave() {
         val app = org.robolectric.RuntimeEnvironment.getApplication()

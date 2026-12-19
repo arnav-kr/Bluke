@@ -2,6 +2,9 @@ package dev.arnv.bluke.ui
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -230,6 +233,26 @@ internal fun RemoteIconHoldButton(
     ) {
         Icon(icon, contentDescription = null, tint = resolvedContentColor, modifier = Modifier.size(24.dp))
     }
+}
+
+internal val InputToolbarButtonSize = 28.dp
+
+@Composable
+internal fun CompactInputToolbar(
+    modifier: Modifier = Modifier,
+    content: @Composable RowScope.() -> Unit,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(38.dp)
+            .background(Color.Black.copy(alpha = 0.45f))
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 8.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+        content = content,
+    )
 }
 
 @OptIn(ExperimentalFoundationApi::class)

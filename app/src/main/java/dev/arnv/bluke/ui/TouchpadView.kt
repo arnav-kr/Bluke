@@ -14,7 +14,6 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.semantics.*
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -132,16 +131,7 @@ fun TouchpadView(
         ) {
             
             // 1. Sleek Frosted Settings Bar for Touchpad (replaces standard Keyboard bar)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp)
-                    .horizontalScroll(androidx.compose.foundation.rememberScrollState())
-                    .background(Color.Black.copy(alpha = 0.45f))
-                    .padding(horizontal = 8.dp, vertical = 2.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            CompactInputToolbar {
                 // Left side actions: close and switch modes
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -150,7 +140,7 @@ fun TouchpadView(
                     // Exit Button
                     Row(
                         modifier = Modifier
-                            .height(48.dp)
+                            .height(InputToolbarButtonSize)
                             .clip(RoundedCornerShape(6.dp))
                             .background(Color.White.copy(alpha = 0.15f))
                             .clickable { onClose() }
@@ -176,7 +166,7 @@ fun TouchpadView(
                     // Rotating Mode Switcher (cycles active connection modes)
                     Row(
                         modifier = Modifier
-                            .height(48.dp)
+                            .height(InputToolbarButtonSize)
                             .clip(RoundedCornerShape(6.dp))
                             .background(Color.White.copy(alpha = 0.15f))
                             .combinedClickable(
@@ -242,7 +232,7 @@ fun TouchpadView(
                 ) {
                     Row(
                         modifier = Modifier
-                            .height(48.dp)
+                            .height(InputToolbarButtonSize)
                             .clip(RoundedCornerShape(6.dp))
                             .background(Color.White.copy(alpha = 0.15f))
                             .clickable {
@@ -271,7 +261,7 @@ fun TouchpadView(
 
                     Row(
                         modifier = Modifier
-                            .height(48.dp)
+                            .height(InputToolbarButtonSize)
                             .clip(RoundedCornerShape(6.dp))
                             .background(Color.White.copy(alpha = 0.15f))
                             .clickable {
@@ -309,7 +299,7 @@ fun TouchpadView(
                     // Button Partition Mode selector
                     Row(
                         modifier = Modifier
-                            .height(48.dp)
+                            .height(InputToolbarButtonSize)
                             .clip(RoundedCornerShape(6.dp))
                             .background(Color.White.copy(alpha = 0.15f))
                             .clickable {
@@ -339,7 +329,7 @@ fun TouchpadView(
                     // Mouse Sensitivity pill rotation (1.0x, 1.5x, 2.0x, 2.5x)
                     Row(
                         modifier = Modifier
-                            .height(48.dp)
+                            .height(InputToolbarButtonSize)
                             .clip(RoundedCornerShape(6.dp))
                             .background(Color.White.copy(alpha = 0.15f))
                             .clickable {
@@ -369,7 +359,7 @@ fun TouchpadView(
                     // Scroll Speed pill rotation (1.0x, 1.5x, 2.0x, 2.5x)
                     Row(
                         modifier = Modifier
-                            .height(48.dp)
+                            .height(InputToolbarButtonSize)
                             .clip(RoundedCornerShape(6.dp))
                             .background(Color.White.copy(alpha = 0.15f))
                             .clickable {
@@ -399,7 +389,7 @@ fun TouchpadView(
                     // Vibration Toggle
                     Box(
                         modifier = Modifier
-                            .size(48.dp)
+                            .size(InputToolbarButtonSize)
                             .clip(RoundedCornerShape(6.dp))
                             .background(Color.White.copy(alpha = 0.15f))
                             .clickable {

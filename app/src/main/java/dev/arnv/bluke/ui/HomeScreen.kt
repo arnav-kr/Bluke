@@ -12,7 +12,6 @@ import android.content.pm.ActivityInfo
 import android.os.Build
 import android.os.SystemClock
 import android.view.View
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.animation.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -732,16 +731,7 @@ fun HomeScreen(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         // 1. Sleek Frosted Glass Top Settings Bar (KBSim Web Style Toggles Toolbar)
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(52.dp)
-                                .background(Color.Black.copy(alpha = 0.45f))
-                                .horizontalScroll(androidx.compose.foundation.rememberScrollState())
-                                .padding(horizontal = 8.dp, vertical = 2.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
+                        CompactInputToolbar {
                             // Left Section: Exit, Connection status and Reconnect Button
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -750,7 +740,7 @@ fun HomeScreen(
                                 // Exit Button (Pill style to match other buttons)
                                 Row(
                                     modifier = Modifier
-                                        .height(48.dp)
+                                        .height(InputToolbarButtonSize)
                                         .clip(RoundedCornerShape(6.dp))
                                         .background(Color.White.copy(alpha = 0.15f))
                                         .clickable { isKeyboardActive = false }
@@ -776,7 +766,7 @@ fun HomeScreen(
                                 // Rotating Mode Switcher
                                 Row(
                                     modifier = Modifier
-                                        .height(48.dp)
+                                        .height(InputToolbarButtonSize)
                                         .clip(RoundedCornerShape(6.dp))
                                         .background(Color.White.copy(alpha = 0.15f))
                                         .combinedClickable(
@@ -848,7 +838,7 @@ fun HomeScreen(
                                 // 1. Keyboard Status Lock LEDs Panel
                                 Row(
                                     modifier = Modifier
-                                        .height(48.dp)
+                                        .height(InputToolbarButtonSize)
                                         .clip(RoundedCornerShape(6.dp))
                                         .background(Color.White.copy(alpha = 0.15f))
                                         .padding(horizontal = 8.dp),
@@ -970,7 +960,7 @@ fun HomeScreen(
                                 // 2. Layout Selector Pill
                                 Row(
                                     modifier = Modifier
-                                        .height(48.dp)
+                                        .height(InputToolbarButtonSize)
                                         .clip(RoundedCornerShape(6.dp))
                                         .background(Color.White.copy(alpha = 0.15f))
                                         .combinedClickable(
@@ -1017,7 +1007,7 @@ fun HomeScreen(
                                 // 3. Switch Selector Pill
                                 Row(
                                     modifier = Modifier
-                                        .height(48.dp)
+                                        .height(InputToolbarButtonSize)
                                         .clip(RoundedCornerShape(6.dp))
                                         .background(Color.White.copy(alpha = 0.15f))
                                         .combinedClickable(
@@ -1059,7 +1049,7 @@ fun HomeScreen(
                                 // 4. Keyboard Theme Selector Pill
                                 Row(
                                     modifier = Modifier
-                                        .height(48.dp)
+                                        .height(InputToolbarButtonSize)
                                         .clip(RoundedCornerShape(6.dp))
                                         .background(Color.White.copy(alpha = 0.15f))
                                         .combinedClickable(
@@ -1118,10 +1108,10 @@ fun HomeScreen(
                                     )
                                 }
 
-                                // 5. Mute Speaker Button (Squarish, height 48dp, radius 6dp)
+                                // 5. Mute Speaker Button
                                 Box(
                                     modifier = Modifier
-                                        .size(48.dp)
+                                        .size(InputToolbarButtonSize)
                                         .clip(RoundedCornerShape(6.dp))
                                         .background(Color.White.copy(alpha = 0.15f))
                                         .clickable {
