@@ -12,6 +12,8 @@
     <string name="ui_delete">删除</string>
     <string name="ui_done">完成</string>
     <string name="ui_close">关闭</string>
+    <string name="ui_keypad_touchpad_hint">触控层已开启</string>
+    <string name="ui_keypad_touchpad_close">轻触此处关闭触控板</string>
     <string name="ui_exit">退出</string>
     <string name="ui_retry">重试</string>
     <string name="ui_copy">复制</string>

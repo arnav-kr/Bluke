@@ -11,6 +11,8 @@
     <string name="ui_delete">Delete</string>
     <string name="ui_done">Done</string>
     <string name="ui_close">Close</string>
+    <string name="ui_keypad_touchpad_hint">Touchpad layer on</string>
+    <string name="ui_keypad_touchpad_close">Tap to close touchpad</string>
     <string name="ui_exit">Exit</string>
     <string name="ui_retry">Retry</string>
     <string name="ui_copy">Copy</string>

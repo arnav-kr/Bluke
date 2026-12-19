@@ -191,6 +191,9 @@ fun HomeScreen(
     // Active pressed keys set for visually pressing keycaps
     val activePressedKeys = remember { mutableStateListOf<Int>() }
     var isFnActive by remember { mutableStateOf(false) }
+    // Unified keyboard: the key area can temporarily become a touchpad layer.
+    var keypadTouchpadLayerActive by remember { mutableStateOf(false) }
+    var keypadTouchpadLayerActivity by remember { mutableLongStateOf(0L) }
     var activeConsumerKey by remember { mutableStateOf<Int?>(null) }
     val fnConsumedKeys = remember { mutableSetOf<Int>() }
     var layoutCycleSpaceActive by remember { mutableStateOf(false) }
@@ -231,6 +234,22 @@ fun HomeScreen(
             delay(1_400L)
             showLayoutSwitcher = false
         }
+    }
+
+    // Touchpad layer over the keys: closes itself after a quiet period (each touch restarts the
+    // timer through keypadTouchpadLayerActivity) and whenever the app leaves keyboard mode.
+    LaunchedEffect(keypadTouchpadLayerActive, keypadTouchpadLayerActivity) {
+        if (keypadTouchpadLayerActive) {
+            delay(KeyboardTouchpadLayerPolicy.IDLE_DISMISS_MILLIS)
+            if (keypadTouchpadLayerActive) {
+                keypadTouchpadLayerActive = false
+                keypadTouchpadLayerActivity = 0L
+            }
+        }
+    }
+
+    LaunchedEffect(launchMode, isKeyboardActive) {
+        keypadTouchpadLayerActive = false
     }
 
     LaunchedEffect(sharedPrefs) {
@@ -1126,6 +1145,25 @@ fun HomeScreen(
                                 isScrollLockActive = isScrollLockActive,
                                 isFnActive = isFnActive,
                                 keySensitivity = keySensitivity,
+                                touchpadLayerActive = keypadTouchpadLayerActive,
+                                // Default on: slide across the keys to summon the touchpad layer (Huawei-style
+                                // unified keyboard). Turning the preference off keeps strict press-on-touch
+                                // latency (no 60 ms slide-decision window) and disables the gesture.
+                                onSummonTouchpadLayer = if (sharedPrefs.getBoolean("keyboard_swipe_summon_enabled", true)) {
+                                    {
+                                        if (!keypadTouchpadLayerActive) {
+                                            keypadTouchpadLayerActive = true
+                                            keypadTouchpadLayerActivity = SystemClock.uptimeMillis()
+                                            btManager.releaseAllInputs()
+                                            activePressedKeys.clear()
+                                            if (isHapticsEnabled) {
+                                                view.performHapticFeedback(android.view.HapticFeedbackConstants.CONTEXT_CLICK)
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    null
+                                },
                                 onKeyPressChange = { code, press -> handleLocalKeyPress(code, press) }
                             )
                             KeyboardLayoutSwitcherOverlay(
@@ -1133,6 +1171,15 @@ fun HomeScreen(
                                 selectedLayout = pendingCharacterLayout ?: characterLayout,
                                 modifier = Modifier.align(Alignment.Center),
                             )
+                            if (keypadTouchpadLayerActive) {
+                                KeyboardTouchpadLayer(
+                                    btManager = btManager,
+                                    sharedPrefs = sharedPrefs,
+                                    onActivity = { keypadTouchpadLayerActivity = SystemClock.uptimeMillis() },
+                                    onClose = { keypadTouchpadLayerActive = false },
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
                         }
                     }
                 }
