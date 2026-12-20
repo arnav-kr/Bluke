@@ -43,7 +43,7 @@ class DeveloperLogsActivity : BlukeActivity() {
         super.onCreate(savedInstanceState)
         
         setContent {
-            val resourceContext = androidx.compose.ui.platform.LocalContext.current
+            val uiResources = androidx.compose.ui.platform.LocalResources.current
             MyApplicationTheme {
                 val context = LocalContext.current
                 val sharedPrefs = context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
@@ -76,21 +76,21 @@ class DeveloperLogsActivity : BlukeActivity() {
                             title = { Text(stringResource(R.string.ui_developer_logs)) },
                             navigationIcon = {
                                 IconButton(onClick = { finish() }) {
-                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = resourceContext.getString(R.string.ui_back))
+                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = uiResources.getString(R.string.ui_back))
                                 }
                             },
                             actions = {
                                 IconButton(onClick = { DeveloperLogManager.clearLogs() }) {
-                                    Icon(Icons.Default.Delete, contentDescription = resourceContext.getString(R.string.ui_clear_logs))
+                                    Icon(Icons.Default.Delete, contentDescription = uiResources.getString(R.string.ui_clear_logs))
                                 }
                                 IconButton(onClick = {
                                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                     val logText = filteredLogs.joinToString("\n") { "[${it.timestamp}] [${it.type}] [${it.tag}] ${it.message}" }
-                                    val clip = ClipData.newPlainText(resourceContext.getString(R.string.ui_developer_logs), logText)
+                                    val clip = ClipData.newPlainText(uiResources.getString(R.string.ui_developer_logs), logText)
                                     clipboard.setPrimaryClip(clip)
-                                    Toast.makeText(context, context.getString(R.string.ui_copied_to_clipboard), Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, uiResources.getString(R.string.ui_copied_to_clipboard), Toast.LENGTH_SHORT).show()
                                 }) {
-                                    Icon(Icons.Default.ContentCopy, contentDescription = resourceContext.getString(R.string.ui_copy))
+                                    Icon(Icons.Default.ContentCopy, contentDescription = uiResources.getString(R.string.ui_copy))
                                 }
                                 IconButton(onClick = {
                                     scope.launch {
@@ -100,13 +100,13 @@ class DeveloperLogsActivity : BlukeActivity() {
                                             val file = File(downloadsDir, "bluke_logs_$timeStamp.txt")
                                             val logText = filteredLogs.joinToString("\n") { "[${it.timestamp}] [${it.type}] [${it.tag}] ${it.message}" }
                                             FileWriter(file).use { it.write(logText) }
-                                            Toast.makeText(context, context.getString(R.string.ui_saved_to_downloads_s, file.name), Toast.LENGTH_LONG).show()
+                                            Toast.makeText(context, uiResources.getString(R.string.ui_saved_to_downloads_s, file.name), Toast.LENGTH_LONG).show()
                                         } catch (e: Exception) {
-                                            Toast.makeText(context, context.getString(R.string.ui_failed_to_save_s, e.message), Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, uiResources.getString(R.string.ui_failed_to_save_s, e.message), Toast.LENGTH_SHORT).show()
                                         }
                                     }
                                 }) {
-                                    Icon(Icons.Default.Save, contentDescription = resourceContext.getString(R.string.ui_save_to_file))
+                                    Icon(Icons.Default.Save, contentDescription = uiResources.getString(R.string.ui_save_to_file))
                                 }
                             },
                             scrollBehavior = scrollBehavior

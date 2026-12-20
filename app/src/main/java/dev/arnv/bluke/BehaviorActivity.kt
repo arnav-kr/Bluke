@@ -27,7 +27,7 @@ class BehaviorActivity : BlukeActivity() {
         super.onCreate(savedInstanceState)
         val preferences = getSharedPreferences("app_prefs", MODE_PRIVATE)
         setContent {
-            val resourceContext = androidx.compose.ui.platform.LocalContext.current
+            val uiResources = androidx.compose.ui.platform.LocalResources.current
             MyApplicationTheme {
                 var hideUnknown by remember { mutableStateOf(preferences.getBoolean("hide_unknown", false)) }
                 var hideUnlikely by remember { mutableStateOf(preferences.getBoolean("hide_unsupported", true)) }
@@ -41,7 +41,7 @@ class BehaviorActivity : BlukeActivity() {
                     topBar = {
                         LargeTopAppBar(
                             title = { Text(stringResource(R.string.ui_controls_connection)) },
-                            navigationIcon = { IconButton(onClick = ::finish) { Icon(Icons.AutoMirrored.Filled.ArrowBack, resourceContext.getString(R.string.ui_back)) } },
+                            navigationIcon = { IconButton(onClick = ::finish) { Icon(Icons.AutoMirrored.Filled.ArrowBack, uiResources.getString(R.string.ui_back)) } },
                             scrollBehavior = scrollBehavior,
                         )
                     },
@@ -52,14 +52,14 @@ class BehaviorActivity : BlukeActivity() {
                     ) {
                         Spacer(Modifier.height(8.dp))
                         SettingsCardGroup(
-                            title = resourceContext.getString(R.string.ui_behaviour),
+                            title = uiResources.getString(R.string.ui_behaviour),
                             items = listOf(
-                                SettingsItemData(resourceContext.getString(R.string.ui_reconnect_on_launch), resourceContext.getString(R.string.ui_try_the_most_recently_connected_host_when_bluetooth_is_ready), { Icon(Icons.Default.BluetoothConnected, null, tint = MaterialTheme.colorScheme.primary) }, { Switch(reconnect, { reconnect = it; preferences.edit { putBoolean("auto_connect", it) } }) }),
-                                SettingsItemData(resourceContext.getString(R.string.ui_hide_unnamed_devices), resourceContext.getString(R.string.ui_do_not_show_scan_results_without_a_device_name), { Icon(Icons.Default.Warning, null, tint = MaterialTheme.colorScheme.primary) }, { Switch(hideUnknown, { hideUnknown = it; preferences.edit { putBoolean("hide_unknown", it) } }) }),
-                                SettingsItemData(resourceContext.getString(R.string.ui_hide_unlikely_hosts), resourceContext.getString(R.string.ui_filter_devices_that_do_not_appear_able_to_accept_input), { Icon(Icons.Default.FilterAltOff, null, tint = MaterialTheme.colorScheme.primary) }, { Switch(hideUnlikely, { hideUnlikely = it; preferences.edit { putBoolean("hide_unsupported", it) } }) }),
-                                SettingsItemData(resourceContext.getString(R.string.ui_show_mac_addresses), resourceContext.getString(R.string.ui_useful_when_similarly_named_bluetooth_devices_are_nearby), { Icon(Icons.Default.Fingerprint, null, tint = MaterialTheme.colorScheme.primary) }, { Switch(showMac, { showMac = it; preferences.edit { putBoolean("show_mac", it) } }) }),
-                                SettingsItemData(resourceContext.getString(R.string.ui_keep_audio_on_this_phone), resourceContext.getString(R.string.ui_best_effort_workaround_when_a_host_takes_over_phone_audio), { Icon(Icons.Default.MusicNote, null, tint = MaterialTheme.colorScheme.primary) }, { Switch(keepAudio, { keepAudio = it; preferences.edit { putBoolean("disconnect_audio_profiles", it) } }) }),
-                                SettingsItemData(resourceContext.getString(R.string.ui_volume_buttons_control_host_volume), resourceContext.getString(R.string.ui_only_while_multimedia_is_open), { Icon(Icons.AutoMirrored.Filled.VolumeUp, null, tint = MaterialTheme.colorScheme.primary) }, { Switch(volumeControlsHost, { volumeControlsHost = it; preferences.edit { putBoolean(HARDWARE_VOLUME_REMOTE_PREFERENCE, it) } }) }),
+                                SettingsItemData(uiResources.getString(R.string.ui_reconnect_on_launch), uiResources.getString(R.string.ui_try_the_most_recently_connected_host_when_bluetooth_is_ready), { Icon(Icons.Default.BluetoothConnected, null, tint = MaterialTheme.colorScheme.primary) }, { Switch(reconnect, { reconnect = it; preferences.edit { putBoolean("auto_connect", it) } }) }),
+                                SettingsItemData(uiResources.getString(R.string.ui_hide_unnamed_devices), uiResources.getString(R.string.ui_do_not_show_scan_results_without_a_device_name), { Icon(Icons.Default.Warning, null, tint = MaterialTheme.colorScheme.primary) }, { Switch(hideUnknown, { hideUnknown = it; preferences.edit { putBoolean("hide_unknown", it) } }) }),
+                                SettingsItemData(uiResources.getString(R.string.ui_hide_unlikely_hosts), uiResources.getString(R.string.ui_filter_devices_that_do_not_appear_able_to_accept_input), { Icon(Icons.Default.FilterAltOff, null, tint = MaterialTheme.colorScheme.primary) }, { Switch(hideUnlikely, { hideUnlikely = it; preferences.edit { putBoolean("hide_unsupported", it) } }) }),
+                                SettingsItemData(uiResources.getString(R.string.ui_show_mac_addresses), uiResources.getString(R.string.ui_useful_when_similarly_named_bluetooth_devices_are_nearby), { Icon(Icons.Default.Fingerprint, null, tint = MaterialTheme.colorScheme.primary) }, { Switch(showMac, { showMac = it; preferences.edit { putBoolean("show_mac", it) } }) }),
+                                SettingsItemData(uiResources.getString(R.string.ui_keep_audio_on_this_phone), uiResources.getString(R.string.ui_best_effort_workaround_when_a_host_takes_over_phone_audio), { Icon(Icons.Default.MusicNote, null, tint = MaterialTheme.colorScheme.primary) }, { Switch(keepAudio, { keepAudio = it; preferences.edit { putBoolean("disconnect_audio_profiles", it) } }) }),
+                                SettingsItemData(uiResources.getString(R.string.ui_volume_buttons_control_host_volume), uiResources.getString(R.string.ui_only_while_multimedia_is_open), { Icon(Icons.AutoMirrored.Filled.VolumeUp, null, tint = MaterialTheme.colorScheme.primary) }, { Switch(volumeControlsHost, { volumeControlsHost = it; preferences.edit { putBoolean(HARDWARE_VOLUME_REMOTE_PREFERENCE, it) } }) }),
                             ),
                         )
                         Spacer(Modifier.height(32.dp))

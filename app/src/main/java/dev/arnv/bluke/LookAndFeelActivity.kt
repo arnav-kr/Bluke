@@ -43,7 +43,7 @@ class LookAndFeelActivity : BlukeActivity() {
         themeModeState.intValue = sharedPrefs.getInt("theme_mode", 0)
         
         setContent {
-            val resourceContext = androidx.compose.ui.platform.LocalContext.current
+            val uiResources = androidx.compose.ui.platform.LocalResources.current
             MyApplicationTheme {
                 var dynamicColor by remember { mutableStateOf(sharedPrefs.getBoolean("dynamic_color", isDynamicColorDefault)) }
                 var accentColorIndex by remember { mutableIntStateOf(sharedPrefs.getInt("accent_color_index", 0)) }
@@ -64,10 +64,10 @@ class LookAndFeelActivity : BlukeActivity() {
                             title = { Text(stringResource(R.string.ui_look_feel)) },
                             navigationIcon = {
                                 IconButton(onClick = { finish() }) {
-                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = resourceContext.getString(R.string.ui_back))
+                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = uiResources.getString(R.string.ui_back))
                                 }
                             },
-                            colors = TopAppBarDefaults.largeTopAppBarColors(
+                            colors = TopAppBarDefaults.topAppBarColors(
                                 containerColor = MaterialTheme.colorScheme.surface,
                                 titleContentColor = MaterialTheme.colorScheme.onSurface
                             ),
@@ -189,11 +189,11 @@ class LookAndFeelActivity : BlukeActivity() {
                         }
 
                         SettingsCardGroup(
-                            title = resourceContext.getString(R.string.ui_color_palette),
+                            title = uiResources.getString(R.string.ui_color_palette),
                             items = listOf(
                                 SettingsItemData(
-                                    title = resourceContext.getString(R.string.ui_dynamic_colors),
-                                    subtitle = resourceContext.getString(R.string.ui_automatically_set_the_app_theme_according_to_the_device_wallpaper),
+                                    title = uiResources.getString(R.string.ui_dynamic_colors),
+                                    subtitle = uiResources.getString(R.string.ui_automatically_set_the_app_theme_according_to_the_device_wallpaper),
                                     icon = { Icon(Icons.Default.FormatPaint, null, tint = MaterialTheme.colorScheme.primary) },
                                     action = {
                                         Switch(
@@ -207,8 +207,8 @@ class LookAndFeelActivity : BlukeActivity() {
                                     }
                                 ),
                                 SettingsItemData(
-                                    title = resourceContext.getString(R.string.ui_palette_style),
-                                    subtitle = resourceContext.getString(when (paletteStyleState) {
+                                    title = uiResources.getString(R.string.ui_palette_style),
+                                    subtitle = uiResources.getString(when (paletteStyleState) {
                                         "Vibrant" -> R.string.ui_vibrant
                                         "Expressive" -> R.string.ui_expressive
                                         "Rainbow" -> R.string.ui_rainbow
@@ -257,14 +257,14 @@ class LookAndFeelActivity : BlukeActivity() {
                         }
                         
                         SettingsCardGroup(
-                            title = resourceContext.getString(R.string.ui_additional_settings),
+                            title = uiResources.getString(R.string.ui_additional_settings),
                             items = listOf(
                                 SettingsItemData(
-                                    title = resourceContext.getString(R.string.ui_dark_theme),
+                                    title = uiResources.getString(R.string.ui_dark_theme),
                                     subtitle = when(themeMode) {
-                                        0 -> resourceContext.getString(R.string.ui_system)
-                                        1 -> resourceContext.getString(R.string.ui_off)
-                                        else -> resourceContext.getString(R.string.ui_on)
+                                        0 -> uiResources.getString(R.string.ui_system)
+                                        1 -> uiResources.getString(R.string.ui_off)
+                                        else -> uiResources.getString(R.string.ui_on)
                                     },
                                     icon = { Icon(Icons.Default.DarkMode, null, tint = MaterialTheme.colorScheme.primary) },
                                     onClick = { 
@@ -272,8 +272,8 @@ class LookAndFeelActivity : BlukeActivity() {
                                     }
                                 ),
                                 SettingsItemData(
-                                    title = resourceContext.getString(R.string.ui_haptics_and_vibration),
-                                    subtitle = resourceContext.getString(R.string.ui_interactive_haptics_for_touch_feedback),
+                                    title = uiResources.getString(R.string.ui_haptics_and_vibration),
+                                    subtitle = uiResources.getString(R.string.ui_interactive_haptics_for_touch_feedback),
                                     icon = { Icon(Icons.Default.Vibration, null, tint = MaterialTheme.colorScheme.primary) },
                                     action = {
                                         Switch(
@@ -286,8 +286,8 @@ class LookAndFeelActivity : BlukeActivity() {
                                     }
                                 ),
                                 SettingsItemData(
-                                    title = resourceContext.getString(R.string.ui_enable_sounds),
-                                    subtitle = resourceContext.getString(R.string.ui_play_sound_effect_on_key_press),
+                                    title = uiResources.getString(R.string.ui_enable_sounds),
+                                    subtitle = uiResources.getString(R.string.ui_play_sound_effect_on_key_press),
                                     icon = { Icon(Icons.AutoMirrored.Filled.VolumeUp, null, tint = MaterialTheme.colorScheme.primary) },
                                     action = {
                                         Switch(

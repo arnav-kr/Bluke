@@ -38,7 +38,7 @@ internal fun ProfileNotSupportedScreen(
     onOpenSettings: () -> Unit,
     onRetry: () -> Unit
 ) {
-    val resourceContext = androidx.compose.ui.platform.LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(32.dp),
         verticalArrangement = Arrangement.Center,
@@ -57,11 +57,11 @@ internal fun ProfileNotSupportedScreen(
         Spacer(Modifier.height(24.dp))
         Text(
             text = when (bluetoothState) {
-                is BluetoothState.InitializingCapabilities, is BluetoothState.CheckingCapabilities -> resourceContext.getString(R.string.ui_checking_compatibility)
-                is BluetoothState.PermissionRequired -> resourceContext.getString(R.string.ui_permissions_needed)
-                is BluetoothState.Unsupported -> resourceContext.getString(R.string.ui_bluetooth_not_supported)
-                is BluetoothState.ProfileNotSupported -> resourceContext.getString(R.string.ui_device_not_compatible)
-                else -> resourceContext.getString(R.string.ui_bluetooth_is_off)
+                is BluetoothState.InitializingCapabilities, is BluetoothState.CheckingCapabilities -> uiResources.getString(R.string.ui_checking_compatibility)
+                is BluetoothState.PermissionRequired -> uiResources.getString(R.string.ui_permissions_needed)
+                is BluetoothState.Unsupported -> uiResources.getString(R.string.ui_bluetooth_not_supported)
+                is BluetoothState.ProfileNotSupported -> uiResources.getString(R.string.ui_device_not_compatible)
+                else -> uiResources.getString(R.string.ui_bluetooth_is_off)
             },
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
@@ -71,21 +71,21 @@ internal fun ProfileNotSupportedScreen(
         Spacer(Modifier.height(12.dp))
         if (bluetoothState is BluetoothState.CheckingCapabilities || bluetoothState is BluetoothState.InitializingCapabilities) {
             Text(
-                text = resourceContext.getString(R.string.ui_verifying_that_this_phone_s_firmware_provides_the_bluetooth_hid_device_r),
+                text = uiResources.getString(R.string.ui_verifying_that_this_phone_s_firmware_provides_the_bluetooth_hid_device_r),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
             )
         } else if (bluetoothState is BluetoothState.ProfileNotSupported) {
             Text(
-                text = resourceContext.getString(R.string.ui_bluke_could_not_access_the_bluetooth_hid_device_role_after_repeated_atte),
+                text = uiResources.getString(R.string.ui_bluke_could_not_access_the_bluetooth_hid_device_role_after_repeated_atte),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                text = resourceContext.getString(R.string.ui_compatibility_depends_on_the_exact_firmware_not_just_the_phone_brand_or_),
+                text = uiResources.getString(R.string.ui_compatibility_depends_on_the_exact_firmware_not_just_the_phone_brand_or_),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.error,
                 textAlign = TextAlign.Center
@@ -93,12 +93,12 @@ internal fun ProfileNotSupportedScreen(
         } else {
             Text(
                 text = when (bluetoothState) {
-                    BluetoothState.PermissionRequired -> resourceContext.getString(
+                    BluetoothState.PermissionRequired -> uiResources.getString(
                         if (android.os.Build.VERSION.SDK_INT >= 31) R.string.ui_bluetooth_connect_advertise_scan_permissions_are_required
                         else R.string.ui_location_permission_is_required_on_android_10_and_earlier_to_use_bluetoo
                     )
-                    is BluetoothState.Unsupported -> resourceContext.getString(R.string.ui_this_device_does_not_have_bluetooth_hardware)
-                    else -> resourceContext.getString(R.string.ui_please_enable_bluetooth_to_connect_devices)
+                    is BluetoothState.Unsupported -> uiResources.getString(R.string.ui_this_device_does_not_have_bluetooth_hardware)
+                    else -> uiResources.getString(R.string.ui_please_enable_bluetooth_to_connect_devices)
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

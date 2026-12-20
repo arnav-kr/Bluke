@@ -9,7 +9,8 @@ import dev.arnv.bluke.bluetooth.BluetoothState
 import dev.arnv.bluke.bluetooth.HidLifecycleState
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
 data class HomeUiState(
@@ -24,61 +25,14 @@ data class HomeUiState(
     val numLock: Boolean = true,
     val scrollLock: Boolean = false,
     val hidLifecycleState: HidLifecycleState = HidLifecycleState.Idle,
+    val pending: Boolean = false,
+    val registered: Boolean = false,
+    val checkingLink: Boolean = false,
 )
 
 class HomeViewModel(manager: BluetoothKeyboardManager) : ViewModel() {
-    private data class DiscoveryState(
-        val bluetoothState: BluetoothState,
-        val statusMessage: String,
-        val bondedDevices: List<BluetoothDevice>,
-        val scannedDevices: List<BluetoothDevice>,
-        val isScanning: Boolean,
-    )
-
-    private data class ConnectionState(
-        val connectedDevice: BluetoothDevice?,
-        val capsLock: Boolean,
-        val numLock: Boolean,
-        val scrollLock: Boolean,
-        val hidLifecycleState: HidLifecycleState,
-    )
-
-    val uiState: StateFlow<HomeUiState> = combine(
-        combine(
-            manager.serviceState,
-            manager.statusMessage,
-            manager.bondedDevices,
-            manager.scannedDevices,
-            manager.isScanning,
-            ::DiscoveryState,
-        ),
-        combine(
-            manager.connectedDevice,
-            manager.capsLockState,
-            manager.numLockState,
-            manager.scrollLockState,
-            manager.lifecycleState,
-            ::ConnectionState,
-        ),
-        manager.connectionTargetAddress,
-    ) { discovery, connection, targetAddress ->
+    private fun snapshot(manager: BluetoothKeyboardManager) = manager.readSession {
         HomeUiState(
-            bluetoothState = discovery.bluetoothState,
-            statusMessage = discovery.statusMessage,
-            bondedDevices = discovery.bondedDevices,
-            scannedDevices = discovery.scannedDevices,
-            isScanning = discovery.isScanning,
-            connectedDevice = connection.connectedDevice,
-            connectionTargetAddress = targetAddress,
-            capsLock = connection.capsLock,
-            numLock = connection.numLock,
-            scrollLock = connection.scrollLock,
-            hidLifecycleState = connection.hidLifecycleState,
-        )
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(stopTimeoutMillis = 5_000),
-        initialValue = HomeUiState(
             bluetoothState = manager.serviceState.value,
             statusMessage = manager.statusMessage.value,
             bondedDevices = manager.bondedDevices.value,
@@ -86,11 +40,26 @@ class HomeViewModel(manager: BluetoothKeyboardManager) : ViewModel() {
             isScanning = manager.isScanning.value,
             connectedDevice = manager.connectedDevice.value,
             connectionTargetAddress = manager.connectionTargetAddress.value,
+            pending = manager.hasPendingConnection.value,
+            registered = manager.isRegistered.value,
+            checkingLink = manager.isCheckingLink.value,
             capsLock = manager.capsLockState.value,
             numLock = manager.numLockState.value,
             scrollLock = manager.scrollLockState.value,
             hidLifecycleState = manager.lifecycleState.value,
-        ),
+        )
+    }
+
+    // Emissions invalidate the snapshot. Their payloads can already be out of date.
+    val uiState: StateFlow<HomeUiState> = merge(
+        manager.serviceState, manager.statusMessage, manager.bondedDevices, manager.scannedDevices,
+        manager.isScanning, manager.connectedDevice, manager.capsLockState, manager.numLockState,
+        manager.scrollLockState, manager.lifecycleState, manager.connectionTargetAddress,
+        manager.hasPendingConnection, manager.isRegistered, manager.isCheckingLink,
+    ).map { snapshot(manager) }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.Eagerly,
+        initialValue = snapshot(manager),
     )
 
     companion object {

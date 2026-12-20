@@ -69,7 +69,7 @@ fun TouchpadView(
     sharedPrefs: SharedPreferences,
     caseBrush: Brush,
 ) {
-    val resourceContext = androidx.compose.ui.platform.LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val context = LocalContext.current
     // Preferences & Config States
     var buttonMode by remember { mutableStateOf(TrackpadButtonMode.CLICKPAD) }
@@ -150,13 +150,13 @@ fun TouchpadView(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Close,
-                            contentDescription = resourceContext.getString(R.string.ui_exit),
+                            contentDescription = uiResources.getString(R.string.ui_exit),
                             tint = Color.White,
                             modifier = Modifier.size(10.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = resourceContext.getString(R.string.ui_close),
+                            text = uiResources.getString(R.string.ui_close),
                             color = Color.White,
                             fontSize = 9.sp,
                             fontWeight = FontWeight.Bold
@@ -170,8 +170,8 @@ fun TouchpadView(
                             .clip(RoundedCornerShape(6.dp))
                             .background(Color.White.copy(alpha = 0.15f))
                             .combinedClickable(
-                                onClickLabel = resourceContext.getString(R.string.ui_next_input_mode),
-                                onLongClickLabel = resourceContext.getString(R.string.ui_configure_input_mode_cycle),
+                                onClickLabel = uiResources.getString(R.string.ui_next_input_mode),
+                                onLongClickLabel = uiResources.getString(R.string.ui_configure_input_mode_cycle),
                                 onClick = {
                                     val enabledModes = sharedPrefs.enabledInputModes().map(InputMode::id)
                                     val currentIndexInEnabled = enabledModes.indexOf(launchMode)
@@ -191,12 +191,12 @@ fun TouchpadView(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Mouse,
-                            contentDescription = resourceContext.getString(R.string.ui_switch_mode),
+                            contentDescription = uiResources.getString(R.string.ui_switch_mode),
                             tint = Color.White,
                             modifier = Modifier.size(11.dp)
                         )
                         Text(
-                            text = resourceContext.getString(R.string.ui_touchpad_mode),
+                            text = uiResources.getString(R.string.ui_touchpad_mode),
                             color = Color.White,
                             fontSize = 9.sp,
                             fontWeight = FontWeight.Bold
@@ -206,7 +206,7 @@ fun TouchpadView(
                     // Connection status
                     val connectedDevNow by btManager.connectedDevice.collectAsState()
                     val isConnected = connectedDevNow != null
-                    val deviceName = (connectedDevNow ?: btManager.getReconnectTarget())?.name ?: resourceContext.getString(R.string.ui_no_host)
+                    val deviceName = (connectedDevNow ?: btManager.getReconnectTarget())?.name ?: uiResources.getString(R.string.ui_no_host)
                     val statusLedColor = if (isConnected) Color(0xFF39FF14) else Color(0xFFFF9800)
                     Box(
                         modifier = Modifier
@@ -250,9 +250,9 @@ fun TouchpadView(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        Icon(Icons.Default.Keyboard, resourceContext.getString(R.string.ui_modifier_key_position), tint = Color.White, modifier = Modifier.size(12.dp))
+                        Icon(Icons.Default.Keyboard, uiResources.getString(R.string.ui_modifier_key_position), tint = Color.White, modifier = Modifier.size(12.dp))
                         Text(
-                            resourceContext.getString(modifierPosition.displayName),
+                            uiResources.getString(modifierPosition.displayName),
                             color = Color.White,
                             fontSize = 9.sp,
                             fontWeight = FontWeight.Bold,
@@ -276,20 +276,20 @@ fun TouchpadView(
                         if (showNumpadLed) {
                             Icon(
                                 imageVector = Icons.Default.Dialpad,
-                                contentDescription = resourceContext.getString(R.string.ui_led_pad),
+                                contentDescription = uiResources.getString(R.string.ui_led_pad),
                                 tint = Color.White,
                                 modifier = Modifier.size(12.dp)
                             )
                         } else {
                             Icon(
                                 painter = painterResource(id = R.drawable.ic_dialpad_off),
-                                contentDescription = resourceContext.getString(R.string.ui_led_pad),
+                                contentDescription = uiResources.getString(R.string.ui_led_pad),
                                 tint = Color.White,
                                 modifier = Modifier.size(12.dp)
                             )
                         }
                         Text(
-                            text = resourceContext.getString(R.string.ui_numpad),
+                            text = uiResources.getString(R.string.ui_numpad),
                             color = Color.White,
                             fontSize = 9.sp,
                             fontWeight = FontWeight.Bold
@@ -314,12 +314,12 @@ fun TouchpadView(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Mouse,
-                            contentDescription = resourceContext.getString(R.string.ui_button_mode),
+                            contentDescription = uiResources.getString(R.string.ui_button_mode),
                             tint = Color.White,
                             modifier = Modifier.size(12.dp)
                         )
                         Text(
-                            text = resourceContext.getString(buttonMode.displayName),
+                            text = uiResources.getString(buttonMode.displayName),
                             color = Color.White,
                             fontSize = 9.sp,
                             fontWeight = FontWeight.Bold
@@ -344,7 +344,7 @@ fun TouchpadView(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Speed,
-                            contentDescription = resourceContext.getString(R.string.ui_sensitivity),
+                            contentDescription = uiResources.getString(R.string.ui_sensitivity),
                             tint = Color.White,
                             modifier = Modifier.size(12.dp)
                         )
@@ -374,7 +374,7 @@ fun TouchpadView(
                     ) {
                         Icon(
                             imageVector = Icons.Default.KeyboardDoubleArrowUp,
-                            contentDescription = resourceContext.getString(R.string.ui_scroll_speed_title),
+                            contentDescription = uiResources.getString(R.string.ui_scroll_speed_title),
                             tint = Color.White,
                             modifier = Modifier.size(12.dp)
                         )
@@ -406,14 +406,14 @@ fun TouchpadView(
                         if (isVibrationEnabled) {
                             Icon(
                                 imageVector = Icons.Default.Vibration,
-                                contentDescription = resourceContext.getString(R.string.ui_haptics_vibration),
+                                contentDescription = uiResources.getString(R.string.ui_haptics_vibration),
                                 tint = Color.White,
                                 modifier = Modifier.size(12.dp)
                             )
                         } else {
                             Icon(
                                 painter = painterResource(id = R.drawable.ic_vibration_off),
-                                contentDescription = resourceContext.getString(R.string.ui_haptics_vibration),
+                                contentDescription = uiResources.getString(R.string.ui_haptics_vibration),
                                 tint = Color.White,
                                 modifier = Modifier.size(12.dp)
                             )
@@ -764,14 +764,14 @@ fun TouchGestureLayer(
         label = "thumbScale"
     )
 
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     fun clickButton(mask: Byte): Boolean {
         if (isTouchActive || btManager.inputEpoch() == null) return false
         btManager.sendMouseReport(mask, 0, 0, 0)
         btManager.sendMouseReport(0, 0, 0, 0)
         return true
     }
-    fun moveAction(label: Int, dx: Byte, dy: Byte) = CustomAccessibilityAction(context.getString(label)) {
+    fun moveAction(label: Int, dx: Byte, dy: Byte) = CustomAccessibilityAction(uiResources.getString(label)) {
         if (isTouchActive || btManager.inputEpoch() == null) false else {
             btManager.sendMouseReport(0, dx, dy, 0)
             true
@@ -781,10 +781,10 @@ fun TouchGestureLayer(
         modifier = Modifier
             .fillMaxSize()
             .then(if (showNumpadLed) Modifier else Modifier.semantics {
-                contentDescription = context.getString(R.string.ui_touchpad_mode)
-                onClick(label = context.getString(R.string.ui_left_mouse_button)) { clickButton(1) }
+                contentDescription = uiResources.getString(R.string.ui_touchpad_mode)
+                onClick(label = uiResources.getString(R.string.ui_left_mouse_button)) { clickButton(1) }
                 customActions = listOf(
-                    CustomAccessibilityAction(context.getString(R.string.ui_right_mouse_button)) { clickButton(2) },
+                    CustomAccessibilityAction(uiResources.getString(R.string.ui_right_mouse_button)) { clickButton(2) },
                     moveAction(R.string.ui_left, -16, 0), moveAction(R.string.ui_right, 16, 0),
                     moveAction(R.string.ui_up, 0, -16), moveAction(R.string.ui_down, 0, 16),
                 )

@@ -42,7 +42,7 @@ fun ImeKeyBarEditorDialog(
     onDismiss: () -> Unit,
     onSave: (List<List<String>>) -> Unit
 ) {
-    val resourceContext = androidx.compose.ui.platform.LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     // Edits are staged locally and only committed on Save, so Cancel genuinely discards.
     //
     // Both levels are snapshot lists: a plain MutableList inside would not be observable, so
@@ -57,7 +57,7 @@ fun ImeKeyBarEditorDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Phone Keyboard Extra Keys") },
+        title = { Text(stringResource(R.string.ui_extra_keys)) },
         text = {
             Column(
                 modifier = Modifier
@@ -65,8 +65,7 @@ fun ImeKeyBarEditorDialog(
                     .verticalScroll(rememberScrollState())
             ) {
                 Text(
-                    text = "Arrange the extra key rows shown above your phone's keyboard. " +
-                        "Everything here is sent to the computer you are controlling.",
+                    text = stringResource(R.string.ui_key_rows_intro),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -117,7 +116,15 @@ fun ImeKeyBarEditorDialog(
                     ) {
                         Icon(Icons.Default.Add, null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Add row")
+                        Text(stringResource(R.string.ui_add_row))
+                    }
+                    if (rows.none { it.toList() == ImeKeyBar.APPLE_ROW }) {
+                        TextButton(
+                            onClick = { rows.add(ImeKeyBar.APPLE_ROW.toMutableStateList()) },
+                            modifier = Modifier.testTag("apple_key_row_btn")
+                        ) {
+                            Text(stringResource(R.string.ui_apple_row))
+                        }
                     }
                 }
 
@@ -131,7 +138,7 @@ fun ImeKeyBarEditorDialog(
                     },
                     modifier = Modifier.testTag("reset_key_rows_btn")
                 ) {
-                    Text("Reset to defaults")
+                    Text(stringResource(R.string.ui_reset_keys))
                 }
             }
         },
@@ -320,7 +327,7 @@ private fun KeyPickerDialog(
     onDismiss: () -> Unit,
     onPick: (String) -> Unit
 ) {
-    val resourceContext = androidx.compose.ui.platform.LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (atRowLimit) "Row is full" else "Add a key") },

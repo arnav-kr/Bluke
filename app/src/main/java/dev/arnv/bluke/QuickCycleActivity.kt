@@ -29,7 +29,7 @@ class QuickCycleActivity : BlukeActivity() {
         super.onCreate(savedInstanceState)
         val preferences = getSharedPreferences("app_prefs", MODE_PRIVATE)
         setContent {
-            val resourceContext = androidx.compose.ui.platform.LocalContext.current
+            val uiResources = androidx.compose.ui.platform.LocalResources.current
             MyApplicationTheme {
                 val modeIds = InputMode.entries.map { it.preferenceKey }
                 var selectedModes by remember {
@@ -44,7 +44,7 @@ class QuickCycleActivity : BlukeActivity() {
                     topBar = {
                         LargeTopAppBar(
                             title = { Text(stringResource(R.string.ui_input_mode_cycle)) },
-                            navigationIcon = { IconButton(onClick = ::finish) { Icon(Icons.AutoMirrored.Filled.ArrowBack, resourceContext.getString(R.string.ui_back)) } },
+                            navigationIcon = { IconButton(onClick = ::finish) { Icon(Icons.AutoMirrored.Filled.ArrowBack, uiResources.getString(R.string.ui_back)) } },
                             scrollBehavior = scrollBehavior,
                         )
                     },
@@ -54,16 +54,16 @@ class QuickCycleActivity : BlukeActivity() {
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Text(
-                            resourceContext.getString(R.string.ui_toolbar_taps_only_visit_checked_input_modes_configure_layout_theme_and_s),
+                            uiResources.getString(R.string.ui_toolbar_taps_only_visit_checked_input_modes_configure_layout_theme_and_s),
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
                         )
                         SettingsCardGroup(
-                            title = resourceContext.getString(R.string.ui_input_modes),
+                            title = uiResources.getString(R.string.ui_input_modes),
                             items = InputMode.entries.map { mode ->
                                 SettingsItemData(
-                                    title = resourceContext.getString(when (mode) {
+                                    title = uiResources.getString(when (mode) {
                                         InputMode.KEYBOARD -> R.string.ui_keyboard
                                         InputMode.TOUCHPAD -> R.string.ui_touchpad
                                         InputMode.GAMEPAD -> R.string.ui_gamepad

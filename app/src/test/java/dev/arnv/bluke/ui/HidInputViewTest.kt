@@ -49,6 +49,43 @@ class HidInputViewTest {
         connection = view.onCreateInputConnection(editorInfo)
     }
 
+    @Test fun hostCaretSelectionAndPasteRemainAuthoritativeDuringComposition() {
+        // Simulated host consumes only emitted HID keydowns. Its edits are invisible to the IME.
+        val document = StringBuilder("abc")
+        var from = 3
+        var to = 3
+        fun drain() {
+            for (key in taps()) {
+                if (key == KeyboardLayouts.KEY_BACKSPACE) {
+                    if (from == to && from > 0) from--
+                    document.delete(from, to)
+                } else {
+                    document.replace(from, to, ('a' + (key - KeyboardLayouts.KEY_A)).toString())
+                    from++
+                }
+                to = from
+            }
+            sent.clear()
+        }
+        connection.setComposingText("xy", 1)
+        from = 1
+        to = 2
+        connection.commitText("z", 1)
+        drain()
+        assertEquals("azc", document.toString())
+        document.insert(0, "paste")
+        from = 5
+        to = 5
+        connection.deleteSurroundingText(1, 0)
+        drain()
+        assertEquals("pastazc", document.toString())
+        from = 0
+        to = document.length
+        connection.commitText("end", 1)
+        drain()
+        assertEquals("end", document.toString())
+    }
+
     @Test fun flushOnceAndIgnoreCallbacksFromStoppedEditor() {
         connection.setComposingText("abc", 1)
         view.flushComposition()

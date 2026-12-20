@@ -51,7 +51,10 @@ sealed class BluetoothState {
     data class Connected(val deviceName: String) : BluetoothState()
 }
 
-class BluetoothKeyboardManager(private val context: Context) {
+class BluetoothKeyboardManager(
+    private val context: Context,
+    private val reconciliationDispatcher: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.IO,
+) {
     private companion object {
         const val PROXY_CALLBACK_TIMEOUT_MILLIS = 8_000L
         const val STALE_REGISTRATION_SETTLE_MILLIS = 300L
@@ -101,6 +104,7 @@ class BluetoothKeyboardManager(private val context: Context) {
                             if (!accepted && (retrySafe || report.all { it == 0.toByte() }) && !closed &&
                                 epoch == connectionEpoch.get() && hid === hidDeviceProfile && _connectedDevice.value == dev)
                                 accepted = hid.sendReport(dev, reportId, report)
+                            if (!accepted) checkFailedReport(hid, dev, epoch)
                             if (DeveloperLogManager.isEnabled) {
                                 reportDiagnostics.record(reportId, accepted, android.os.SystemClock.elapsedRealtime())?.let { summary ->
                                     val message = "sendReport ID=0x${reportId.toString(16)} $summary " +
@@ -110,6 +114,7 @@ class BluetoothKeyboardManager(private val context: Context) {
                                 }
                             }
                         } catch (e: Exception) {
+                            checkFailedReport(hid, dev, epoch)
                             Log.e("BluetoothKeyboard", "Error transmitting HID report ID $reportId (${e.javaClass.simpleName})")
                             DeveloperLogManager.log("BlukeHID", "sendReport ID=$reportId exception=${e.javaClass.simpleName}", LogType.ERROR)
                         }
@@ -163,6 +168,9 @@ class BluetoothKeyboardManager(private val context: Context) {
     private val connectionEpoch = AtomicLong()
     private val connectionSelectionLock = Any()
     private var reconciliation: Job? = null
+    private val checkingLink = MutableStateFlow(false)
+    internal val isCheckingLink: StateFlow<Boolean> get() = checkingLink
+    internal val isRegistered: StateFlow<Boolean> get() = appRegistrationState
     private var supersededHost: String? = null
     private var proxyLossCount = 0
     private var teardownTimeoutMillis = PROXY_CALLBACK_TIMEOUT_MILLIS
@@ -1043,7 +1051,19 @@ class BluetoothKeyboardManager(private val context: Context) {
                 // Attempt to restore connected state from active proxy connections before we unregister
                 try {
                     val connectedDevs = hid.connectedDevices
-                    val activeDev = connectedDevs?.firstOrNull()
+                    val activeDev = connectedDevs?.singleOrNull()
+            ?: connectedDevs?.firstOrNull { it == _connectedDevice.value }
+        if (activeDev == null && !connectedDevs.isNullOrEmpty()) {
+            // The stack gives no ordering guarantee. Never send to an arbitrary host.
+            if (_hasPendingConnection.value) return
+            connectionEpoch.incrementAndGet()
+            _connectedDevice.value = null
+            resetKeyboardState()
+            _lifecycleState.value = HidLifecycleState.Registered
+            _statusMessage.value = "Select a paired device to continue."
+            publishServiceState(BluetoothState.ReadyDisconnected)
+            return
+        }
                     if (activeDev != null) {
                         publishConnectedHost(activeDev)
                         // We intentionally DO NOT call connectDevice() here.
@@ -1102,7 +1122,19 @@ class BluetoothKeyboardManager(private val context: Context) {
             publishServiceState(BluetoothState.ReadyDisconnected)
             return
         }
-        val activeDev = connectedDevs?.firstOrNull()
+        val activeDev = connectedDevs?.singleOrNull()
+            ?: connectedDevs?.firstOrNull { it == _connectedDevice.value }
+        if (activeDev == null && !connectedDevs.isNullOrEmpty()) {
+            // The stack gives no ordering guarantee. Never send to an arbitrary host.
+            if (_hasPendingConnection.value) return
+            connectionEpoch.incrementAndGet()
+            _connectedDevice.value = null
+            resetKeyboardState()
+            _lifecycleState.value = HidLifecycleState.Registered
+            _statusMessage.value = "Select a paired device to continue."
+            publishServiceState(BluetoothState.ReadyDisconnected)
+            return
+        }
         if (activeDev != null) {
             publishConnectedHost(activeDev)
             return
@@ -1162,6 +1194,7 @@ class BluetoothKeyboardManager(private val context: Context) {
             hidDeviceProfile?.getConnectionState(current) == BluetoothProfile.STATE_CONNECTED) return
         reconciliation?.cancel()
         reconciliation = null
+        checkingLink.value = false
         proxyLossCount = 0
         val isNewLink = current?.address != device.address
         if (isNewLink) connectionEpoch.incrementAndGet()
@@ -1174,7 +1207,13 @@ class BluetoothKeyboardManager(private val context: Context) {
         _lifecycleState.value = HidLifecycleState.Connected(device.address)
         if (!publishServiceState(BluetoothState.Connected(device.name ?: context.getString(R.string.ui_paired_host)))) return
         _statusMessage.value = "Link established with '${device.name ?: context.getString(R.string.ui_host)}'! Keyboard active."
-        if (isNewLink) resetKeyboardState()
+        if (isNewLink) {
+            resetKeyboardState()
+            // LED state belongs to the host, even when two hosts use the same layout.
+            _capsLockState.value = false
+            _scrollLockState.value = false
+            _numLockState.value = true
+        }
         updateBondedDevices()
         if (isNewLink) {
             audioSweep = Any()
@@ -1290,24 +1329,37 @@ class BluetoothKeyboardManager(private val context: Context) {
                         if (reconciliation?.isActive == true) return
                         val link = audioSweep
                         releaseAllInputs()
-                        reconciliation = managerScope.launch {
-                            for (interval in listOf(150L, 350L, 500L, 1000L)) {
+                        checkingLink.value = true
+                        val checkJob = managerScope.launch(reconciliationDispatcher, start = CoroutineStart.LAZY) {
+                            val intervals = listOf(150L, 350L, 500L, 1000L)
+                            for ((index, interval) in intervals.withIndex()) {
                                 delay(interval)
                                 synchronized(connectionSelectionLock) {
                                     if (closed || activeRegistrationAttempt !== attempt ||
                                         audioSweep !== link || _connectedDevice.value != device) return@launch
                                     val current = runCatching { hidDeviceProfile?.getConnectionState(device) }.getOrNull()
-                                    if (current == BluetoothProfile.STATE_DISCONNECTED) {
+                                    // A transient or unreadable proxy at the final deadline is
+                                    // insufficient evidence to resume sending to this host.
+                                    if (current == BluetoothProfile.STATE_DISCONNECTED ||
+                                        (index == intervals.lastIndex && current != BluetoothProfile.STATE_CONNECTED)) {
                                         onConnectionStateChanged(device, BluetoothProfile.STATE_DISCONNECTED)
                                         return@launch
                                     }
                                 }
                             }
                         }
+                        reconciliation = checkJob
+                        checkJob.invokeOnCompletion {
+                            synchronized(connectionSelectionLock) {
+                                if (reconciliation === checkJob) checkingLink.value = false
+                            }
+                        }
+                        checkJob.start()
                         return
                     }
                     reconciliation?.cancel()
                     reconciliation = null
+                    checkingLink.value = false
                     connectionEpoch.incrementAndGet()
                     _connectedDevice.value = null
                     audioSweep = Any()
@@ -1327,7 +1379,7 @@ class BluetoothKeyboardManager(private val context: Context) {
             logHidEvent("callback setReport device=${device.address} type=$type id=$id length=${data.size}")
             if (type == BluetoothHidDevice.REPORT_TYPE_OUTPUT) {
                 if (id == 1.toByte()) {
-                    parseLedReport(data)
+                    parseLedReport(device, data)
                 }
             }
             try {
@@ -1342,7 +1394,7 @@ class BluetoothKeyboardManager(private val context: Context) {
             if (activeRegistrationAttempt !== attempt) return
             logHidEvent("callback interruptData device=${device.address} id=$reportId length=${data.size}")
             if (reportId == 1.toByte()) {
-                parseLedReport(data)
+                parseLedReport(device, data)
             }
         }
 
@@ -1364,7 +1416,8 @@ class BluetoothKeyboardManager(private val context: Context) {
             logHidEvent("callback virtualCableUnplug device=${device.address}")
         }
 
-        private fun parseLedReport(data: ByteArray?) {
+        private fun parseLedReport(device: BluetoothDevice, data: ByteArray?) = synchronized(connectionSelectionLock) {
+            if (closed || activeRegistrationAttempt !== attempt || _connectedDevice.value != device) return
             if (data == null || data.isEmpty()) return
             val ledByte = if (data.size > 1 && data[0] == 1.toByte()) {
                 data[1].toInt()
@@ -1671,10 +1724,19 @@ class BluetoothKeyboardManager(private val context: Context) {
         Unit
     }
 
+    // Read related flows together. A delayed collector must never combine an old host
+    // with a new registration or a cleared switch request.
+    internal fun <T> readSession(read: () -> T): T = synchronized(connectionSelectionLock) { read() }
+
+    internal fun inputEpochFor(host: String?): Long? = synchronized(connectionSelectionLock) {
+        if (host == null || _connectedDevice.value?.address != host) null else inputEpoch()
+    }
+
     internal fun inputEpoch(): Long? = synchronized(connectionSelectionLock) {
-        if (closed || suppressIncomingConnection || switchingGamepadDescriptor || _hasPendingConnection.value ||
-            reconciliation?.isActive == true ||
-            _connectedDevice.value == null) null else connectionEpoch.get()
+        if (closed || suppressIncomingConnection || switchingGamepadDescriptor) return null
+        val session = sessionSnapshot(_serviceState.value, _lifecycleState.value, appRegistrationState.value,
+            _connectedDevice.value?.address, _connectionTargetAddress.value, _hasPendingConnection.value, checkingLink.value)
+        if (session.inputEnabled) connectionEpoch.get() else null
     }
 
     // IME strokes can spend seconds queued before reaching the report executor.
@@ -1799,6 +1861,27 @@ class BluetoothKeyboardManager(private val context: Context) {
     }
 
 
+
+    // A sleeping host may disappear without a callback. Only check the proxy on
+    // failure, off the UI thread. A rejected report alone is not proof of link loss.
+    @SuppressLint("MissingPermission")
+    private fun checkFailedReport(hid: BluetoothHidDevice, device: BluetoothDevice, epoch: Long) {
+        if (runCatching { hid.getConnectionState(device) }.getOrNull() != BluetoothProfile.STATE_DISCONNECTED) return
+        synchronized(connectionSelectionLock) {
+            if (closed || hid !== hidDeviceProfile || epoch != connectionEpoch.get() ||
+                _connectedDevice.value != device || _hasPendingConnection.value || suppressIncomingConnection ||
+                switchingGamepadDescriptor || !appRegistrationState.value) return
+            connectionEpoch.incrementAndGet()
+            reconciliation?.cancel()
+            reconciliation = null
+            checkingLink.value = false
+            _connectedDevice.value = null
+            audioSweep = Any()
+            resetKeyboardState()
+            _lifecycleState.value = HidLifecycleState.Error(HidFailure.LINK_DROPPED)
+            publishServiceState(BluetoothState.ReadyDisconnected)
+        }
+    }
 
     fun resetKeyboardState() {
         synchronized(activeKeys) {

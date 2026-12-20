@@ -35,7 +35,7 @@ class HelpActivity : BlukeActivity() {
         val isFirstRun = intent.getBooleanExtra("first_run", false)
         
         setContent {
-            val resourceContext = androidx.compose.ui.platform.LocalContext.current
+            val uiResources = androidx.compose.ui.platform.LocalResources.current
             MyApplicationTheme {
                 var timer by remember { mutableIntStateOf(if (isFirstRun) 5 else 0) }
                 LaunchedEffect(timer) {
@@ -58,11 +58,11 @@ class HelpActivity : BlukeActivity() {
                             navigationIcon = {
                                 if (!isFirstRun || timer == 0) {
                                     IconButton(onClick = { finish() }) {
-                                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = resourceContext.getString(R.string.ui_back))
+                                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = uiResources.getString(R.string.ui_back))
                                     }
                                 }
                             },
-                            colors = TopAppBarDefaults.largeTopAppBarColors(
+                            colors = TopAppBarDefaults.topAppBarColors(
                                 containerColor = MaterialTheme.colorScheme.surface,
                                 titleContentColor = MaterialTheme.colorScheme.onSurface
                             ),
@@ -83,7 +83,7 @@ class HelpActivity : BlukeActivity() {
                                         .fillMaxWidth()
                                         .padding(16.dp)
                                 ) {
-                                    Text(if (timer > 0) resourceContext.getString(R.string.ui_i_understand_d, timer) else resourceContext.getString(R.string.ui_i_understand))
+                                    Text(if (timer > 0) uiResources.getString(R.string.ui_i_understand_d, timer) else uiResources.getString(R.string.ui_i_understand))
                                 }
                             }
                         }
@@ -101,57 +101,57 @@ class HelpActivity : BlukeActivity() {
                         
                         StepSection(
                             icon = Icons.Default.Bluetooth, 
-                            title = resourceContext.getString(R.string.ui_connect_a_new_host),
+                            title = uiResources.getString(R.string.ui_connect_a_new_host),
                             steps = listOf(
-                                resourceContext.getString(R.string.ui_make_the_computer_tv_tablet_or_phone_visible_in_its_bluetooth_settings),
-                                resourceContext.getString(R.string.ui_scan_in_bluke_and_tap_the_host_name),
-                                resourceContext.getString(R.string.ui_accept_the_matching_pairing_prompt_on_both_devices),
-                                resourceContext.getString(R.string.ui_wait_for_bluke_s_status_dot_to_turn_green_before_sending_input)
+                                uiResources.getString(R.string.ui_make_the_computer_tv_tablet_or_phone_visible_in_its_bluetooth_settings),
+                                uiResources.getString(R.string.ui_scan_in_bluke_and_tap_the_host_name),
+                                uiResources.getString(R.string.ui_accept_the_matching_pairing_prompt_on_both_devices),
+                                uiResources.getString(R.string.ui_wait_for_bluke_s_status_dot_to_turn_green_before_sending_input)
                             )
                         )
                         
                         StepSection(
                             icon = Icons.Default.BluetoothConnected, 
-                            title = resourceContext.getString(R.string.ui_repair_a_stale_pairing),
+                            title = uiResources.getString(R.string.ui_repair_a_stale_pairing),
                             steps = listOf(
-                                resourceContext.getString(R.string.ui_forget_the_host_in_this_phone_s_bluetooth_settings),
-                                resourceContext.getString(R.string.ui_remove_bluke_or_this_phone_from_the_host_s_bluetooth_settings),
-                                resourceContext.getString(R.string.ui_toggle_bluetooth_on_both_sides_then_pair_again_from_bluke),
-                                resourceContext.getString(R.string.ui_reinstalling_bluke_alone_does_not_clear_the_host_s_cached_hid_layout)
+                                uiResources.getString(R.string.ui_forget_the_host_in_this_phone_s_bluetooth_settings),
+                                uiResources.getString(R.string.ui_remove_bluke_or_this_phone_from_the_host_s_bluetooth_settings),
+                                uiResources.getString(R.string.ui_toggle_bluetooth_on_both_sides_then_pair_again_from_bluke),
+                                uiResources.getString(R.string.ui_reinstalling_bluke_alone_does_not_clear_the_host_s_cached_hid_layout)
                             )
                         )
                         
                         StepSection(
                             icon = Icons.Default.Warning, 
-                            title = resourceContext.getString(R.string.ui_pairing_was_refused),
+                            title = uiResources.getString(R.string.ui_pairing_was_refused),
                             isWarning = true,
                             steps = listOf(
-                                resourceContext.getString(R.string.ui_a_refusal_means_the_host_or_phone_rejected_the_request_it_does_not_prove),
-                                resourceContext.getString(R.string.ui_retry_once_and_accept_every_prompt_on_both_devices),
-                                resourceContext.getString(R.string.ui_if_it_repeats_use_the_full_repair_steps_above)
+                                uiResources.getString(R.string.ui_a_refusal_means_the_host_or_phone_rejected_the_request_it_does_not_prove),
+                                uiResources.getString(R.string.ui_retry_once_and_accept_every_prompt_on_both_devices),
+                                uiResources.getString(R.string.ui_if_it_repeats_use_the_full_repair_steps_above)
                             )
                         )
 
                         StepSection(
                             icon = Icons.Default.ErrorOutline, 
-                            title = resourceContext.getString(R.string.ui_controller_and_browser_games),
+                            title = uiResources.getString(R.string.ui_controller_and_browser_games),
                             isWarning = true,
                             steps = listOf(
-                                resourceContext.getString(R.string.ui_choose_native_for_windows_linux_games_android_for_android_games_or_web_w),
-                                resourceContext.getString(R.string.ui_tap_the_controller_mode_button_to_cycle_native_android_web_hold_it_to_op),
-                                resourceContext.getString(R.string.ui_for_steam_enable_the_controller_in_steam_input_and_verify_it_in_steam_s_),
-                                resourceContext.getString(R.string.ui_bluke_is_a_generic_hid_gamepad_not_an_xbox_xinput_device_some_newer_wind)
+                                uiResources.getString(R.string.ui_choose_native_for_windows_linux_games_android_for_android_games_or_web_w),
+                                uiResources.getString(R.string.ui_tap_the_controller_mode_button_to_cycle_native_android_web_hold_it_to_op),
+                                uiResources.getString(R.string.ui_for_steam_enable_the_controller_in_steam_input_and_verify_it_in_steam_s_),
+                                uiResources.getString(R.string.ui_bluke_is_a_generic_hid_gamepad_not_an_xbox_xinput_device_some_newer_wind)
                             )
                         )
 
                         StepSection(
                             icon = Icons.Default.Warning,
-                            title = resourceContext.getString(R.string.ui_platform_limitations),
+                            title = uiResources.getString(R.string.ui_platform_limitations),
                             steps = listOf(
-                                resourceContext.getString(R.string.ui_support_depends_on_the_phone_firmware_exposing_android_s_bluetooth_hid_d),
-                                resourceContext.getString(R.string.ui_apple_hosts_may_pair_but_can_restrict_composite_keyboard_pointer_or_game),
-                                resourceContext.getString(R.string.ui_host_audio_routing_prevention_is_a_best_effort_workaround_for_linux_and_),
-                                resourceContext.getString(R.string.ui_if_android_repeatedly_rejects_hid_registration_use_retry_once_the_incomp)
+                                uiResources.getString(R.string.ui_support_depends_on_the_phone_firmware_exposing_android_s_bluetooth_hid_d),
+                                uiResources.getString(R.string.ui_apple_hosts_may_pair_but_can_restrict_composite_keyboard_pointer_or_game),
+                                uiResources.getString(R.string.ui_host_audio_routing_prevention_is_a_best_effort_workaround_for_linux_and_),
+                                uiResources.getString(R.string.ui_if_android_repeatedly_rejects_hid_registration_use_retry_once_the_incomp)
                             )
                         )
                         

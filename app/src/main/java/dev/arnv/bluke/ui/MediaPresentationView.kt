@@ -377,7 +377,7 @@ private fun MultimediaButtonDeck(
     triggerVibration: (Long) -> Unit,
     modifier: Modifier,
 ) {
-    val resourceContext = androidx.compose.ui.platform.LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val contentRotation = if (posture == MultimediaPosture.PORTRAIT_HELD) -90f else 0f
     Row(
         modifier = modifier,
@@ -412,7 +412,7 @@ private fun MultimediaButtonDeck(
                 horizontalArrangement = Arrangement.Center,
             ) {
                 MultimediaActionButton(
-                    RemoteAction.Key(resourceContext.getString(R.string.ui_up), Icons.Default.KeyboardArrowUp, KeyboardLayouts.KEY_UP),
+                    RemoteAction.Key(uiResources.getString(R.string.ui_up), Icons.Default.KeyboardArrowUp, KeyboardLayouts.KEY_UP),
                     btManager,
                     buttonWidth,
                     buttonHeight,
@@ -421,7 +421,7 @@ private fun MultimediaButtonDeck(
             }
             Row(horizontalArrangement = Arrangement.spacedBy(horizontalGap)) {
                 MultimediaActionButton(
-                    RemoteAction.Key(resourceContext.getString(R.string.ui_left), Icons.AutoMirrored.Filled.KeyboardArrowLeft, KeyboardLayouts.KEY_LEFT),
+                    RemoteAction.Key(uiResources.getString(R.string.ui_left), Icons.AutoMirrored.Filled.KeyboardArrowLeft, KeyboardLayouts.KEY_LEFT),
                     btManager,
                     buttonWidth,
                     buttonHeight,
@@ -436,7 +436,7 @@ private fun MultimediaButtonDeck(
                     triggerVibration,
                 )
                 MultimediaActionButton(
-                    RemoteAction.Key(resourceContext.getString(R.string.ui_right), Icons.AutoMirrored.Filled.KeyboardArrowRight, KeyboardLayouts.KEY_RIGHT),
+                    RemoteAction.Key(uiResources.getString(R.string.ui_right), Icons.AutoMirrored.Filled.KeyboardArrowRight, KeyboardLayouts.KEY_RIGHT),
                     btManager,
                     buttonWidth,
                     buttonHeight,
@@ -448,7 +448,7 @@ private fun MultimediaButtonDeck(
                 horizontalArrangement = Arrangement.Center,
             ) {
                 MultimediaActionButton(
-                    RemoteAction.Key(resourceContext.getString(R.string.ui_down), Icons.Default.KeyboardArrowDown, KeyboardLayouts.KEY_DOWN),
+                    RemoteAction.Key(uiResources.getString(R.string.ui_down), Icons.Default.KeyboardArrowDown, KeyboardLayouts.KEY_DOWN),
                     btManager,
                     buttonWidth,
                     buttonHeight,
@@ -457,7 +457,7 @@ private fun MultimediaButtonDeck(
             }
             Row(horizontalArrangement = Arrangement.spacedBy(horizontalGap)) {
                 MultimediaActionButton(
-                    RemoteAction.Key(resourceContext.getString(R.string.ui_back), null, KeyboardLayouts.KEY_BACKSPACE),
+                    RemoteAction.Key(uiResources.getString(R.string.ui_back), null, KeyboardLayouts.KEY_BACKSPACE),
                     btManager,
                     buttonWidth,
                     buttonHeight,
@@ -465,7 +465,7 @@ private fun MultimediaButtonDeck(
                     triggerVibration,
                 )
                 MultimediaActionButton(
-                    RemoteAction.Key(resourceContext.getString(R.string.ui_start), null, KeyboardLayouts.KEY_F5),
+                    RemoteAction.Key(uiResources.getString(R.string.ui_start), null, KeyboardLayouts.KEY_F5),
                     btManager,
                     buttonWidth,
                     buttonHeight,
@@ -473,7 +473,7 @@ private fun MultimediaButtonDeck(
                     triggerVibration,
                 )
                 MultimediaActionButton(
-                    RemoteAction.Key(resourceContext.getString(R.string.ui_menu), null, KEY_APPLICATION),
+                    RemoteAction.Key(uiResources.getString(R.string.ui_menu), null, KEY_APPLICATION),
                     btManager,
                     buttonWidth,
                     buttonHeight,
@@ -567,16 +567,16 @@ private fun SlideNavigationColumn(
     gap: Dp,
     triggerVibration: (Long) -> Unit,
 ) {
-    val resourceContext = androidx.compose.ui.platform.LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(gap)) {
         MultimediaActionButton(
-            RemoteAction.Key(resourceContext.getString(R.string.ui_previous_slide), Icons.Default.KeyboardArrowUp, KeyboardLayouts.KEY_PAGEUP),
+            RemoteAction.Key(uiResources.getString(R.string.ui_previous_slide), Icons.Default.KeyboardArrowUp, KeyboardLayouts.KEY_PAGEUP),
             btManager,
             Modifier.weight(1f).fillMaxWidth(),
             triggerVibration = triggerVibration,
         )
         MultimediaActionButton(
-            RemoteAction.Key(resourceContext.getString(R.string.ui_next_slide), Icons.Default.KeyboardArrowDown, KeyboardLayouts.KEY_PAGEDOWN),
+            RemoteAction.Key(uiResources.getString(R.string.ui_next_slide), Icons.Default.KeyboardArrowDown, KeyboardLayouts.KEY_PAGEDOWN),
             btManager,
             Modifier.weight(1f).fillMaxWidth(),
             triggerVibration = triggerVibration,
@@ -591,16 +591,16 @@ private fun SlideNavigationRow(
     gap: Dp,
     triggerVibration: (Long) -> Unit,
 ) {
-    val resourceContext = androidx.compose.ui.platform.LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(gap)) {
         MultimediaActionButton(
-            RemoteAction.Key(resourceContext.getString(R.string.ui_previous_slide), Icons.AutoMirrored.Filled.KeyboardArrowLeft, KeyboardLayouts.KEY_PAGEUP),
+            RemoteAction.Key(uiResources.getString(R.string.ui_previous_slide), Icons.AutoMirrored.Filled.KeyboardArrowLeft, KeyboardLayouts.KEY_PAGEUP),
             btManager,
             Modifier.weight(1f).fillMaxHeight(),
             triggerVibration = triggerVibration,
         )
         MultimediaActionButton(
-            RemoteAction.Key(resourceContext.getString(R.string.ui_next_slide), Icons.AutoMirrored.Filled.KeyboardArrowRight, KeyboardLayouts.KEY_PAGEDOWN),
+            RemoteAction.Key(uiResources.getString(R.string.ui_next_slide), Icons.AutoMirrored.Filled.KeyboardArrowRight, KeyboardLayouts.KEY_PAGEDOWN),
             btManager,
             Modifier.weight(1f).fillMaxHeight(),
             triggerVibration = triggerVibration,
@@ -615,11 +615,11 @@ private fun MouseButtonRow(
     gap: Dp,
     triggerVibration: (Long) -> Unit,
 ) {
-    val resourceContext = androidx.compose.ui.platform.LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(gap)) {
-        MouseHoldButton(resourceContext.getString(R.string.ui_left_mouse_button), 0x01, btManager, Modifier.weight(1f).fillMaxHeight(), triggerVibration)
-        MouseHoldButton(resourceContext.getString(R.string.ui_middle_mouse_button), 0x04, btManager, Modifier.weight(1f).fillMaxHeight(), triggerVibration)
-        MouseHoldButton(resourceContext.getString(R.string.ui_right_mouse_button), 0x02, btManager, Modifier.weight(1f).fillMaxHeight(), triggerVibration)
+        MouseHoldButton(uiResources.getString(R.string.ui_left_mouse_button), 0x01, btManager, Modifier.weight(1f).fillMaxHeight(), triggerVibration)
+        MouseHoldButton(uiResources.getString(R.string.ui_middle_mouse_button), 0x04, btManager, Modifier.weight(1f).fillMaxHeight(), triggerVibration)
+        MouseHoldButton(uiResources.getString(R.string.ui_right_mouse_button), 0x02, btManager, Modifier.weight(1f).fillMaxHeight(), triggerVibration)
     }
 }
 
@@ -630,11 +630,11 @@ private fun MouseButtonColumn(
     gap: Dp,
     triggerVibration: (Long) -> Unit,
 ) {
-    val resourceContext = androidx.compose.ui.platform.LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(gap)) {
-        MouseHoldButton(resourceContext.getString(R.string.ui_left_mouse_button), 0x01, btManager, Modifier.weight(1f).fillMaxWidth(), triggerVibration)
-        MouseHoldButton(resourceContext.getString(R.string.ui_middle_mouse_button), 0x04, btManager, Modifier.weight(1f).fillMaxWidth(), triggerVibration)
-        MouseHoldButton(resourceContext.getString(R.string.ui_right_mouse_button), 0x02, btManager, Modifier.weight(1f).fillMaxWidth(), triggerVibration)
+        MouseHoldButton(uiResources.getString(R.string.ui_left_mouse_button), 0x01, btManager, Modifier.weight(1f).fillMaxWidth(), triggerVibration)
+        MouseHoldButton(uiResources.getString(R.string.ui_middle_mouse_button), 0x04, btManager, Modifier.weight(1f).fillMaxWidth(), triggerVibration)
+        MouseHoldButton(uiResources.getString(R.string.ui_right_mouse_button), 0x02, btManager, Modifier.weight(1f).fillMaxWidth(), triggerVibration)
     }
 }
 
@@ -767,9 +767,9 @@ private fun MultimediaUprightBar(
     isVibrationEnabled: Boolean,
     onToggleVibration: () -> Unit,
 ) {
-    val resourceContext = androidx.compose.ui.platform.LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val context = LocalContext.current
-    val hostStatusDescription = if (isConnected) resourceContext.getString(R.string.ui_host_connected) else resourceContext.getString(R.string.ui_host_offline)
+    val hostStatusDescription = if (isConnected) uiResources.getString(R.string.ui_host_connected) else uiResources.getString(R.string.ui_host_offline)
     Column(
         modifier = Modifier
             .width(42.dp)
@@ -779,10 +779,10 @@ private fun MultimediaUprightBar(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        UprightToolbarButton(LocalContext.current.getString(R.string.ui_close_multimedia), onClose) {
+        UprightToolbarButton(androidx.compose.ui.platform.LocalResources.current.getString(R.string.ui_close_multimedia), onClose) {
             Icon(Icons.Default.Close, null, tint = Color.White, modifier = Modifier.size(13.dp))
         }
-        UprightToolbarButton(LocalContext.current.getString(R.string.ui_switch_input_mode), onModeChange) {
+        UprightToolbarButton(androidx.compose.ui.platform.LocalResources.current.getString(R.string.ui_switch_input_mode), onModeChange) {
             Icon(Icons.Default.Mouse, null, tint = Color.White, modifier = Modifier.size(13.dp))
         }
         Box(
@@ -796,7 +796,7 @@ private fun MultimediaUprightBar(
         )
         ReconnectHostButton(btManager, iconOnly = true)
         Spacer(Modifier.weight(1f))
-        UprightToolbarButton(resourceContext.getString(R.string.ui_pointer_sensitivity_sx, sensitivity.toString()), onSensitivityChange) {
+        UprightToolbarButton(uiResources.getString(R.string.ui_pointer_sensitivity_sx, sensitivity.toString()), onSensitivityChange) {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -805,7 +805,7 @@ private fun MultimediaUprightBar(
                 Text("${sensitivity}x", color = Color.White, fontSize = 7.sp, fontWeight = FontWeight.Bold)
             }
         }
-        UprightToolbarButton(resourceContext.getString(R.string.ui_scroll_sensitivity_sx, scrollSensitivity.toString()), onScrollSensitivityChange) {
+        UprightToolbarButton(uiResources.getString(R.string.ui_scroll_sensitivity_sx, scrollSensitivity.toString()), onScrollSensitivityChange) {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -815,7 +815,7 @@ private fun MultimediaUprightBar(
             }
         }
         UprightToolbarButton(
-            if (isVibrationEnabled) LocalContext.current.getString(R.string.ui_disable_vibration) else LocalContext.current.getString(R.string.ui_enable_vibration),
+            if (isVibrationEnabled) androidx.compose.ui.platform.LocalResources.current.getString(R.string.ui_disable_vibration) else androidx.compose.ui.platform.LocalResources.current.getString(R.string.ui_enable_vibration),
             onToggleVibration,
         ) {
             Icon(
@@ -868,13 +868,14 @@ private fun MultimediaTopBar(
     onToggleVibration: () -> Unit,
 ) {
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val connectedDevice by btManager.connectedDevice.collectAsState()
     val hostLabel = try {
-        (connectedDevice ?: btManager.getReconnectTarget())?.name ?: context.getString(R.string.ui_no_host)
+        (connectedDevice ?: btManager.getReconnectTarget())?.name ?: uiResources.getString(R.string.ui_no_host)
     } catch (_: SecurityException) {
-        if (isConnected) context.getString(R.string.ui_host) else context.getString(R.string.ui_no_host)
+        if (isConnected) uiResources.getString(R.string.ui_host) else uiResources.getString(R.string.ui_no_host)
     }
-    val hostStatusDescription = context.getString(if (isConnected) R.string.ui_host_connected else R.string.ui_host_offline)
+    val hostStatusDescription = uiResources.getString(if (isConnected) R.string.ui_host_connected else R.string.ui_host_offline)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -919,7 +920,7 @@ private fun MultimediaTopBar(
             Text(hostLabel, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             ReconnectHostButton(btManager, iconOnly = true)
             if (!isConnected) {
-                Text(LocalContext.current.getString(R.string.ui_offline_marker), color = Color.White.copy(alpha = 0.45f), fontSize = 9.sp)
+                Text(androidx.compose.ui.platform.LocalResources.current.getString(R.string.ui_offline_marker), color = Color.White.copy(alpha = 0.45f), fontSize = 9.sp)
             }
         }
 
@@ -933,7 +934,7 @@ private fun MultimediaTopBar(
                 Text("${sensitivity}x", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
             }
             ToolbarPill(onClick = onScrollSensitivityChange) {
-                Icon(Icons.Default.KeyboardArrowUp, LocalContext.current.getString(R.string.ui_scroll_speed), tint = Color.White, modifier = Modifier.size(12.dp))
+                Icon(Icons.Default.KeyboardArrowUp, androidx.compose.ui.platform.LocalResources.current.getString(R.string.ui_scroll_speed), tint = Color.White, modifier = Modifier.size(12.dp))
                 Spacer(Modifier.width(4.dp))
                 Text("${scrollSensitivity}x", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
             }
@@ -946,7 +947,7 @@ private fun MultimediaTopBar(
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         Icons.Default.Vibration,
-                        if (isVibrationEnabled) LocalContext.current.getString(R.string.ui_disable_vibration) else LocalContext.current.getString(R.string.ui_enable_vibration),
+                        if (isVibrationEnabled) androidx.compose.ui.platform.LocalResources.current.getString(R.string.ui_disable_vibration) else androidx.compose.ui.platform.LocalResources.current.getString(R.string.ui_enable_vibration),
                         tint = if (isVibrationEnabled) Color.White else Color.White.copy(alpha = 0.4f),
                         modifier = Modifier.size(12.dp),
                     )

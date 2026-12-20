@@ -31,15 +31,4 @@ class HomeUiPolicyTest {
         assertFalse(BluetoothState.ReadyDisconnected.blocksInputLaunch())
         assertFalse(BluetoothState.PairingMode("host").blocksInputLaunch())
     }
-
-    @Test
-    fun onlyAnActionableConnectionFailureShowsAToast() {
-        val rejected = HidLifecycleState.Error(HidFailure.CONNECTION_REJECTED)
-        assertFalse(shouldShowBluetoothErrorToast(BluetoothState.InitializingCapabilities, rejected))
-        assertFalse(shouldShowBluetoothErrorToast(BluetoothState.CheckingCapabilities, rejected))
-        assertFalse(shouldShowBluetoothErrorToast(BluetoothState.ProfileNotSupported, rejected))
-        assertFalse(shouldShowBluetoothErrorToast(BluetoothState.ReadyDisconnected,
-            HidLifecycleState.Error(HidFailure.REGISTRATION_REJECTED)))
-        assertTrue(shouldShowBluetoothErrorToast(BluetoothState.ReadyDisconnected, rejected))
-    }
 }

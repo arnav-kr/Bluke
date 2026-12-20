@@ -32,7 +32,7 @@ class DeveloperOptionsActivity : BlukeActivity() {
         super.onCreate(savedInstanceState)
         
         setContent {
-            val resourceContext = androidx.compose.ui.platform.LocalContext.current
+            val uiResources = androidx.compose.ui.platform.LocalResources.current
             MyApplicationTheme {
                 val context = LocalContext.current
                 val sharedPrefs = context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
@@ -70,10 +70,10 @@ class DeveloperOptionsActivity : BlukeActivity() {
                             title = { Text(stringResource(R.string.ui_developer_options_title)) },
                             navigationIcon = {
                                 IconButton(onClick = { finish() }) {
-                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = resourceContext.getString(R.string.ui_back))
+                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = uiResources.getString(R.string.ui_back))
                                 }
                             },
-                            colors = TopAppBarDefaults.largeTopAppBarColors(
+                            colors = TopAppBarDefaults.topAppBarColors(
                                 containerColor = MaterialTheme.colorScheme.surface,
                                 titleContentColor = MaterialTheme.colorScheme.onSurface
                             ),
@@ -97,7 +97,7 @@ class DeveloperOptionsActivity : BlukeActivity() {
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
                         ) {
                             Text(
-                                text = resourceContext.getString(R.string.ui_warning_these_settings_are_intended_for_development_use_only_they_may_ca),
+                                text = uiResources.getString(R.string.ui_warning_these_settings_are_intended_for_development_use_only_they_may_ca),
                                 color = MaterialTheme.colorScheme.onErrorContainer,
                                 modifier = Modifier.padding(16.dp),
                                 style = MaterialTheme.typography.bodyMedium
@@ -140,16 +140,16 @@ class DeveloperOptionsActivity : BlukeActivity() {
                         SettingsCardGroup(
                             items = listOf(
                                 SettingsItemData(
-                                    title = resourceContext.getString(R.string.ui_developer_logs),
-                                    subtitle = resourceContext.getString(R.string.ui_live_bluetooth_packets_and_os_logs),
+                                    title = uiResources.getString(R.string.ui_developer_logs),
+                                    subtitle = uiResources.getString(R.string.ui_live_bluetooth_packets_and_os_logs),
                                     icon = { Icon(Icons.AutoMirrored.Filled.ListAlt, null) },
                                     onClick = { 
                                         startActivity(Intent(this@DeveloperOptionsActivity, DeveloperLogsActivity::class.java))
                                     }
                                 ),
                                 SettingsItemData(
-                                    title = resourceContext.getString(R.string.ui_force_app_update_popup),
-                                    subtitle = resourceContext.getString(R.string.ui_mocks_an_app_update_on_homescreen),
+                                    title = uiResources.getString(R.string.ui_force_app_update_popup),
+                                    subtitle = uiResources.getString(R.string.ui_mocks_an_app_update_on_homescreen),
                                     action = {
                                         Switch(
                                             checked = mockUpdatePopup,
@@ -161,8 +161,8 @@ class DeveloperOptionsActivity : BlukeActivity() {
                                     }
                                 ),
                                 SettingsItemData(
-                                    title = resourceContext.getString(R.string.ui_force_gamepad_guide),
-                                    subtitle = resourceContext.getString(R.string.ui_shows_the_first_use_controller_guidance_on_home),
+                                    title = uiResources.getString(R.string.ui_force_gamepad_guide),
+                                    subtitle = uiResources.getString(R.string.ui_shows_the_first_use_controller_guidance_on_home),
                                     action = {
                                         Switch(
                                             checked = mockGamepadGuide,
@@ -174,8 +174,8 @@ class DeveloperOptionsActivity : BlukeActivity() {
                                     },
                                 ),
                                 SettingsItemData(
-                                    title = resourceContext.getString(R.string.ui_force_troubleshooting_nudge),
-                                    subtitle = resourceContext.getString(R.string.ui_shows_the_contextual_connection_help_card_on_home),
+                                    title = uiResources.getString(R.string.ui_force_troubleshooting_nudge),
+                                    subtitle = uiResources.getString(R.string.ui_shows_the_contextual_connection_help_card_on_home),
                                     action = {
                                         Switch(
                                             checked = mockTroubleshootingNudge,
@@ -187,17 +187,17 @@ class DeveloperOptionsActivity : BlukeActivity() {
                                     },
                                 ),
                                 SettingsItemData(
-                                    title = resourceContext.getString(R.string.ui_home_screen_error_state),
-                                    subtitle = resourceContext.getString(R.string.ui_force_ui_into_specific_error_state),
+                                    title = uiResources.getString(R.string.ui_home_screen_error_state),
+                                    subtitle = uiResources.getString(R.string.ui_force_ui_into_specific_error_state),
                                     action = {
                                         var expanded by remember { mutableStateOf(false) }
-                                        val errorOptions = listOf(resourceContext.getString(R.string.ui_none), resourceContext.getString(R.string.ui_bluetooth_disabled), resourceContext.getString(R.string.ui_device_unsupported), resourceContext.getString(R.string.ui_hid_unsupported))
+                                        val errorOptions = listOf(uiResources.getString(R.string.ui_none), uiResources.getString(R.string.ui_bluetooth_disabled), uiResources.getString(R.string.ui_device_unsupported), uiResources.getString(R.string.ui_hid_unsupported))
                                         val mockHidUnsupported = sharedPrefs.getBoolean("mock_hid_unsupported", false)
                                         val currentSelection = when {
-                                            mockBtDisabled -> resourceContext.getString(R.string.ui_bluetooth_disabled)
-                                            mockUnsupported -> resourceContext.getString(R.string.ui_device_unsupported)
-                                            mockHidUnsupported -> resourceContext.getString(R.string.ui_hid_unsupported)
-                                            else -> resourceContext.getString(R.string.ui_none)
+                                            mockBtDisabled -> uiResources.getString(R.string.ui_bluetooth_disabled)
+                                            mockUnsupported -> uiResources.getString(R.string.ui_device_unsupported)
+                                            mockHidUnsupported -> uiResources.getString(R.string.ui_hid_unsupported)
+                                            else -> uiResources.getString(R.string.ui_none)
                                         }
                                         Box {
                                             TextButton(onClick = { expanded = true }) {
@@ -209,22 +209,22 @@ class DeveloperOptionsActivity : BlukeActivity() {
                                                         text = { Text(option) },
                                                         onClick = {
                                                             when (option) {
-                                                                resourceContext.getString(R.string.ui_none) -> {
+                                                                uiResources.getString(R.string.ui_none) -> {
                                                                     mockBtDisabled = false
                                                                     mockUnsupported = false
                                                                     sharedPrefs.edit { putBoolean("mock_hid_unsupported", false) }
                                                                 }
-                                                                resourceContext.getString(R.string.ui_bluetooth_disabled) -> {
+                                                                uiResources.getString(R.string.ui_bluetooth_disabled) -> {
                                                                     mockBtDisabled = true
                                                                     mockUnsupported = false
                                                                     sharedPrefs.edit { putBoolean("mock_hid_unsupported", false) }
                                                                 }
-                                                                resourceContext.getString(R.string.ui_device_unsupported) -> {
+                                                                uiResources.getString(R.string.ui_device_unsupported) -> {
                                                                     mockBtDisabled = false
                                                                     mockUnsupported = true
                                                                     sharedPrefs.edit { putBoolean("mock_hid_unsupported", false) }
                                                                 }
-                                                                resourceContext.getString(R.string.ui_hid_unsupported) -> {
+                                                                uiResources.getString(R.string.ui_hid_unsupported) -> {
                                                                     mockBtDisabled = false
                                                                     mockUnsupported = false
                                                                     sharedPrefs.edit { putBoolean("mock_hid_unsupported", true) }

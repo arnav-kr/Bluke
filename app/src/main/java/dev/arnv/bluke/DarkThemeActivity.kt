@@ -27,7 +27,7 @@ class DarkThemeActivity : BlukeActivity() {
         val sharedPrefs = getSharedPreferences("app_prefs", MODE_PRIVATE)
         
         setContent {
-            val resourceContext = androidx.compose.ui.platform.LocalContext.current
+            val uiResources = androidx.compose.ui.platform.LocalResources.current
             MyApplicationTheme {
                 var themeMode by remember { mutableIntStateOf(sharedPrefs.getInt("theme_mode", 0)) } // 0: System, 1: Off, 2: On
                 var highContrastMode by remember { mutableStateOf(sharedPrefs.getBoolean("high_contrast_mode", false)) }
@@ -41,10 +41,10 @@ class DarkThemeActivity : BlukeActivity() {
                             title = { Text(stringResource(R.string.ui_dark_theme)) },
                             navigationIcon = {
                                 IconButton(onClick = { finish() }) {
-                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = resourceContext.getString(R.string.ui_back))
+                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = uiResources.getString(R.string.ui_back))
                                 }
                             },
-                            colors = TopAppBarDefaults.largeTopAppBarColors(
+                            colors = TopAppBarDefaults.topAppBarColors(
                                 containerColor = MaterialTheme.colorScheme.surface,
                                 titleContentColor = MaterialTheme.colorScheme.onSurface
                             ),
@@ -64,7 +64,7 @@ class DarkThemeActivity : BlukeActivity() {
                         SettingsCardGroup(
                             items = listOf(
                                 SettingsItemData(
-                                    title = resourceContext.getString(R.string.ui_system),
+                                    title = uiResources.getString(R.string.ui_system),
                                     action = {
                                         RadioButton(
                                             selected = themeMode == 0,
@@ -80,7 +80,7 @@ class DarkThemeActivity : BlukeActivity() {
                                     }
                                 ),
                                 SettingsItemData(
-                                    title = resourceContext.getString(R.string.ui_off),
+                                    title = uiResources.getString(R.string.ui_off),
                                     action = {
                                         RadioButton(
                                             selected = themeMode == 1,
@@ -96,7 +96,7 @@ class DarkThemeActivity : BlukeActivity() {
                                     }
                                 ),
                                 SettingsItemData(
-                                    title = resourceContext.getString(R.string.ui_on),
+                                    title = uiResources.getString(R.string.ui_on),
                                     action = {
                                         RadioButton(
                                             selected = themeMode == 2,
@@ -115,11 +115,11 @@ class DarkThemeActivity : BlukeActivity() {
                         )
 
                         SettingsCardGroup(
-                            title = resourceContext.getString(R.string.ui_additional_settings),
+                            title = uiResources.getString(R.string.ui_additional_settings),
                             items = listOf(
                                 SettingsItemData(
-                                    title = resourceContext.getString(R.string.ui_high_contrast_dark_mode),
-                                    subtitle = resourceContext.getString(R.string.ui_pitch_black_dark_theme_for_devices_with_oled_display),
+                                    title = uiResources.getString(R.string.ui_high_contrast_dark_mode),
+                                    subtitle = uiResources.getString(R.string.ui_pitch_black_dark_theme_for_devices_with_oled_display),
                                     icon = { Icon(Icons.Default.Contrast, null, tint = MaterialTheme.colorScheme.primary) },
                                     action = {
                                         Switch(

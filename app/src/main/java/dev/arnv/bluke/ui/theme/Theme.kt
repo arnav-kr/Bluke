@@ -4,6 +4,8 @@ import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -39,6 +41,18 @@ private val DarkColorScheme =
     onSurfaceVariant = Color(0xFFCBC4D0),
     outline = Color(0xFF938F99)
   )
+
+// Keep the selected hue, darkening only accents that cannot carry white button text.
+internal fun accessibleAccent(color: Color): Color {
+    if (color.luminance() <= 0.182f) return color
+    var low = 0f
+    var high = 1f
+    repeat(10) {
+        val mid = (low + high) / 2
+        if (lerp(color, Color.Black, mid).luminance() > 0.182f) low = mid else high = mid
+    }
+    return lerp(color, Color.Black, high)
+}
 
 private val LightColorScheme =
   lightColorScheme(
@@ -125,7 +139,7 @@ fun MyApplicationTheme(
       }
       useDarkTheme -> DarkColorScheme.copy(
           primary = androidx.compose.ui.graphics.lerp(baseColor, Color.White, 0.68f),
-          primaryContainer = baseColor.copy(alpha = 0.3f),
+          primaryContainer = lerp(Color(0xFF141218), baseColor, 0.25f),
           onPrimaryContainer = Color.White,
           secondary = if (isVibrant) Color(0xFFE8DEF8) else if (isMonochrome) Color.LightGray else DarkColorScheme.secondary,
           background = if (highContrastMode) Color.Black else DarkColorScheme.background,
@@ -133,9 +147,9 @@ fun MyApplicationTheme(
           surfaceVariant = if (highContrastMode) Color(0xFF1C1C1E) else DarkColorScheme.surfaceVariant
       )
       else -> LightColorScheme.copy(
-          primary = baseColor,
-          primaryContainer = baseColor.copy(alpha = 0.2f),
-          onPrimaryContainer = baseColor.copy(alpha = 0.9f),
+          primary = accessibleAccent(baseColor),
+          primaryContainer = lerp(Color.White, baseColor, 0.15f),
+          onPrimaryContainer = lerp(baseColor, Color.Black, 0.60f),
           secondary = if (isVibrant) Color(0xFF625B71) else if (isMonochrome) Color.DarkGray else LightColorScheme.secondary
       )
     }

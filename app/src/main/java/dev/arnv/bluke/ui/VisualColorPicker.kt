@@ -40,7 +40,7 @@ fun VisualColorPicker(
     color: Int,
     onColorChange: (Int) -> Unit,
 ) {
-    val resourceContext = androidx.compose.ui.platform.LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val initialHsv = remember(color) {
         FloatArray(3).also { android.graphics.Color.colorToHSV(color, it) }
     }
@@ -149,7 +149,7 @@ fun VisualColorPicker(
     }
 
     TextButton(onClick = { showPreciseInput = !showPreciseInput }) {
-        Text(if (showPreciseInput) resourceContext.getString(R.string.ui_hide_precise_value) else resourceContext.getString(R.string.ui_enter_a_precise_hex_value))
+        Text(if (showPreciseInput) uiResources.getString(R.string.ui_hide_precise_value) else uiResources.getString(R.string.ui_enter_a_precise_hex_value))
     }
     if (showPreciseInput) {
         OutlinedTextField(

@@ -30,7 +30,7 @@ class SettingsActivity : BlukeActivity() {
         super.onCreate(savedInstanceState)
         
         setContent {
-            val resourceContext = androidx.compose.ui.platform.LocalContext.current
+            val uiResources = androidx.compose.ui.platform.LocalResources.current
             MyApplicationTheme {
                 val sharedPrefs = getSharedPreferences("app_prefs", MODE_PRIVATE)
                 val lifecycleOwner = LocalLifecycleOwner.current
@@ -55,10 +55,10 @@ class SettingsActivity : BlukeActivity() {
                             title = { Text(stringResource(R.string.ui_settings)) },
                             navigationIcon = {
                                 IconButton(onClick = { finish() }) {
-                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = resourceContext.getString(R.string.ui_back))
+                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = uiResources.getString(R.string.ui_back))
                                 }
                             },
-                            colors = TopAppBarDefaults.largeTopAppBarColors(
+                            colors = TopAppBarDefaults.topAppBarColors(
                                 containerColor = MaterialTheme.colorScheme.surface,
                                 titleContentColor = MaterialTheme.colorScheme.onSurface
                             ),
@@ -75,12 +75,12 @@ class SettingsActivity : BlukeActivity() {
                     ) {
                         Spacer(Modifier.height(8.dp))
                         SettingsCardGroup(
-                            title = resourceContext.getString(R.string.ui_general),
+                            title = uiResources.getString(R.string.ui_general),
                             items = listOf(
                                 SettingsItemData(
-                                    title = resourceContext.getString(R.string.ui_language),
+                                    title = uiResources.getString(R.string.ui_language),
                                     subtitle = LanguagePreferences.get().nativeName
-                                        ?: resourceContext.getString(R.string.ui_follow_system),
+                                        ?: uiResources.getString(R.string.ui_follow_system),
                                     icon = { Icon(Icons.Default.Language, null, tint = MaterialTheme.colorScheme.primary) },
                                     onClick = {
                                         startActivity(Intent(this@SettingsActivity, LanguageActivity::class.java))
@@ -89,27 +89,27 @@ class SettingsActivity : BlukeActivity() {
                             )
                         )
                         SettingsCardGroup(
-                            title = resourceContext.getString(R.string.ui_personalization),
+                            title = uiResources.getString(R.string.ui_personalization),
                             items = listOf(
                                 SettingsItemData(
-                                    title = resourceContext.getString(R.string.ui_look_feel),
-                                    subtitle = resourceContext.getString(R.string.ui_app_colors_dark_theme_haptics_and_key_sounds),
+                                    title = uiResources.getString(R.string.ui_look_feel),
+                                    subtitle = uiResources.getString(R.string.ui_app_colors_dark_theme_haptics_and_key_sounds),
                                     icon = { Icon(Icons.Default.ColorLens, null, tint = MaterialTheme.colorScheme.primary) },
                                     onClick = { 
                                         startActivity(Intent(this@SettingsActivity, LookAndFeelActivity::class.java))
                                     }
                                 ),
                                 SettingsItemData(
-                                    title = resourceContext.getString(R.string.ui_keyboard),
-                                    subtitle = resourceContext.getString(R.string.ui_typing_behavior_layouts_themes_and_key_sounds),
+                                    title = uiResources.getString(R.string.ui_keyboard),
+                                    subtitle = uiResources.getString(R.string.ui_typing_behavior_layouts_themes_and_key_sounds),
                                     icon = { Icon(Icons.Default.Keyboard, null, tint = MaterialTheme.colorScheme.primary) },
                                     onClick = {
                                         startActivity(Intent(this@SettingsActivity, KeyboardSettingsActivity::class.java))
                                     }
                                 ),
                                 SettingsItemData(
-                                    title = resourceContext.getString(R.string.ui_controller),
-                                    subtitle = resourceContext.getString(R.string.ui_gamepad_behavior_and_compatibility),
+                                    title = uiResources.getString(R.string.ui_controller),
+                                    subtitle = uiResources.getString(R.string.ui_gamepad_behavior_and_compatibility),
                                     icon = { Icon(Icons.Default.Gamepad, null, tint = MaterialTheme.colorScheme.primary) },
                                     onClick = {
                                         startActivity(Intent(this@SettingsActivity, ControllerSettingsActivity::class.java))
@@ -118,11 +118,11 @@ class SettingsActivity : BlukeActivity() {
                             )
                         )
                         SettingsCardGroup(
-                            title = resourceContext.getString(R.string.ui_controls_connection),
+                            title = uiResources.getString(R.string.ui_controls_connection),
                             items = listOf(
                                 SettingsItemData(
-                                    title = resourceContext.getString(R.string.ui_behavior),
-                                    subtitle = resourceContext.getString(R.string.ui_bluetooth_discovery_reconnect_and_remote_controls),
+                                    title = uiResources.getString(R.string.ui_behavior),
+                                    subtitle = uiResources.getString(R.string.ui_bluetooth_discovery_reconnect_and_remote_controls),
                                     icon = { Icon(Icons.Default.Settings, null, tint = MaterialTheme.colorScheme.primary) },
                                     onClick = { 
                                         startActivity(Intent(this@SettingsActivity, BehaviorActivity::class.java))
@@ -131,19 +131,19 @@ class SettingsActivity : BlukeActivity() {
                             )
                         )
                         SettingsCardGroup(
-                            title = resourceContext.getString(R.string.ui_support),
+                            title = uiResources.getString(R.string.ui_support),
                             items = listOf(
                                 SettingsItemData(
-                                    title = resourceContext.getString(R.string.ui_help_troubleshooting),
-                                    subtitle = resourceContext.getString(R.string.ui_pairing_repair_controller_setup_browser_games_and_limitations),
+                                    title = uiResources.getString(R.string.ui_help_troubleshooting),
+                                    subtitle = uiResources.getString(R.string.ui_pairing_repair_controller_setup_browser_games_and_limitations),
                                     icon = { Icon(Icons.AutoMirrored.Filled.HelpOutline, null, tint = MaterialTheme.colorScheme.primary) },
                                     onClick = {
                                         startActivity(Intent(this@SettingsActivity, HelpActivity::class.java))
                                     }
                                 ),
                                 SettingsItemData(
-                                    title = resourceContext.getString(R.string.ui_about),
-                                    subtitle = resourceContext.getString(R.string.ui_version_contributors_licenses_and_support),
+                                    title = uiResources.getString(R.string.ui_about),
+                                    subtitle = uiResources.getString(R.string.ui_version_contributors_licenses_and_support),
                                     icon = { Icon(Icons.Default.Info, null, tint = MaterialTheme.colorScheme.primary) },
                                     onClick = { 
                                         startActivity(Intent(this@SettingsActivity, AboutActivity::class.java))
@@ -152,8 +152,8 @@ class SettingsActivity : BlukeActivity() {
                             ).let { baseList ->
                                 if (isDevMode) {
                                     baseList + SettingsItemData(
-                                        title = resourceContext.getString(R.string.ui_developer_options),
-                                        subtitle = resourceContext.getString(R.string.ui_testing_and_debugging_controls),
+                                        title = uiResources.getString(R.string.ui_developer_options),
+                                        subtitle = uiResources.getString(R.string.ui_testing_and_debugging_controls),
                                         icon = { Icon(Icons.Default.Code, null, tint = MaterialTheme.colorScheme.primary) },
                                         onClick = { 
                                             startActivity(Intent(this@SettingsActivity, DeveloperOptionsActivity::class.java))

@@ -35,14 +35,14 @@ Bluke turns your Android phone into a Bluetooth keyboard, touchpad, gamepad, and
 ## Requirements
 
 - **Android 9 (API level 28) or higher** with firmware supporting the Bluetooth HID Device profile. Profile availability depends on device chipset and OEM ROM.
-- A host that accepts Bluetooth HID input. Windows, Linux, Android and ChromeOS are targets. Individual devices, games and controller mappings vary. Apple and macOS devices are currently unsupported / future scope.
+- A host that accepts Bluetooth HID input. Windows, Linux, Android and ChromeOS are targets. Individual devices, games and controller mappings vary. [Mac, iPhone and iPad shortcuts](docs/USAGE.md#mac-iphone-and-ipad) are experimental. Pairing and individual controls still need hardware verification.
 
 ## Build and Installation
 
 ### Prerequisites
 
 - Android Studio / JDK compatible with the project's Android Gradle Plugin.
-- Android SDK 36.1, as configured in `app/build.gradle.kts`.
+- Android SDK 37.1 and JDK 17. The app targets API 37 and supports API 28 and later. See the [verification guide](docs/Verification.md).
 - The included Gradle Wrapper.
 
 ### Setup and Compilation

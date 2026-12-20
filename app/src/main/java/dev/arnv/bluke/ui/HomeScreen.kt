@@ -10,7 +10,8 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import android.content.pm.ActivityInfo
 import android.os.Build
-import android.os.SystemClock
+import dev.arnv.bluke.bluetooth.sessionSnapshot
+import dev.arnv.bluke.bluetooth.SessionPhase
 import android.view.View
 import androidx.compose.animation.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -26,7 +27,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -86,7 +86,7 @@ fun HomeScreen(
     btManager: BluetoothKeyboardManager,
     soundSynth: KeyboardSoundSynthesizer
 ) {
-    val resourceContext = androidx.compose.ui.platform.LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val context = LocalContext.current
     val btLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {}
     val homeViewModel: HomeViewModel = viewModel(factory = HomeViewModel.factory(btManager))
@@ -191,14 +191,12 @@ fun HomeScreen(
         }
         realBtState
     }
-    val pendingConnection by btManager.hasPendingConnection.collectAsStateWithLifecycle()
-    val canLaunch = !btState.blocksInputLaunch() && !pendingConnection &&
-        !shouldOfferHidRestart(homeUiState.hidLifecycleState) &&
-        homeUiState.hidLifecycleState !is dev.arnv.bluke.bluetooth.HidLifecycleState.Registering &&
-        homeUiState.hidLifecycleState !is dev.arnv.bluke.bluetooth.HidLifecycleState.BindingProxy
-    
+    val session = sessionSnapshot(btState, homeUiState.hidLifecycleState, homeUiState.registered,
+        homeUiState.connectedDevice?.address, homeUiState.connectionTargetAddress,
+        homeUiState.pending, homeUiState.checkingLink)
+    val pendingConnection = session.busy
+    val canLaunch = session.canOpenControls
 
-    
     val bondedDevices = homeUiState.bondedDevices
     val scannedDevices = homeUiState.scannedDevices
     val isScanning = homeUiState.isScanning
@@ -238,16 +236,13 @@ fun HomeScreen(
             sharedPrefs.edit { putInt("launch_mode", newMode) }
         }
     }
-    var connectionAttempts by rememberSaveable { mutableIntStateOf(0) }
-    var showTroubleshootingNudge by rememberSaveable { mutableStateOf(false) }
-    var previousConnectionState by remember { mutableStateOf<Boolean?>(null) }
-    var connectionTransitions by remember { mutableStateOf(emptyList<Long>()) }
+    var previewHelp by remember { mutableStateOf(false) }
 
     LaunchedEffect(devModeRefreshTrigger) {
         if (sharedPrefs.getBoolean("is_developer_mode", false)) {
             if (sharedPrefs.getBoolean("mock_gamepad_guide", false)) showGamepadGuide = true
             if (sharedPrefs.getBoolean("mock_troubleshooting_nudge", false)) {
-                showTroubleshootingNudge = true
+                previewHelp = true
             }
         }
     }
@@ -294,8 +289,8 @@ fun HomeScreen(
             },
             title = {
                 Text(
-                    if (descriptorRefreshRequired) resourceContext.getString(R.string.ui_bluetooth_pairing_refresh_required)
-                    else resourceContext.getString(R.string.ui_updated_to_v_s, versionName)
+                    if (descriptorRefreshRequired) uiResources.getString(R.string.ui_bluetooth_pairing_refresh_required)
+                    else uiResources.getString(R.string.ui_updated_to_v_s, versionName)
                 )
             },
             text = {
@@ -336,47 +331,16 @@ fun HomeScreen(
         )
     }
 
-    // Connection helper declared at outer scope
-    val isConnected = btState is BluetoothState.Connected
-    val offerSettingsPairingHelp = shouldOfferSettingsPairingHelp(btState, homeUiState.hidLifecycleState)
-
-    LaunchedEffect(offerSettingsPairingHelp) {
-        if (offerSettingsPairingHelp) showTroubleshootingNudge = true
-    }
-
-    LaunchedEffect(isConnected) {
-        val previousState = previousConnectionState
-        if (previousState != null && previousState != isConnected) {
-            val now = SystemClock.elapsedRealtime()
-            connectionTransitions = (connectionTransitions + now).filter {
-                now - it <= CONNECTION_HELP_CHURN_WINDOW_MILLIS
-            }
-            if (
-                shouldOfferConnectionHelp(
-                    transitionTimestamps = connectionTransitions,
-                    nowMillis = now,
-                )
-            ) {
-                showTroubleshootingNudge = true
-            }
-        }
-        previousConnectionState = isConnected
-        if (isConnected) {
-            connectionAttempts = 0
-            showTroubleshootingNudge = false
+    val isConnected = session.inputEnabled
+    var stalled by remember(session) { mutableStateOf(false) }
+    LaunchedEffect(session) {
+        if (session.busy || session.phase == SessionPhase.STARTING) {
+            delay(CONNECTION_HELP_STALL_MILLIS)
+            stalled = true
         }
     }
-
-    LaunchedEffect(homeUiState.connectionTargetAddress, homeUiState.hidLifecycleState, isConnected) {
-        val attemptInProgress = homeUiState.connectionTargetAddress != null ||
-            homeUiState.hidLifecycleState is dev.arnv.bluke.bluetooth.HidLifecycleState.Connecting
-        if (!isConnected && attemptInProgress) {
-            kotlinx.coroutines.delay(CONNECTION_HELP_STALL_MILLIS)
-            if (shouldOfferConnectionHelp(stalledForMillis = CONNECTION_HELP_STALL_MILLIS)) {
-                showTroubleshootingNudge = true
-            }
-        }
-    }
+    val guide = if (previewHelp) ConnectionGuide.REJECTED else connectionGuide(session, stalled)
+    var dismissed by rememberSaveable(guide, session.target) { mutableStateOf(false) }
 
     if (showGamepadGuide) {
         AlertDialog(
@@ -439,18 +403,11 @@ fun HomeScreen(
     // Track last connected device for reconnection
     var lastConnectedDevice by remember { mutableStateOf<BluetoothDevice?>(null) }
 
-    LaunchedEffect(btState, homeUiState.connectedDevice) {
-        if (btState is BluetoothState.Connected) {
+    LaunchedEffect(isConnected, homeUiState.connectedDevice) {
+        if (isConnected) {
             homeUiState.connectedDevice?.let {
                 lastConnectedDevice = it
             }
-        }
-    }
-
-    // Use typed connection errors. Startup and registration failures have their own UI.
-    LaunchedEffect(homeUiState.hidLifecycleState, btState) {
-        if (shouldShowBluetoothErrorToast(btState, homeUiState.hidLifecycleState)) {
-            android.widget.Toast.makeText(context, R.string.ui_bluetooth_hid_connection_interrupted_retry_connecting_or_toggle_bluetoot, android.widget.Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -703,7 +660,8 @@ fun HomeScreen(
                                     isConnected = isConnected,
                                 )
                             }
-                            InputMode.PHONE_KEYBOARD.id -> {
+                            InputMode.PHONE_KEYBOARD.id -> key(session.host) {
+                                // Retire the raw editor, composition and latched keys on host changes.
                                 PhoneKeyboardView(
                                     isConnected = isConnected,
                                     sharedPrefs = sharedPrefs,
@@ -711,7 +669,7 @@ fun HomeScreen(
                                     launchMode = launchMode,
                                     onModeChange = { newMode -> switchInputMode(newMode) },
                                     onClose = { isKeyboardActive = false },
-                                    inputEpoch = btManager::inputEpoch,
+                                    inputEpoch = { btManager.inputEpochFor(session.host) },
                                     sendKey = btManager::sendQueuedKey,
                                     releaseAll = btManager::releaseAllInputs,
                                 )
@@ -750,13 +708,13 @@ fun HomeScreen(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Close,
-                                        contentDescription = resourceContext.getString(R.string.ui_exit),
+                                        contentDescription = uiResources.getString(R.string.ui_exit),
                                         tint = Color.White,
                                         modifier = Modifier.size(10.dp)
                                     )
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text(
-                                        text = resourceContext.getString(R.string.ui_close),
+                                        text = uiResources.getString(R.string.ui_close),
                                         color = Color.White,
                                         fontSize = 9.sp,
                                         fontWeight = FontWeight.Bold
@@ -770,8 +728,8 @@ fun HomeScreen(
                                         .clip(RoundedCornerShape(6.dp))
                                         .background(Color.White.copy(alpha = 0.15f))
                                         .combinedClickable(
-                                            onClickLabel = resourceContext.getString(R.string.ui_next_input_mode),
-                                            onLongClickLabel = resourceContext.getString(R.string.ui_configure_input_mode_cycle),
+                                            onClickLabel = uiResources.getString(R.string.ui_next_input_mode),
+                                            onLongClickLabel = uiResources.getString(R.string.ui_configure_input_mode_cycle),
                                             onClick = {
                                                 val enabledModes = sharedPrefs.enabledInputModes().map(InputMode::id)
                                                 val currentIndexInEnabled = enabledModes.indexOf(launchMode)
@@ -793,12 +751,12 @@ fun HomeScreen(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Keyboard,
-                                        contentDescription = resourceContext.getString(R.string.ui_switch_mode),
+                                        contentDescription = uiResources.getString(R.string.ui_switch_mode),
                                         tint = Color.White,
                                         modifier = Modifier.size(11.dp)
                                     )
                                     Text(
-                                        text = resourceContext.getString(R.string.ui_keyboard_mode),
+                                        text = uiResources.getString(R.string.ui_keyboard_mode),
                                         color = Color.White,
                                         fontSize = 9.sp,
                                         fontWeight = FontWeight.Bold
@@ -809,7 +767,7 @@ fun HomeScreen(
                                 val statusLedColor = if (isConnected) Color(0xFF39FF14) else Color(0xFFFF9800)
                                 // Use collected state (not .value) so UI reacts to changes from background
                                 val activeDevice = homeUiState.connectedDevice ?: lastConnectedDevice ?: btManager.getReconnectTarget()
-                                val deviceName = activeDevice?.name ?: resourceContext.getString(R.string.ui_no_host)
+                                val deviceName = activeDevice?.name ?: uiResources.getString(R.string.ui_no_host)
                                 
                                 Box(
                                     modifier = Modifier
@@ -871,7 +829,7 @@ fun HomeScreen(
                                                 .background(if (isCapsLockActive) Color(0xFF39FF14) else Color.White.copy(alpha = 0.15f))
                                         )
                                         Text(
-                                            text = resourceContext.getString(R.string.ui_caps),
+                                            text = uiResources.getString(R.string.ui_caps),
                                             color = if (isCapsLockActive) Color.White else Color.White.copy(alpha = 0.72f),
                                             fontSize = 8.sp,
                                             fontWeight = FontWeight.Bold,
@@ -908,7 +866,7 @@ fun HomeScreen(
                                                 .background(if (isNumLockActive) Color(0xFF39FF14) else Color.White.copy(alpha = 0.15f))
                                         )
                                         Text(
-                                            text = resourceContext.getString(R.string.ui_num),
+                                            text = uiResources.getString(R.string.ui_num),
                                             color = if (isNumLockActive) Color.White else Color.White.copy(alpha = 0.72f),
                                             fontSize = 8.sp,
                                             fontWeight = FontWeight.Bold,
@@ -945,7 +903,7 @@ fun HomeScreen(
                                                 .background(if (isScrollLockActive) Color(0xFF39FF14) else Color.White.copy(alpha = 0.15f))
                                         )
                                         Text(
-                                            text = resourceContext.getString(R.string.ui_scr),
+                                            text = uiResources.getString(R.string.ui_scr),
                                             color = if (isScrollLockActive) Color.White else Color.White.copy(alpha = 0.72f),
                                             fontSize = 8.sp,
                                             fontWeight = FontWeight.Bold,
@@ -964,8 +922,8 @@ fun HomeScreen(
                                         .clip(RoundedCornerShape(6.dp))
                                         .background(Color.White.copy(alpha = 0.15f))
                                         .combinedClickable(
-                                            onClickLabel = resourceContext.getString(R.string.ui_next_keyboard_layout),
-                                            onLongClickLabel = resourceContext.getString(R.string.ui_configure_keyboard_layout_cycle),
+                                            onClickLabel = uiResources.getString(R.string.ui_next_keyboard_layout),
+                                            onLongClickLabel = uiResources.getString(R.string.ui_configure_keyboard_layout_cycle),
                                             onClick = {
                                                 val savedSet = sharedPrefs.getStringSet(CYCLE_KEYBOARD_GEOMETRIES_PREFERENCE, null)
                                                 val enabledLayouts = if (savedSet == null) {
@@ -988,7 +946,7 @@ fun HomeScreen(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Keyboard,
-                                        contentDescription = resourceContext.getString(R.string.ui_layout),
+                                        contentDescription = uiResources.getString(R.string.ui_layout),
                                         tint = Color.White.copy(alpha = 0.9f),
                                         modifier = Modifier.size(10.dp)
                                     )
@@ -1011,8 +969,8 @@ fun HomeScreen(
                                         .clip(RoundedCornerShape(6.dp))
                                         .background(Color.White.copy(alpha = 0.15f))
                                         .combinedClickable(
-                                            onClickLabel = resourceContext.getString(R.string.ui_next_key_sound),
-                                            onLongClickLabel = resourceContext.getString(R.string.ui_manage_key_sounds),
+                                            onClickLabel = uiResources.getString(R.string.ui_next_key_sound),
+                                            onLongClickLabel = uiResources.getString(R.string.ui_manage_key_sounds),
                                             onClick = {
                                                 updateProfile {
                                                     currentSoundProfileName = withContext(Dispatchers.IO) {
@@ -1033,7 +991,7 @@ fun HomeScreen(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.MusicNote,
-                                        contentDescription = resourceContext.getString(R.string.ui_switch),
+                                        contentDescription = uiResources.getString(R.string.ui_switch),
                                         tint = Color.White.copy(alpha = 0.9f),
                                         modifier = Modifier.size(10.dp)
                                     )
@@ -1053,8 +1011,8 @@ fun HomeScreen(
                                         .clip(RoundedCornerShape(6.dp))
                                         .background(Color.White.copy(alpha = 0.15f))
                                         .combinedClickable(
-                                            onClickLabel = resourceContext.getString(R.string.ui_next_keyboard_theme),
-                                            onLongClickLabel = resourceContext.getString(R.string.ui_customize_keyboard_themes),
+                                            onClickLabel = uiResources.getString(R.string.ui_next_keyboard_theme),
+                                            onLongClickLabel = uiResources.getString(R.string.ui_customize_keyboard_themes),
                                             onClick = {
                                                 updateProfile {
                                                     val availableThemes = withContext(Dispatchers.IO) { keyboardThemeRepository.allThemes() }
@@ -1125,7 +1083,7 @@ fun HomeScreen(
                                 ) {
                                     Icon(
                                         imageVector = if (isMuted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
-                                        contentDescription = resourceContext.getString(R.string.ui_mute),
+                                        contentDescription = uiResources.getString(R.string.ui_mute),
                                         tint = Color.White,
                                         modifier = Modifier.size(14.dp)
                                     )
@@ -1178,7 +1136,7 @@ fun HomeScreen(
                                     modifier = Modifier.clickable {
                                         easterEggClicks++
                                         if (easterEggClicks < 5) {
-                                            android.widget.Toast.makeText(context, context.resources.getQuantityString(R.plurals.ui_d_more_clicks_to_activate, 5 - easterEggClicks, 5 - easterEggClicks), android.widget.Toast.LENGTH_SHORT).show()
+                                            android.widget.Toast.makeText(context, uiResources.getQuantityString(R.plurals.ui_d_more_clicks_to_activate, 5 - easterEggClicks, 5 - easterEggClicks), android.widget.Toast.LENGTH_SHORT).show()
                                         } else {
                                             easterEggClicks = 0
                                             val intent = Intent(Intent.ACTION_VIEW, "https://www.youtube.com/watch?v=dQw4w9WgXcQ".toUri())
@@ -1192,7 +1150,7 @@ fun HomeScreen(
                             IconButton(onClick = { 
                                 context.startActivity(Intent(context, dev.arnv.bluke.SettingsActivity::class.java))
                             }) {
-                                Icon(Icons.Default.Settings, contentDescription = resourceContext.getString(R.string.ui_settings))
+                                Icon(Icons.Default.Settings, contentDescription = uiResources.getString(R.string.ui_settings))
                             }
                         }
                     )
@@ -1220,7 +1178,7 @@ fun HomeScreen(
                     } else {
                         var isPairedExpanded by rememberSaveable { mutableStateOf(true) }
                         var isDiscoveredExpanded by rememberSaveable { mutableStateOf(true) }
-                        val connectedDeviceState = homeUiState.connectedDevice
+                        val connectedDeviceState = homeUiState.connectedDevice.takeIf { session.inputEnabled }
 
                         LazyColumn(
                             modifier = Modifier
@@ -1238,20 +1196,21 @@ fun HomeScreen(
                                     onToggleScan = {
                                         if (isScanning) btManager.stopScanning() else btManager.startScanning()
                                     },
-                                    onRestartHid = btManager::restartHidService
+                                    onRestartHid = btManager::restartHidService,
+                                    session = session
                                 )
                             }
 
-                            if (showTroubleshootingNudge) {
-                                item {
-                                    TroubleshootingNudgeCard(
-                                        offerSettingsPairingHelp = offerSettingsPairingHelp,
-                                        onScan = { btManager.startScanning() },
-                                        onOpenHelp = {
-                                            context.startActivity(Intent(context, HelpActivity::class.java))
+                            if (guide != null && !dismissed) {
+                                item(key = "connection-guide") {
+                                    ConnectionGuideCard(guide,
+                                        onSettings = {
+                                            context.startActivity(Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS))
                                         },
+                                        onOpenHelp = { context.startActivity(Intent(context, HelpActivity::class.java)) },
                                         onDismiss = {
-                                            showTroubleshootingNudge = false
+                                            dismissed = true
+                                            previewHelp = false
                                             sharedPrefs.edit { putBoolean("mock_troubleshooting_nudge", false) }
                                         },
                                     )
@@ -1274,13 +1233,7 @@ fun HomeScreen(
                                 isDiscoveredExpanded = isDiscoveredExpanded,
                                 onPairedExpandedChange = { isPairedExpanded = it },
                                 onDiscoveredExpandedChange = { isDiscoveredExpanded = it },
-                                onConnect = { device ->
-                                    connectionAttempts += 1
-                                    if (shouldOfferConnectionHelp(connectionAttempts = connectionAttempts)) {
-                                        showTroubleshootingNudge = true
-                                    }
-                                    btManager.connectDevice(device)
-                                },
+                                onConnect = { device -> btManager.connectDevice(device) },
                                 onDisconnect = btManager::disconnectDevice
                             )
                         }
@@ -1331,7 +1284,7 @@ fun HomeScreen(
                                 }
                                 Icon(
                                     imageVector = modeIcon,
-                                    contentDescription = resourceContext.getString(R.string.ui_cycle_input_mode),
+                                    contentDescription = uiResources.getString(R.string.ui_cycle_input_mode),
                                     tint = MaterialTheme.colorScheme.onSecondaryContainer,
                                     modifier = Modifier.size(26.dp)
                                 )
@@ -1356,15 +1309,15 @@ fun HomeScreen(
                                 )
                             ) {
                                 val launchText = when (launchMode) {
-                                    1 -> resourceContext.getString(R.string.ui_launch_touchpad)
-                                    2 -> resourceContext.getString(R.string.ui_launch_gamepad)
-                                    4 -> resourceContext.getString(R.string.ui_launch_multimedia)
-                                    InputMode.PHONE_KEYBOARD.id -> resourceContext.getString(R.string.ui_phone_keyboard)
-                                    else -> resourceContext.getString(R.string.ui_launch_keyboard)
+                                    1 -> uiResources.getString(R.string.ui_launch_touchpad)
+                                    2 -> uiResources.getString(R.string.ui_launch_gamepad)
+                                    4 -> uiResources.getString(R.string.ui_launch_multimedia)
+                                    InputMode.PHONE_KEYBOARD.id -> uiResources.getString(R.string.ui_phone_keyboard)
+                                    else -> uiResources.getString(R.string.ui_launch_keyboard)
                                 }
                                 Icon(
                                     imageVector = Icons.Default.KeyboardArrowUp,
-                                    contentDescription = resourceContext.getString(R.string.ui_launch_icon),
+                                    contentDescription = uiResources.getString(R.string.ui_launch_icon),
                                     modifier = Modifier.size(24.dp)
                                 )
                                 Spacer(modifier = Modifier.width(12.dp))
@@ -1382,51 +1335,4 @@ fun HomeScreen(
     }
 }
 
-}
-
-@Composable
-private fun TroubleshootingNudgeCard(
-    offerSettingsPairingHelp: Boolean,
-    onScan: () -> Unit,
-    onOpenHelp: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val resourceContext = androidx.compose.ui.platform.LocalContext.current
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-        ),
-        shape = RoundedCornerShape(24.dp),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Icon(Icons.AutoMirrored.Filled.HelpOutline, contentDescription = null)
-            Column(modifier = Modifier.weight(1f)) {
-                Text(stringResource(R.string.ui_having_trouble_connecting), style = MaterialTheme.typography.titleMedium)
-                Text(
-                    if (offerSettingsPairingHelp) {
-                        resourceContext.getString(R.string.ui_if_you_paired_through_bluetooth_settings_forget_the_pairing_on_both_devi)
-                    } else {
-                        resourceContext.getString(R.string.ui_check_both_pairing_prompts_or_follow_the_safe_repair_steps_a_slow_attemp)
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (offerSettingsPairingHelp) {
-                        TextButton(onClick = onScan) { Text(stringResource(R.string.ui_scan)) }
-                    }
-                    TextButton(onClick = onOpenHelp) { Text(stringResource(R.string.ui_help)) }
-                }
-            }
-            IconButton(onClick = onDismiss) {
-                Icon(Icons.Default.Close, contentDescription = resourceContext.getString(R.string.ui_dismiss))
-            }
-        }
-    }
 }

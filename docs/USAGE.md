@@ -220,8 +220,13 @@ Type on the computer with your phone's own keyboard app (Gboard, SwiftKey, and s
 * **Cause:** Bluke requires Android 9 or higher and phone firmware that supports Bluetooth HID Device mode. Some budget phones or modified manufacturer ROMs disable this feature.
 * **Fix:** Tap **Retry** once. If it continues to fail, your phone's software does not support this feature.
 
-#### Apple / macOS / iOS Support
-* Apple devices have strict restrictions on third-party Bluetooth input peripherals, leading to inconsistent behavior. macOS and iOS devices are considered **unsupported / future scope**.
+#### Mac, iPhone and iPad
+
+Apple host support is experimental. Pair Bluke in Bluetooth settings, then try a short line in a blank note. Match the host keyboard layout before sending symbols. Pairing, gamepad mappings, media keys and reconnect behavior still need verification on physical Apple devices.
+
+In Bluke, open **Settings → Keyboard → Extra keys**, choose **Add Mac, iPad or iPhone shortcuts**, then **Save**. This adds a row without replacing your existing keys. Use Cmd+A to select all, Cmd+C to copy and Cmd+V to paste the other device’s clipboard. **Phone clipboard** types the text copied on your phone into the focused app. Check the destination before using it. The other device owns the caret and selection. Moving the caret during a send redirects subsequent characters.
+
+On iPhone, turn on [AssistiveTouch](https://support.apple.com/guide/iphone/use-assistivetouch-iph96b21954/ios) in Settings → Accessibility → Touch for pointer input. See Apple’s [iPad shortcuts](https://support.apple.com/en-euro/102393) and [Mac shortcuts](https://support.apple.com/en-la/102650). Shortcut handling varies by app. Leave the Unicode fallback off on iOS and iPadOS. The macOS hex fallback requires the Unicode Hex Input source on the Mac.
 
 ---
 

@@ -45,7 +45,7 @@ class LicensesActivity : BlukeActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            val resourceContext = androidx.compose.ui.platform.LocalContext.current
+            val uiResources = androidx.compose.ui.platform.LocalResources.current
             MyApplicationTheme {
                 val context = LocalContext.current
                 
@@ -118,7 +118,7 @@ class LicensesActivity : BlukeActivity() {
                             title = { Text(stringResource(R.string.ui_licenses)) },
                             navigationIcon = {
                                 IconButton(onClick = { finish() }) {
-                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = resourceContext.getString(R.string.ui_back))
+                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = uiResources.getString(R.string.ui_back))
                                 }
                             }
                         )
@@ -181,7 +181,7 @@ class LicensesActivity : BlukeActivity() {
                                     Spacer(modifier = Modifier.height(16.dp))
                                     
                                     Text(
-                                        text = resourceContext.getString(R.string.ui_this_is_free_software_you_can_redistribute_it_and_or_modify_it_under_the),
+                                        text = uiResources.getString(R.string.ui_this_is_free_software_you_can_redistribute_it_and_or_modify_it_under_the),
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onPrimaryContainer
                                     )
@@ -190,7 +190,7 @@ class LicensesActivity : BlukeActivity() {
                                     
                                     Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                                         Text(
-                                            text = resourceContext.getString(R.string.ui_view_on_github),
+                                            text = uiResources.getString(R.string.ui_view_on_github),
                                             color = MaterialTheme.colorScheme.primary, 
                                             fontWeight = FontWeight.SemiBold,
                                             modifier = Modifier.clickable {
@@ -198,7 +198,7 @@ class LicensesActivity : BlukeActivity() {
                                             }
                                         )
                                         Text(
-                                            text = resourceContext.getString(R.string.ui_full_license_text),
+                                            text = uiResources.getString(R.string.ui_full_license_text),
                                             color = MaterialTheme.colorScheme.primary, 
                                             fontWeight = FontWeight.SemiBold,
                                             modifier = Modifier.clickable {
@@ -217,7 +217,7 @@ class LicensesActivity : BlukeActivity() {
                                     Icon(Icons.AutoMirrored.Filled.List, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
-                                        text = resourceContext.resources.getQuantityString(R.plurals.ui_d_libraries_detected, filteredLibraries.size, filteredLibraries.size),
+                                        text = uiResources.getQuantityString(R.plurals.ui_d_libraries_detected, filteredLibraries.size, filteredLibraries.size),
                                         style = MaterialTheme.typography.bodyMedium, 
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -294,7 +294,7 @@ class LicensesActivity : BlukeActivity() {
                                                 }
                                                 Icon(
                                                     imageVector = if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                                                    contentDescription = if (isExpanded) resourceContext.getString(R.string.ui_collapse) else resourceContext.getString(R.string.ui_expand),
+                                                    contentDescription = if (isExpanded) uiResources.getString(R.string.ui_collapse) else uiResources.getString(R.string.ui_expand),
                                                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                                                 )
                                             }

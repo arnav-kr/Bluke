@@ -1,0 +1,43 @@
+# Verifying Bluke
+
+Use JDK 17 and the checked-in Gradle wrapper. Install Android platform 37.1, platform tools and the build tools requested by Gradle. The compile SDK, target API 37 and minimum API 28 are independent settings. Check the SDK with `android sdk list` or `sdkmanager --list_installed`. Keep Android Studio and the terminal on the same JDK. Run these commands one at a time from the repository root. Concurrent Gradle invocations can replace each other’s class files and test reports.
+
+```sh
+node website/check.mjs
+./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest
+./gradlew :app:verifyRoborazziDebug --tests '*VisualMatrixTest' --tests '*MediaPresentationScreenshotTest'
+```
+
+On Windows use `.\gradlew.bat`. Save the full test report under `app/build/reports/tests/testDebugUnitTest` before running a filtered test. For deliberate visual changes, run the same screenshot filters with `:app:recordRoborazziDebug`, inspect each changed image in `app/src/test/screenshots`, then verify again. A recording run alone cannot detect a regression.
+
+## Coverage boundaries
+
+- [Replay](Bluetooth-replay.md) uses virtual milliseconds. Four ordered callbacks over two addresses and four link states give 4,096 bursts before the first poll. Separate tests move callback and proxy times around deadlines. The manager tests hold reports to an epoch and check reconciliation at 499/500 and 1,999/2,000 ms. Android binder threads and the report executor still use actual scheduling.
+- `SessionMatrixTest` crosses nine Bluetooth states with 13 lifecycle states, three observed and three requested host values, registration, pending operation, reconciliation and stall flags. It checks the input gate even for contradictory observations. The 16,848 cases cover that finite model. They cannot bound real-world histories.
+- Visual profiles cover English portrait and landscape, narrow dark at 160% text, RTL direction, Simplified Chinese tablet and Traditional Chinese phone. Compare startup, permission, unsupported, offline, scanning, connected, stalled and recovery states. Separate images cover seven keyboard geometries, gamepad, media, touchpad and the phone keyboard. Test the dialog before saving, then check the actual key labels and echo on the narrow phone. The system keyboard itself is outside the app screenshot.
+- `BlukeJourneyTest` runs on disposable emulators with permissions pre-granted. It covers onboarding through language settings, back navigation and recreation of 14 screens. Run the branch workflow for the emulator matrix. Do not use a generic connected-device Gradle task on a machine with a personal phone attached.
+
+## Physical host checks before claiming compatibility
+
+Use an empty note and synthetic text. Record Android build, host OS, keyboard layout, IME, input mode, elapsed times and the observed state. Use aliases in [replay scripts](Bluetooth-replay.md).
+
+1. Connect A, hold Ctrl and drag, disconnect from the host and reconnect to B. Confirm no stuck keys, buttons or delayed clipboard input. Power off A during a send. If the proxy still reports connected and accepts reports, Bluke cannot observe the loss yet.
+2. Toggle Caps, Num and Scroll Lock on the host and on a second physical keyboard. Check LED feedback where the host sends it. Switch hosts and confirm the old host cannot change indicators.
+3. Move a physical mouse during a phone drag. Check release order, scroll, pointer acceleration and secondary click. The simulated pointer only checks relative HID deltas and button state.
+4. Move the caret, select a word, replace text and paste from the host while the phone is composing. Try autocorrect, emoji, a long send and cancellation. Verify the focused app receives each committed character once. HID does not expose selection, clipboard or document content back to the phone.
+5. Repeat on Windows, Linux, Android, ChromeOS, macOS, iOS and iPadOS. Check [Apple setup](USAGE.md#mac-iphone-and-ipad), sleep and wake, pairing after forgetting the device, accessibility focus, large text, dynamic colors, rotation and split screen. Record keyboard, pointer, media and gamepad results separately.
+
+## Local verification on this branch
+
+The full debug suite passed 338 tests without skips. Roborazzi separately verified 128 unchanged images. Android lint reported zero errors and one version notice for the Compose compiler plugin. Kotlin 2.2.10 stays aligned with the bundled Kotlin Gradle plugin. Gradle also reported a deprecated Configuration.setVisible call. Check plugin compatibility before moving to a new major Gradle version.
+
+Both instrumentation tests passed on each of these disposable x86-64 emulators. The tests exercise navigation and recreation with Bluetooth permissions granted. They do not pair the emulator with an external host.
+
+| System image | Onboarding and language navigation | Recreation of 14 screens |
+| --- | --- | --- |
+| Android 9, API 28 | Passed | Passed |
+| Android 16, API 36 | Passed | Passed |
+| Android 17, API 37 | Passed | Passed |
+| Android 18 beta 2, build DP21.261204.009, preview 3802, 16 KB pages | Passed | Passed |
+
+The preview reports API 37 and codename DEV. Record its preview number when comparing failures. The compact phone keyboard spacing was adjusted after the stable emulator runs and verified separately with the screenshot suite.

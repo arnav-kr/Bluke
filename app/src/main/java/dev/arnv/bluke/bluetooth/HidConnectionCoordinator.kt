@@ -114,7 +114,10 @@ internal class HidConnectionCoordinator(
                 HostLinkState.CONNECTING -> true // Join the existing handshake, do not issue another connect.
                 else -> facade.connect(address)
             }
-            if (!accepted && facade.state(address) == HostLinkState.CONNECTED) return@withLock ConnectionResult.CONNECTED
+            if (!accepted && facade.state(address) == HostLinkState.CONNECTED) {
+                return@withLock if (facade.busyAddresses().any { it != address })
+                    ConnectionResult.HOST_ALREADY_CONNECTED else ConnectionResult.CONNECTED
+            }
             if (accepted) {
                 awaitEvent(address, before, connectionTimeoutMillis,
                     setOf(HostLinkState.CONNECTED, HostLinkState.DISCONNECTED))

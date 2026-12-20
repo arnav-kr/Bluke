@@ -75,6 +75,14 @@ object ImeKeyBar {
     private fun modifier(id: String, label: String, code: Int) =
         KeyDef(id, label, CAT_MODIFIERS, Action.Modifier(code))
 
+    // HID Left GUI is Command on Apple hosts. Keep explicit Ctrl and terminal keys intact.
+    private fun command(id: String, label: String, key: Int, shift: Boolean = false) =
+        KeyDef("cmd_$id", label, "Apple", Action.Combo(
+            if (shift) listOf(KeyboardLayouts.MOD_LWIN, KeyboardLayouts.MOD_LSHIFT)
+            else listOf(KeyboardLayouts.MOD_LWIN), key))
+
+    val APPLE_ROW = listOf("mod_cmd", "cmd_all", "cmd_copy", "cmd_paste", "cmd_undo")
+
     /** Every key a bar can contain, in the order the picker presents them. */
     val CATALOG: List<KeyDef> = listOf(
         // Modifiers - a phone IME has none, so these latch onto the next keystroke.
@@ -169,6 +177,18 @@ object ImeKeyBar {
         combo("ctrl_d", "Ctrl+D", CTRL, KeyboardLayouts.KEY_D),
         combo("ctrl_l", "Ctrl+L", CTRL, KeyboardLayouts.KEY_L),
         combo("ctrl_r", "Ctrl+R", CTRL, KeyboardLayouts.KEY_R),
+
+        modifier("mod_cmd", "Cmd", KeyboardLayouts.MOD_LWIN),
+        command("all", "Cmd+A", KeyboardLayouts.KEY_A),
+        command("copy", "Cmd+C", KeyboardLayouts.KEY_C),
+        command("paste", "Cmd+V", KeyboardLayouts.KEY_V),
+        command("cut", "Cmd+X", KeyboardLayouts.KEY_X),
+        command("undo", "Cmd+Z", KeyboardLayouts.KEY_Z),
+        command("redo", "Redo", KeyboardLayouts.KEY_Z, shift = true),
+        command("find", "Cmd+F", KeyboardLayouts.KEY_F),
+        command("save", "Cmd+S", KeyboardLayouts.KEY_S),
+        command("tab", "Cmd+Tab", KeyboardLayouts.KEY_TAB),
+        command("spotlight", "Search", KeyboardLayouts.KEY_SPACE),
 
         // App actions.
         KeyDef(

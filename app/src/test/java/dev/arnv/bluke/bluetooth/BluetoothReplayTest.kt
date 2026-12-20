@@ -208,6 +208,37 @@ class BluetoothReplayTest {
         }
     }
 
+    @Test fun everyFourCallbackBurstAcrossTwoHostsBeforeFirstPoll() {
+        val events = listOf("A", "B").flatMap { host -> HostLinkState.entries.map { host to it } }
+        for (a in events) for (b in events) for (c in events) for (d in events) {
+            val burst = listOf(a, b, c, d)
+            val target = burst.filter { it.first == "A" }.map { it.second }
+            val dropped = HostLinkState.CONNECTED in target && target.last() == HostLinkState.DISCONNECTED
+            val script = buildString {
+                appendLine("0 select A")
+                burst.forEachIndexed { index, (host, state) ->
+                    appendLine("${index + 1} callback $host $state")
+                }
+                appendLine("10 proxy A CONNECTED")
+                appendLine(if (dropped) "201 result LINK_DROPPED" else "201 result CONNECTED")
+                appendLine("201 expect connect:A")
+            }
+            runTest { Replay(this).run(script) }
+        }
+    }
+
+    @Test fun simultaneousIncomingHostWinsOverRejectedOutgoingCommand() = runTest {
+        val facade = object : BluetoothConnectionFacade {
+            var raced = false
+            override fun state(address: String) =
+                if (raced) HostLinkState.CONNECTED else HostLinkState.DISCONNECTED
+            override fun busyAddresses() = if (raced) listOf("A", "B") else emptyList()
+            override fun connect(address: String): Boolean { raced = true; return false }
+            override fun disconnect(address: String) = error("Unexpected disconnect")
+        }
+        check(HidConnectionCoordinator(facade).connect("A") == ConnectionResult.HOST_ALREADY_CONNECTED)
+    }
+
     @Test fun callbackAndProxyPermutations() {
         val times = listOf(1, 49, 50, 51, 99, 100, 101, 199)
         for (proxy in times) for (callback in times) for (duplicate in listOf(false, true)) {

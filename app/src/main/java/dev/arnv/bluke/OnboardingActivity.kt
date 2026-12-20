@@ -99,7 +99,7 @@ fun OnboardingScreen(
     checkPermissions: () -> Boolean,
     openSettings: () -> Unit
 ) {
-    val resourceContext = androidx.compose.ui.platform.LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val pagerState = rememberPagerState(pageCount = { 3 })
     val scope = rememberCoroutineScope()
     
@@ -153,7 +153,7 @@ fun OnboardingScreen(
                     ) {
                         repeat(3) { iteration ->
                             val isSelected = pagerState.currentPage == iteration
-                            val pageLabel = resourceContext.getString(R.string.ui_page_number, iteration + 1, 3)
+                            val pageLabel = uiResources.getString(R.string.ui_page_number, iteration + 1, 3)
                             val color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
                             val shape = if (isSelected) {
                                 paginationIndicatorsAndShapes.getOrElse(iteration) { cookieShape7Indicator }
@@ -183,9 +183,9 @@ fun OnboardingScreen(
                     }
 
                     val buttonText = when (pagerState.currentPage) {
-                        0 -> resourceContext.getString(R.string.ui_let_s_start)
-                        1 -> if (permissionsGranted) resourceContext.getString(R.string.ui_continue) else resourceContext.getString(R.string.ui_grant_permissions)
-                        else -> if (timer > 0) resourceContext.getString(R.string.ui_let_s_go_ds, timer) else resourceContext.getString(R.string.ui_let_s_go)
+                        0 -> uiResources.getString(R.string.ui_let_s_start)
+                        1 -> if (permissionsGranted) uiResources.getString(R.string.ui_continue) else uiResources.getString(R.string.ui_grant_permissions)
+                        else -> if (timer > 0) uiResources.getString(R.string.ui_let_s_go_ds, timer) else uiResources.getString(R.string.ui_let_s_go)
                     }
                     val isEnabled = when (pagerState.currentPage) {
                         0 -> true
@@ -240,7 +240,7 @@ fun OnboardingScreen(
 
 @Composable
 fun WelcomePage() {
-    val resourceContext = androidx.compose.ui.platform.LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val cookieShape = getCookieShape(7)
 
     Column(
@@ -272,7 +272,7 @@ fun WelcomePage() {
         )
         Spacer(Modifier.height(16.dp))
         Text(
-            resourceContext.getString(R.string.ui_turn_your_android_device_into_a_completely_wireless_bluetooth_keyboard_f),
+            uiResources.getString(R.string.ui_turn_your_android_device_into_a_completely_wireless_bluetooth_keyboard_f),
             style = MaterialTheme.typography.bodyLarge,
             textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -282,7 +282,7 @@ fun WelcomePage() {
 
 @Composable
 fun PermissionsPage(isGranted: Boolean, attempts: Int, openSettings: () -> Unit) {
-    val resourceContext = androidx.compose.ui.platform.LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val hasBluetooth = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || isGranted
 
     Column(
@@ -294,14 +294,14 @@ fun PermissionsPage(isGranted: Boolean, attempts: Int, openSettings: () -> Unit)
         verticalArrangement = Arrangement.Center
     ) {
         Text(
-            resourceContext.getString(R.string.ui_permissions_needed),
+            uiResources.getString(R.string.ui_permissions_needed),
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.primary
         )
         Spacer(Modifier.height(16.dp))
         Text(
-            resourceContext.getString(R.string.ui_to_act_as_a_keyboard_and_connect_to_your_devices_we_need_the_following_p),
+            uiResources.getString(R.string.ui_to_act_as_a_keyboard_and_connect_to_your_devices_we_need_the_following_p),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -389,7 +389,7 @@ fun PermissionsPage(isGranted: Boolean, attempts: Int, openSettings: () -> Unit)
 
 @Composable
 fun ConnectionGuidePage() {
-    val resourceContext = androidx.compose.ui.platform.LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -398,7 +398,7 @@ fun ConnectionGuidePage() {
         horizontalAlignment = Alignment.Start
     ) {
         Text(
-            resourceContext.getString(R.string.ui_how_to_connect),
+            uiResources.getString(R.string.ui_how_to_connect),
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.primary
@@ -407,21 +407,21 @@ fun ConnectionGuidePage() {
 
         StepSection(
             icon = Icons.Default.Bluetooth, 
-            title = resourceContext.getString(R.string.ui_new_device),
+            title = uiResources.getString(R.string.ui_new_device),
             steps = listOf(
-                resourceContext.getString(R.string.ui_scan_for_devices_from_this_app),
-                resourceContext.getString(R.string.ui_tap_connect_on_your_target_pc_or_tv),
-                resourceContext.getString(R.string.ui_accept_the_pairing_prompt_on_both_devices)
+                uiResources.getString(R.string.ui_scan_for_devices_from_this_app),
+                uiResources.getString(R.string.ui_tap_connect_on_your_target_pc_or_tv),
+                uiResources.getString(R.string.ui_accept_the_pairing_prompt_on_both_devices)
             )
         )
         Spacer(Modifier.height(24.dp))
         StepSection(
             icon = Icons.Default.BluetoothConnected, 
-            title = resourceContext.getString(R.string.ui_existing_device),
+            title = uiResources.getString(R.string.ui_existing_device),
             steps = listOf(
-                resourceContext.getString(R.string.ui_locate_your_device_under_paired_devices),
-                resourceContext.getString(R.string.ui_tap_connect),
-                resourceContext.getString(R.string.ui_if_connection_fails_unpair_on_both_devices_and_retry)
+                uiResources.getString(R.string.ui_locate_your_device_under_paired_devices),
+                uiResources.getString(R.string.ui_tap_connect),
+                uiResources.getString(R.string.ui_if_connection_fails_unpair_on_both_devices_and_retry)
             )
         )
         Spacer(Modifier.height(80.dp))

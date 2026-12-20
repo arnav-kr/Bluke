@@ -79,7 +79,7 @@ class SoundPacksActivity : BlukeActivity() {
         val preferences = getSharedPreferences("app_prefs", MODE_PRIVATE)
 
         setContent {
-            val resourceContext = androidx.compose.ui.platform.LocalContext.current
+            val uiResources = androidx.compose.ui.platform.LocalResources.current
             MyApplicationTheme {
                 val loadedPacks by androidx.compose.runtime.produceState<List<CustomSoundPack>?>(null, repository) {
                     value = withContext(Dispatchers.IO) { repository.listPacks() }
@@ -140,7 +140,7 @@ class SoundPacksActivity : BlukeActivity() {
                                 } catch (_: Exception) {
                                     null
                                 }
-                                    ?: SoundPackImportResult.Failure(resourceContext.getString(R.string.ui_could_not_read_the_selected_file))
+                                    ?: SoundPackImportResult.Failure(uiResources.getString(R.string.ui_could_not_read_the_selected_file))
                             }
                             importing = false
                             when (result) {
@@ -149,10 +149,10 @@ class SoundPacksActivity : BlukeActivity() {
                                     selectedProfileId = customSoundProfileId(result.pack.id)
                                     cycleSelection = cycleSelection + customSoundProfileId(result.pack.id)
                                     saveSoundCycleSelection(preferences, cycleSelection)
-                                    snackbarHostState.showSnackbar(context.getString(R.string.ui_imported_and_selected_s, result.pack.name))
+                                    snackbarHostState.showSnackbar(uiResources.getString(R.string.ui_imported_and_selected_s, result.pack.name))
                                 }
                                 is SoundPackImportResult.Duplicate -> {
-                                    snackbarHostState.showSnackbar(context.getString(R.string.ui_s_is_already_imported, result.pack.name))
+                                    snackbarHostState.showSnackbar(uiResources.getString(R.string.ui_s_is_already_imported, result.pack.name))
                                 }
                                 is SoundPackImportResult.Failure -> {
                                     snackbarHostState.showSnackbar(result.message)
@@ -189,9 +189,9 @@ class SoundPacksActivity : BlukeActivity() {
                                             cycleSelection = nextCycle
                                             saveSoundCycleSelection(preferences, nextCycle)
                                             selectProfile(nextSelected)
-                                            snackbarHostState.showSnackbar(context.getString(R.string.ui_deleted_s, pack.name))
+                                            snackbarHostState.showSnackbar(uiResources.getString(R.string.ui_deleted_s, pack.name))
                                         } else {
-                                            snackbarHostState.showSnackbar(context.getString(R.string.ui_could_not_delete_s, pack.name))
+                                            snackbarHostState.showSnackbar(uiResources.getString(R.string.ui_could_not_delete_s, pack.name))
                                         }
                                     }
                                 },
@@ -210,7 +210,7 @@ class SoundPacksActivity : BlukeActivity() {
                             title = { Text(stringResource(R.string.ui_key_sounds)) },
                             navigationIcon = {
                                 IconButton(onClick = ::finish) {
-                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = resourceContext.getString(R.string.ui_back))
+                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = uiResources.getString(R.string.ui_back))
                                 }
                             },
                             scrollBehavior = scrollBehavior,
@@ -234,7 +234,7 @@ class SoundPacksActivity : BlukeActivity() {
                                     Icon(Icons.Default.Add, contentDescription = null)
                                 }
                             },
-                            text = { Text(if (importing) resourceContext.getString(R.string.ui_importing) else resourceContext.getString(R.string.ui_import_pack)) },
+                            text = { Text(if (importing) uiResources.getString(R.string.ui_importing) else uiResources.getString(R.string.ui_import_pack)) },
                         )
                     },
                 ) { innerPadding ->
@@ -247,12 +247,12 @@ class SoundPacksActivity : BlukeActivity() {
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Text(
-                            resourceContext.getString(R.string.ui_choose_one_sound_profile_for_every_key_press_imported_mechvibes_packs_li),
+                            uiResources.getString(R.string.ui_choose_one_sound_profile_for_every_key_press_imported_mechvibes_packs_li),
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Text(
-                            resourceContext.getString(R.string.ui_sound_profiles),
+                            uiResources.getString(R.string.ui_sound_profiles),
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.primary,
                         )
@@ -262,7 +262,7 @@ class SoundPacksActivity : BlukeActivity() {
                             choices.forEachIndexed { index, choice ->
                                 SoundProfileChoice(
                                     title = choice.title,
-                                    subtitle = resourceContext.getString(choice.subtitle),
+                                    subtitle = uiResources.getString(choice.subtitle),
                                     selected = selectedProfileId == choice.id,
                                     includedInCycle = choice.id in cycleSelection,
                                     canRemoveFromCycle = choice.id !in cycleSelection || cycleSelection.size > 1,
@@ -292,7 +292,7 @@ class SoundPacksActivity : BlukeActivity() {
                         }
                         if (packs.isEmpty()) {
                             Text(
-                                resourceContext.getString(R.string.ui_imported_packs_will_appear_in_this_same_list),
+                                uiResources.getString(R.string.ui_imported_packs_will_appear_in_this_same_list),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -336,7 +336,7 @@ private fun SoundProfileChoice(
     onSelect: () -> Unit,
     onCycleToggle: () -> Unit,
 ) {
-    val resourceContext = androidx.compose.ui.platform.LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     Surface(
         onClick = onSelect,
         modifier = Modifier.fillMaxWidth(),
@@ -382,7 +382,7 @@ private fun SoundProfileChoice(
                 )
             }
             if (selected) {
-                Icon(Icons.Default.Check, contentDescription = resourceContext.getString(R.string.ui_selected))
+                Icon(Icons.Default.Check, contentDescription = uiResources.getString(R.string.ui_selected))
             }
             Checkbox(
                 checked = includedInCycle,
@@ -391,7 +391,7 @@ private fun SoundProfileChoice(
             )
             if (onDelete != null) {
                 IconButton(onClick = onDelete) {
-                    Icon(Icons.Default.Delete, contentDescription = resourceContext.getString(R.string.ui_delete_named_item, title))
+                    Icon(Icons.Default.Delete, contentDescription = uiResources.getString(R.string.ui_delete_named_item, title))
                 }
             }
         }

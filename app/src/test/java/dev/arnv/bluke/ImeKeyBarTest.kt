@@ -13,6 +13,26 @@ import org.junit.Test
  * comes back shorter than it went in) and unusable keys reaching the renderer.
  */
 class ImeKeyBarTest {
+    @Test fun appleCommandsEmitGuiAndReleaseInReverseOrder() {
+        val rows = ImeKeyBar.DEFAULT_ROWS + listOf(ImeKeyBar.APPLE_ROW)
+        assertEquals(rows, ImeKeyBar.deserialize(ImeKeyBar.serialize(rows)))
+        val sent = mutableListOf<Pair<Int, Boolean>>()
+        val bridge = dev.arnv.bluke.ui.PhoneKeyboardBridge(
+            { dev.arnv.bluke.ui.HostLayouts.DEFAULT },
+            { dev.arnv.bluke.ui.UnicodeEntry.UnicodeEntryMode.OFF },
+            dev.arnv.bluke.ui.ModifierLatch(), { sent += it },
+        )
+        for ((id, usage) in mapOf("all" to 4, "copy" to 6, "paste" to 25, "cut" to 27,
+            "undo" to 29, "redo" to 29, "save" to 22, "find" to 9, "tab" to 43, "spotlight" to 44)) {
+            val action = ImeKeyBar.byId("cmd_$id")!!.action as ImeKeyBar.Action.Combo
+            bridge.tapKey(action.keyCode, action.modifiers)
+            val chord = if (id == "redo") listOf(227, 225, usage) else listOf(227, usage)
+            assertEquals(id, chord.map { it to true } + chord.reversed().map { it to false }, sent)
+            sent.clear()
+        }
+        assertEquals(listOf(224), (ImeKeyBar.byId("paste")!!.action as ImeKeyBar.Action.Combo).modifiers)
+    }
+
 
     @Test
     fun `round trip preserves row and key order`() {

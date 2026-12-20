@@ -55,7 +55,7 @@ class AboutActivity : BlukeActivity() {
         }
         
         setContent {
-            val resourceContext = androidx.compose.ui.platform.LocalContext.current
+            val uiResources = androidx.compose.ui.platform.LocalResources.current
             MyApplicationTheme {
                 val context = LocalContext.current
                 fun openUrl(url: String) {
@@ -78,10 +78,10 @@ class AboutActivity : BlukeActivity() {
                             title = { Text(stringResource(R.string.ui_about)) },
                             navigationIcon = {
                                 IconButton(onClick = { finish() }) {
-                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = resourceContext.getString(R.string.ui_back))
+                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = uiResources.getString(R.string.ui_back))
                                 }
                             },
-                            colors = TopAppBarDefaults.largeTopAppBarColors(
+                            colors = TopAppBarDefaults.topAppBarColors(
                                 containerColor = MaterialTheme.colorScheme.surface,
                                 titleContentColor = MaterialTheme.colorScheme.onSurface
                             ),
@@ -111,15 +111,15 @@ class AboutActivity : BlukeActivity() {
                                     clickCount++
                                     if (clickCount == 5) {
                                         sharedPrefs.edit { putBoolean("is_developer_mode", true) }
-                                        android.widget.Toast.makeText(context, context.getString(R.string.ui_you_are_now_a_developer), android.widget.Toast.LENGTH_SHORT).show()
+                                        android.widget.Toast.makeText(context, uiResources.getString(R.string.ui_you_are_now_a_developer), android.widget.Toast.LENGTH_SHORT).show()
                                     } else if (clickCount > 5 && clickCount % 3 == 0) {
-                                        android.widget.Toast.makeText(context, context.getString(R.string.ui_no_need_you_are_already_a_developer), android.widget.Toast.LENGTH_SHORT).show()
+                                        android.widget.Toast.makeText(context, uiResources.getString(R.string.ui_no_need_you_are_already_a_developer), android.widget.Toast.LENGTH_SHORT).show()
                                     }
                                 }
                         ) {
                             Icon(
                                 painter = painterResource(id = R.drawable.ic_launcher_foreground),
-                                contentDescription = resourceContext.getString(R.string.ui_app_logo),
+                                contentDescription = uiResources.getString(R.string.ui_app_logo),
                                 modifier = Modifier.fillMaxSize(),
                                 tint = MaterialTheme.colorScheme.onPrimary
                             )
@@ -133,7 +133,7 @@ class AboutActivity : BlukeActivity() {
                         )
                         
                         Text(
-                            text = resourceContext.getString(R.string.ui_version_s, versionName),
+                            text = uiResources.getString(R.string.ui_version_s, versionName),
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(bottom = 8.dp)
@@ -159,7 +159,7 @@ class AboutActivity : BlukeActivity() {
                                 ) {
                                     Icon(
                                         painter = painterResource(id = R.drawable.ic_github),
-                                        contentDescription = resourceContext.getString(R.string.ui_github_repository),
+                                        contentDescription = uiResources.getString(R.string.ui_github_repository),
                                         modifier = Modifier.size(18.dp),
                                         tint = MaterialTheme.colorScheme.onPrimaryContainer
                                     )
@@ -189,13 +189,13 @@ class AboutActivity : BlukeActivity() {
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Email,
-                                        contentDescription = resourceContext.getString(R.string.ui_contact_email),
+                                        contentDescription = uiResources.getString(R.string.ui_contact_email),
                                         modifier = Modifier.size(18.dp),
                                         tint = MaterialTheme.colorScheme.onPrimaryContainer
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
-                                        text = resourceContext.getString(R.string.ui_email),
+                                        text = uiResources.getString(R.string.ui_email),
                                         fontWeight = FontWeight.Bold,
                                         style = MaterialTheme.typography.titleMedium,
                                         fontSize = 14.sp
@@ -205,7 +205,7 @@ class AboutActivity : BlukeActivity() {
                         }
 
                         // Developer Heading and Card content wrapped in SettingsGroup for visual consistency
-                        SettingsGroup(title = resourceContext.getString(R.string.ui_developer)) {
+                        SettingsGroup(title = uiResources.getString(R.string.ui_developer)) {
                             Column(modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                      Surface(
@@ -221,7 +221,7 @@ class AboutActivity : BlukeActivity() {
                                          ) {
                                              Icon(
                                                  painter = painterResource(id = R.drawable.ic_wordmark),
-                                                 contentDescription = resourceContext.getString(R.string.ui_wordmark_logo),
+                                                 contentDescription = uiResources.getString(R.string.ui_wordmark_logo),
                                                  tint = MaterialTheme.colorScheme.onPrimary,
                                                  modifier = Modifier.size(24.dp)
                                              )
@@ -267,7 +267,7 @@ class AboutActivity : BlukeActivity() {
                                     
                                     PlayfulSocialButton(
                                         onClick = { openUrl("https://buymeacoffee.com/arnavkr") },
-                                        label = resourceContext.getString(R.string.ui_buy_me_a_coffee),
+                                        label = uiResources.getString(R.string.ui_buy_me_a_coffee),
                                         icon = {
                                             Icon(
                                                 imageVector = Icons.Default.Coffee,
@@ -283,29 +283,29 @@ class AboutActivity : BlukeActivity() {
                         }
 
                         SettingsCardGroup(
-                            title = resourceContext.getString(R.string.ui_app),
+                            title = uiResources.getString(R.string.ui_app),
                             items = listOf(
                                 SettingsItemData(
-                                    title = resourceContext.getString(R.string.ui_changelogs),
-                                    subtitle = resourceContext.getString(R.string.ui_history_of_all_the_changes_made_to_the_app),
+                                    title = uiResources.getString(R.string.ui_changelogs),
+                                    subtitle = uiResources.getString(R.string.ui_history_of_all_the_changes_made_to_the_app),
                                     icon = { Icon(Icons.Default.History, null, tint = MaterialTheme.colorScheme.primary) },
                                     onClick = { openUrl("https://github.com/arnav-kr/Bluke/releases") }
                                 ),
                                 SettingsItemData(
-                                    title = resourceContext.getString(R.string.ui_licenses),
-                                    subtitle = resourceContext.getString(R.string.ui_view_the_licenses_that_the_app_and_libraries_are_using),
+                                    title = uiResources.getString(R.string.ui_licenses),
+                                    subtitle = uiResources.getString(R.string.ui_view_the_licenses_that_the_app_and_libraries_are_using),
                                     icon = { Icon(Icons.Default.Policy, null, tint = MaterialTheme.colorScheme.primary) },
                                     onClick = { startActivity(Intent(this@AboutActivity, LicensesActivity::class.java)) }
                                 ),
                                 SettingsItemData(
-                                    title = resourceContext.getString(R.string.ui_report_issue),
-                                    subtitle = resourceContext.getString(R.string.ui_report_any_issue_or_bug_you_have_encountered_while_using_the_app),
+                                    title = uiResources.getString(R.string.ui_report_issue),
+                                    subtitle = uiResources.getString(R.string.ui_report_any_issue_or_bug_you_have_encountered_while_using_the_app),
                                     icon = { Icon(Icons.Default.BugReport, null, tint = MaterialTheme.colorScheme.primary) },
                                     onClick = { openUrl("https://github.com/arnav-kr/Bluke/issues/new?template=bug_report.md") }
                                 ),
                                 SettingsItemData(
-                                    title = resourceContext.getString(R.string.ui_feature_request),
-                                    subtitle = resourceContext.getString(R.string.ui_if_you_have_any_ideas_or_suggestions_for_the_app_let_us_know),
+                                    title = uiResources.getString(R.string.ui_feature_request),
+                                    subtitle = uiResources.getString(R.string.ui_if_you_have_any_ideas_or_suggestions_for_the_app_let_us_know),
                                     icon = { Icon(Icons.Default.Lightbulb, null, tint = MaterialTheme.colorScheme.primary) },
                                     onClick = { openUrl("https://github.com/arnav-kr/Bluke/issues/new?template=feature_request.md") }
                                 )

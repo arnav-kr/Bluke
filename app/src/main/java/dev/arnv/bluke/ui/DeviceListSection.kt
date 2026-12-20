@@ -48,11 +48,11 @@ internal fun LazyListScope.DeviceListSection(
     val failed = lifecycle is dev.arnv.bluke.bluetooth.HidLifecycleState.Error && !pending
     if (currentlyConnectedState != null) {
         item {
-            val resourceContext = androidx.compose.ui.platform.LocalContext.current
+            val uiResources = androidx.compose.ui.platform.LocalResources.current
             Column(modifier = Modifier.fillMaxWidth()) {
-                SectionTitle(resourceContext.getString(R.string.ui_active_connection))
+                SectionTitle(uiResources.getString(R.string.ui_active_connection))
                 DeviceRow(
-                    name = currentlyConnectedState.name ?: resourceContext.getString(R.string.ui_unknown_host),
+                    name = currentlyConnectedState.name ?: uiResources.getString(R.string.ui_unknown_host),
                     address = currentlyConnectedState.address,
                     showAddress = showMacAddress,
                     isConnected = true,
@@ -70,11 +70,11 @@ internal fun LazyListScope.DeviceListSection(
         }
         if (activeDeviceAttempt != null) {
             item {
-                val resourceContext = androidx.compose.ui.platform.LocalContext.current
+                val uiResources = androidx.compose.ui.platform.LocalResources.current
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    SectionTitle(resourceContext.getString(if (pending) R.string.ui_connecting else R.string.ui_connect))
+                    SectionTitle(uiResources.getString(if (pending) R.string.ui_connecting else R.string.ui_connect))
                     DeviceRow(
-                        name = activeDeviceAttempt.name ?: resourceContext.getString(R.string.ui_unknown_host),
+                        name = activeDeviceAttempt.name ?: uiResources.getString(R.string.ui_unknown_host),
                         address = activeDeviceAttempt.address,
                         showAddress = showMacAddress,
                         isConnected = false,
@@ -99,16 +99,16 @@ internal fun LazyListScope.DeviceListSection(
     }
     if (idleBonded.isNotEmpty()) {
         item {
-            val resourceContext = androidx.compose.ui.platform.LocalContext.current
+            val uiResources = androidx.compose.ui.platform.LocalResources.current
             Column(modifier = Modifier.fillMaxWidth()) {
-                CollapsibleSectionHeader(resourceContext.getString(R.string.ui_paired_devices), resourceContext.resources.getQuantityString(R.plurals.ui_d_devices, idleBonded.size, idleBonded.size), isPairedExpanded) {
+                CollapsibleSectionHeader(uiResources.getString(R.string.ui_paired_devices), uiResources.getQuantityString(R.plurals.ui_d_devices, idleBonded.size, idleBonded.size), isPairedExpanded) {
                     onPairedExpandedChange(!isPairedExpanded)
                 }
                 if (isPairedExpanded) {
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.fillMaxWidth()) {
                         idleBonded.forEachIndexed { index, device ->
                             DeviceRow(
-                                name = device.name ?: resourceContext.getString(R.string.ui_unknown_host),
+                                name = device.name ?: uiResources.getString(R.string.ui_unknown_host),
                                 address = device.address,
                                 showAddress = showMacAddress,
                                 isConnected = false,
@@ -126,11 +126,11 @@ internal fun LazyListScope.DeviceListSection(
         }
     } else if (bondedDevices.isEmpty()) {
         item {
-            val resourceContext = androidx.compose.ui.platform.LocalContext.current
+            val uiResources = androidx.compose.ui.platform.LocalResources.current
             Column(modifier = Modifier.fillMaxWidth()) {
-                SectionTitle(resourceContext.getString(R.string.ui_paired_devices))
+                SectionTitle(uiResources.getString(R.string.ui_paired_devices))
                 Text(
-                    text = resourceContext.getString(R.string.ui_no_paired_devices_yet),
+                    text = uiResources.getString(R.string.ui_no_paired_devices_yet),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(start = 12.dp, top = 4.dp)
@@ -147,16 +147,16 @@ internal fun LazyListScope.DeviceListSection(
     }
     if (nonBondedDevices.isNotEmpty() || isScanning) {
         item {
-            val resourceContext = androidx.compose.ui.platform.LocalContext.current
+            val uiResources = androidx.compose.ui.platform.LocalResources.current
             Column(modifier = Modifier.fillMaxWidth()) {
-                CollapsibleSectionHeader(resourceContext.getString(R.string.ui_discovered_devices), resourceContext.resources.getQuantityString(R.plurals.ui_d_found, nonBondedDevices.size, nonBondedDevices.size), isDiscoveredExpanded) {
+                CollapsibleSectionHeader(uiResources.getString(R.string.ui_discovered_devices), uiResources.getQuantityString(R.plurals.ui_d_found, nonBondedDevices.size, nonBondedDevices.size), isDiscoveredExpanded) {
                     onDiscoveredExpandedChange(!isDiscoveredExpanded)
                 }
                 if (isDiscoveredExpanded) {
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.fillMaxWidth()) {
                         nonBondedDevices.forEachIndexed { index, device ->
                             DeviceRow(
-                                name = device.name ?: resourceContext.getString(R.string.ui_unnamed_device),
+                                name = device.name ?: uiResources.getString(R.string.ui_unnamed_device),
                                 address = device.address,
                                 showAddress = showMacAddress,
                                 isConnected = false,

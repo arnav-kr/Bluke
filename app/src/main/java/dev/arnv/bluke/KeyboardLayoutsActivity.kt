@@ -50,7 +50,7 @@ class KeyboardLayoutsActivity : BlukeActivity() {
         super.onCreate(savedInstanceState)
         val preferences = getSharedPreferences("app_prefs", MODE_PRIVATE)
         setContent {
-            val resourceContext = androidx.compose.ui.platform.LocalContext.current
+            val uiResources = androidx.compose.ui.platform.LocalResources.current
             MyApplicationTheme {
                 val ids = KeyboardGeometry.entries.map { it.name }
                 val initialCycleSelection = remember {
@@ -77,7 +77,7 @@ class KeyboardLayoutsActivity : BlukeActivity() {
                     topBar = {
                         LargeTopAppBar(
                             title = { Text(stringResource(R.string.ui_keyboard_layouts)) },
-                            navigationIcon = { IconButton(onClick = ::finish) { Icon(Icons.AutoMirrored.Filled.ArrowBack, resourceContext.getString(R.string.ui_back)) } },
+                            navigationIcon = { IconButton(onClick = ::finish) { Icon(Icons.AutoMirrored.Filled.ArrowBack, uiResources.getString(R.string.ui_back)) } },
                             scrollBehavior = scrollBehavior,
                         )
                     },
@@ -89,7 +89,7 @@ class KeyboardLayoutsActivity : BlukeActivity() {
                     ) {
                         item {
                             Text(
-                                resourceContext.getString(R.string.ui_tap_a_layout_to_use_it_check_the_layouts_included_when_tapping_the_keybo),
+                                uiResources.getString(R.string.ui_tap_a_layout_to_use_it_check_the_layouts_included_when_tapping_the_keybo),
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(bottom = 12.dp),
@@ -125,7 +125,7 @@ class KeyboardLayoutsActivity : BlukeActivity() {
                                         Text(androidx.compose.ui.res.stringResource(layout.labelRes), style = MaterialTheme.typography.titleMedium)
                                         Text(stringResource(R.string.ui_include_in_toolbar_cycle), style = MaterialTheme.typography.bodySmall)
                                     }
-                                    if (active) Icon(Icons.Default.Check, resourceContext.getString(R.string.ui_selected))
+                                    if (active) Icon(Icons.Default.Check, uiResources.getString(R.string.ui_selected))
                                     Checkbox(
                                         checked = layout.name in cycleSelection,
                                         enabled = layout.name !in cycleSelection || cycleSelection.size > 1,

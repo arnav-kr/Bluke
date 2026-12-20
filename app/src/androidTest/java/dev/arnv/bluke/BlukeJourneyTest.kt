@@ -1,0 +1,73 @@
+package dev.arnv.bluke
+
+import android.content.Context
+import android.os.Build
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class BlukeJourneyTest {
+    @get:Rule val ui = createEmptyComposeRule()
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val app = instrumentation.targetContext
+
+    private fun await(matcher: SemanticsMatcher): SemanticsNodeInteraction {
+        ui.waitUntil(20_000) { ui.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
+        return ui.onAllNodes(matcher).onFirst().assertIsDisplayed()
+    }
+
+    private fun text(id: Int) = hasText(app.getString(id))
+
+    @org.junit.Before fun requireEmulator() {
+        check(Build.FINGERPRINT.contains("generic") || Build.HARDWARE in setOf("ranchu", "goldfish")) {
+            "Use a disposable emulator"
+        }
+        check(app.hasBluetoothPermissions()) { "Install with -g on the test emulator" }
+    }
+
+    @Test fun settingsSurviveActivityRecreation() {
+        val screens = listOf(
+            SettingsActivity::class.java to R.string.ui_settings,
+            LanguageActivity::class.java to R.string.ui_language,
+            LookAndFeelActivity::class.java to R.string.ui_look_feel,
+            DarkThemeActivity::class.java to R.string.ui_dark_theme,
+            KeyboardLayoutsActivity::class.java to R.string.ui_keyboard_layouts,
+            KeyboardThemesActivity::class.java to R.string.ui_keyboard_themes,
+            KeyboardSettingsActivity::class.java to R.string.ui_keyboard,
+            ControllerSettingsActivity::class.java to R.string.ui_controller,
+            BehaviorActivity::class.java to R.string.ui_controls_connection,
+            QuickCycleActivity::class.java to R.string.ui_input_mode_cycle,
+            SoundPacksActivity::class.java to R.string.ui_key_sounds,
+            HelpActivity::class.java to R.string.ui_help_guide,
+            AboutActivity::class.java to R.string.ui_about,
+            LicensesActivity::class.java to R.string.ui_licenses,
+        )
+        for ((activity, title) in screens) {
+            ActivityScenario.launch(activity).use { scenario ->
+                await(text(title))
+                scenario.recreate()
+                await(text(title))
+            }
+        }
+    }
+
+    @Test fun onboardNavigateToLanguageAndReturnToSettings() {
+        ActivityScenario.launch(OnboardingActivity::class.java).use {
+            await(text(R.string.ui_let_s_start)).performClick()
+            await(text(R.string.ui_continue)).performClick()
+            await(text(R.string.ui_let_s_go) and isEnabled()).performClick()
+            await(hasContentDescription(app.getString(R.string.ui_settings))).performClick()
+            check(app.getSharedPreferences("app_prefs", Context.MODE_PRIVATE).getBoolean("has_seen_onboarding", false))
+            await(text(R.string.ui_language)).performClick()
+            await(text(R.string.ui_follow_system))
+            instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+            await(text(R.string.ui_look_feel))
+        }
+    }
+}

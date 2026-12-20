@@ -35,10 +35,10 @@ fun KeyCap(
     isPressed: Boolean,
     keyBgColor: Color,
     legendColor: Color,
-    legendScale: Float = 1f,
-    isSelected: Boolean = false,
     baseUnitWidth: androidx.compose.ui.unit.Dp,
     modifier: Modifier = Modifier,
+    legendScale: Float = 1f,
+    isSelected: Boolean = false,
     glowColor: Color? = null
 ) {
     val keyBorderColor = keyBgColor.darker()

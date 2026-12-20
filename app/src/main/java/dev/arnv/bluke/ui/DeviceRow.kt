@@ -169,7 +169,7 @@ fun DeviceRow(
     device: BluetoothDevice? = null,
     onActionClick: () -> Unit
 ) {
-    val resourceContext = androidx.compose.ui.platform.LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     // Categorize device to show specialized icons and capability badges
     val deviceType = classifyDevice(name, device)
 
@@ -211,7 +211,7 @@ fun DeviceRow(
                     } else {
                         Icon(
                             imageVector = deviceType.icon,
-                            contentDescription = resourceContext.getString(deviceType.displayNameResource),
+                            contentDescription = uiResources.getString(deviceType.displayNameResource),
                             tint = if (isConnected) MaterialTheme.colorScheme.onPrimaryContainer else if (isError) MaterialTheme.colorScheme.error else deviceType.tintColor,
                             modifier = Modifier.size(20.dp)
                         )
@@ -253,7 +253,7 @@ fun DeviceRow(
                                         .padding(horizontal = 6.dp, vertical = 2.dp)
                                 ) {
                                     Text(
-                                        text = resourceContext.getString(R.string.ui_unsupported),
+                                        text = uiResources.getString(R.string.ui_unsupported),
                                         style = MaterialTheme.typography.labelSmall,
                                         fontSize = 9.sp,
                                         fontWeight = FontWeight.Bold,
@@ -271,7 +271,7 @@ fun DeviceRow(
                                         .padding(horizontal = 6.dp, vertical = 2.dp)
                                 ) {
                                     Text(
-                                        text = resourceContext.getString(R.string.ui_failed),
+                                        text = uiResources.getString(R.string.ui_failed),
                                         style = MaterialTheme.typography.labelSmall,
                                         fontSize = 9.sp,
                                         fontWeight = FontWeight.Bold,
@@ -322,9 +322,9 @@ fun DeviceRow(
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = if (isWorking) resourceContext.getString(if (isConnected) R.string.ui_disconnecting_physical_link else R.string.ui_connecting)
-                           else if (isConnected) resourceContext.getString(R.string.ui_disconnect)
-                           else resourceContext.getString(R.string.ui_connect),
+                    text = if (isWorking) uiResources.getString(if (isConnected) R.string.ui_disconnecting_physical_link else R.string.ui_connecting)
+                           else if (isConnected) uiResources.getString(R.string.ui_disconnect)
+                           else uiResources.getString(R.string.ui_connect),
                     fontWeight = FontWeight.Bold,
                     style = MaterialTheme.typography.labelLarge
                 )

@@ -42,7 +42,7 @@ class ControllerSettingsActivity : BlukeActivity() {
         super.onCreate(savedInstanceState)
         val preferences = getSharedPreferences("app_prefs", MODE_PRIVATE)
         setContent {
-            val resourceContext = androidx.compose.ui.platform.LocalContext.current
+            val uiResources = androidx.compose.ui.platform.LocalResources.current
             MyApplicationTheme {
                 var dpadMode by remember {
                     mutableStateOf(GamepadDpadOutputMode.fromPreference(preferences.getString(GAMEPAD_DPAD_MODE_PREFERENCE, null)))
@@ -55,7 +55,7 @@ class ControllerSettingsActivity : BlukeActivity() {
                         LargeTopAppBar(
                             title = { Text(stringResource(R.string.ui_controller)) },
                             navigationIcon = {
-                                IconButton(onClick = ::finish) { Icon(Icons.AutoMirrored.Filled.ArrowBack, resourceContext.getString(R.string.ui_back)) }
+                                IconButton(onClick = ::finish) { Icon(Icons.AutoMirrored.Filled.ArrowBack, uiResources.getString(R.string.ui_back)) }
                             },
                             scrollBehavior = scrollBehavior,
                         )
@@ -67,11 +67,11 @@ class ControllerSettingsActivity : BlukeActivity() {
                     ) {
                         Spacer(Modifier.height(8.dp))
                         SettingsCardGroup(
-                            title = resourceContext.getString(R.string.ui_behaviour),
+                            title = uiResources.getString(R.string.ui_behaviour),
                             items = listOf(
                                 SettingsItemData(
-                                    title = resourceContext.getString(R.string.ui_controller_compatibility),
-                                    subtitle = resourceContext.getString(dpadMode.descriptionResource),
+                                    title = uiResources.getString(R.string.ui_controller_compatibility),
+                                    subtitle = uiResources.getString(dpadMode.descriptionResource),
                                     icon = { Icon(Icons.Default.Gamepad, null, tint = MaterialTheme.colorScheme.primary) },
                                     onClick = { showDialog = true },
                                 ),
@@ -81,9 +81,9 @@ class ControllerSettingsActivity : BlukeActivity() {
                 }
                 if (showDialog) {
                     ChoiceDialog(
-                        title = resourceContext.getString(R.string.ui_controller_compatibility),
-                        explanation = resourceContext.getString(R.string.ui_use_native_for_windows_linux_games_android_for_games_on_android_or_web_w),
-                        choices = GamepadDpadOutputMode.entries.map { resourceContext.getString(it.labelResource) },
+                        title = uiResources.getString(R.string.ui_controller_compatibility),
+                        explanation = uiResources.getString(R.string.ui_use_native_for_windows_linux_games_android_for_games_on_android_or_web_w),
+                        choices = GamepadDpadOutputMode.entries.map { uiResources.getString(it.labelResource) },
                         selectedIndex = dpadMode.ordinal,
                         onSelect = { index ->
                             dpadMode = GamepadDpadOutputMode.entries[index]

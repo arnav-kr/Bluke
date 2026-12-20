@@ -11,6 +11,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -87,9 +88,11 @@ fun PhoneKeyboardView(
     /** Lets go of every key and modifier on the host. */
     releaseAll: () -> Unit,
 ) {
-    val resourceContext = androidx.compose.ui.platform.LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val context = LocalContext.current
     val view = LocalView.current
+    val compact = androidx.compose.ui.platform.LocalWindowInfo.current.containerDpSize.width < 380.dp ||
+        androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.2f
 
     val hostLayout = remember(sharedPrefs) {
         HostLayouts.byId(sharedPrefs.getString(HOST_LAYOUT_PREFERENCE, null))
@@ -151,7 +154,7 @@ fun PhoneKeyboardView(
             val sent = sendKey(epoch, code, press)
             pendingStrokes = (pendingStrokes - 1).coerceAtLeast(0)
             if (!sent) {
-                statusNotice = resourceContext.getString(R.string.ui_stopped_the_rest_was_not_sent)
+                statusNotice = uiResources.getString(R.string.ui_stopped_the_rest_was_not_sent)
                 continue
             }
             // Paced so hosts do not coalesce fast repeats of the same key.
@@ -173,7 +176,7 @@ fun PhoneKeyboardView(
         pendingStrokes = 0
         // The last stroke out may have been a press whose release was just dropped.
         releaseAll()
-        statusNotice = resourceContext.getString(R.string.ui_stopped_the_rest_was_not_sent)
+        statusNotice = uiResources.getString(R.string.ui_stopped_the_rest_was_not_sent)
     }
 
     LaunchedEffect(isConnected) { if (!isConnected) stopSending() }
@@ -197,8 +200,8 @@ fun PhoneKeyboardView(
                 val epoch = inputEpoch()
                 droppedNotice = null
                 statusNotice = when {
-                    epoch == null -> resourceContext.getString(R.string.ui_host_offline)
-                    strokes.size > capacity - pendingStrokes -> resourceContext.getString(R.string.input_clip_limit)
+                    epoch == null -> uiResources.getString(R.string.ui_host_offline)
+                    strokes.size > capacity - pendingStrokes -> uiResources.getString(R.string.input_clip_limit)
                     else -> {
                         strokes.forEach { enqueue(epoch, it.first, it.second) }
                         null
@@ -219,7 +222,7 @@ fun PhoneKeyboardView(
     fun sendClipboard() {
         editor.value?.flushComposition()
         val epoch = inputEpoch() ?: run {
-            statusNotice = resourceContext.getString(R.string.ui_host_offline)
+            statusNotice = uiResources.getString(R.string.ui_host_offline)
             return
         }
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
@@ -228,25 +231,25 @@ fun PhoneKeyboardView(
             clip.getItemAt(0).text?.toString().orEmpty()
         } else ""
         if (text.isEmpty()) {
-            statusNotice = resourceContext.getString(R.string.ui_clipboard_is_empty)
+            statusNotice = uiResources.getString(R.string.ui_clipboard_is_empty)
             return
         }
         if (text.length > 4096 || pendingStrokes > 0) {
-            statusNotice = resourceContext.getString(R.string.input_clip_limit)
+            statusNotice = uiResources.getString(R.string.input_clip_limit)
             return
         }
         // Typed as plain text: a modifier latched for the next key should not turn a pasted
         // password into a string of shortcuts.
         val translation = HidCharMap.translate(text, hostLayout, unicodeMode)
         if (translation.events.size > capacity) {
-            statusNotice = resourceContext.getString(R.string.input_clip_limit)
+            statusNotice = uiResources.getString(R.string.input_clip_limit)
             return
         }
         latch.clear()
         translation.events.forEach { enqueue(epoch, it.keyCode, it.isPress) }
         echo.clear()
         latchRevision++
-        statusNotice = resourceContext.resources.getQuantityString(R.plurals.ui_typing_1_d_characters_from_the_clipboard, text.codePointCount(0, text.length), text.codePointCount(0, text.length))
+        statusNotice = uiResources.getQuantityString(R.plurals.ui_typing_1_d_characters_from_the_clipboard, text.codePointCount(0, text.length), text.codePointCount(0, text.length))
         droppedNotice = translation.droppedChars.takeIf { it.isNotEmpty() }
     }
 
@@ -316,17 +319,19 @@ fun PhoneKeyboardView(
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 8.dp),
         ) {
             ToolbarPill(onClick = {
                 inputView.hideKeyboard()
                 onClose()
             }) {
-                Icon(Icons.Default.Close, resourceContext.getString(R.string.ui_close), tint = Color.White, modifier = Modifier.size(12.dp))
-                Spacer(Modifier.width(4.dp))
-                Text(stringResource(R.string.ui_close), color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Icon(Icons.Default.Close, uiResources.getString(R.string.ui_close), tint = Color.White, modifier = Modifier.size(12.dp))
+                if (!compact) {
+                    Spacer(Modifier.width(4.dp))
+                    Text(stringResource(R.string.ui_close), color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                }
             }
             ToolbarPill(
                 onClick = {
@@ -339,28 +344,29 @@ fun PhoneKeyboardView(
                     context.startActivity(Intent(context, QuickCycleActivity::class.java))
                 },
             ) {
-                Icon(Icons.Default.PhoneAndroid, resourceContext.getString(R.string.ui_switch_mode_action), tint = Color.White, modifier = Modifier.size(12.dp))
-                Spacer(Modifier.width(4.dp))
-                Text(
-                    resourceContext.getString(R.string.ui_phone_keyboard),
-                    color = Color.White,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                )
+                Icon(Icons.Default.PhoneAndroid, uiResources.getString(R.string.ui_switch_mode_action), tint = Color.White, modifier = Modifier.size(12.dp))
+                if (!compact) {
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        uiResources.getString(R.string.ui_phone_keyboard),
+                        color = Color.White,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
             }
-            Spacer(Modifier.weight(1f))
             ToolbarPill(onClick = {
                 sendClipboard()
                 feedback()
             }) {
                 Icon(
                     Icons.Default.ContentPaste,
-                    resourceContext.getString(R.string.ui_type_the_clipboard_on_the_host),
+                    uiResources.getString(R.string.ui_type_the_clipboard_on_the_host),
                     tint = Color.White,
                     modifier = Modifier.size(12.dp).testTag("phone_keyboard_paste"),
                 )
                 Spacer(Modifier.width(4.dp))
-                Text(stringResource(R.string.ui_paste), color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.ui_phone_clipboard), color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }
             ToolbarPill(onClick = {
                 isSoundEnabled = !isSoundEnabled
@@ -369,7 +375,7 @@ fun PhoneKeyboardView(
             }) {
                 Icon(
                     if (isSoundEnabled) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff,
-                    if (isSoundEnabled) resourceContext.getString(R.string.ui_key_sounds_on) else resourceContext.getString(R.string.ui_key_sounds_off),
+                    if (isSoundEnabled) uiResources.getString(R.string.ui_key_sounds_on) else uiResources.getString(R.string.ui_key_sounds_off),
                     tint = Color.White.copy(alpha = if (isSoundEnabled) 1f else 0.5f),
                     modifier = Modifier.size(14.dp).testTag("phone_keyboard_sound_toggle"),
                 )
@@ -381,13 +387,13 @@ fun PhoneKeyboardView(
             }) {
                 Icon(
                     Icons.Default.Vibration,
-                    if (isVibrationEnabled) resourceContext.getString(R.string.ui_vibration_on) else resourceContext.getString(R.string.ui_vibration_off),
+                    if (isVibrationEnabled) uiResources.getString(R.string.ui_vibration_on) else uiResources.getString(R.string.ui_vibration_off),
                     tint = Color.White.copy(alpha = if (isVibrationEnabled) 1f else 0.5f),
                     modifier = Modifier.size(14.dp).testTag("phone_keyboard_vibration_toggle"),
                 )
             }
             ToolbarPill(onClick = { inputView.showKeyboard() }) {
-                Icon(Icons.Default.Keyboard, resourceContext.getString(R.string.ui_show_keyboard), tint = Color.White, modifier = Modifier.size(14.dp))
+                Icon(Icons.Default.Keyboard, uiResources.getString(R.string.ui_show_keyboard), tint = Color.White, modifier = Modifier.size(14.dp))
             }
         }
 
@@ -411,20 +417,20 @@ fun PhoneKeyboardView(
                 modifier = Modifier.padding(horizontal = 16.dp),
             ) {
                 val echoEntries = remember(latchRevision, echoClears) { echo.entries }
-                KeystrokeEchoLine(echoEntries)
+                KeystrokeEchoLine(echoEntries, keyRows.any { row -> row.any { it.id == "mod_cmd" || it.id.startsWith("cmd_") } })
                 Text(
                     text = if (isConnected) {
-                        resourceContext.getString(R.string.ui_typing_straight_into_the_host_as_1_s, hostLayout.displayName) +
+                        uiResources.getString(R.string.ui_typing_straight_into_the_host_as_1_s, hostLayout.displayName) +
                             if (unicodeMode != UnicodeEntry.UnicodeEntryMode.OFF) " + ${unicodeMode.displayName}" else ""
                     } else {
-                        resourceContext.getString(R.string.ui_not_connected_nothing_is_being_sent)
+                        uiResources.getString(R.string.ui_not_connected_nothing_is_being_sent)
                     },
                     color = Color.White.copy(alpha = 0.7f),
                     fontSize = 12.sp,
                     textAlign = TextAlign.Center,
                 )
                 Text(
-                    text = resourceContext.getString(R.string.ui_watch_the_host_s_screen_tap_here_if_the_keyboard_goes_away),
+                    text = uiResources.getString(R.string.ui_watch_the_host_s_screen_tap_here_if_the_keyboard_goes_away),
                     color = Color.White.copy(alpha = 0.45f),
                     fontSize = 11.sp,
                     textAlign = TextAlign.Center,
@@ -433,7 +439,7 @@ fun PhoneKeyboardView(
                     // Some keyboards still compose a word before committing it; show it so the
                     // wait before it reaches the host does not look like a dropped keystroke.
                     Text(
-                        text = resourceContext.getString(R.string.ui_composing_1_s, composing),
+                        text = uiResources.getString(R.string.ui_composing_1_s, composing),
                         color = MaterialTheme.colorScheme.primary,
                         fontSize = 12.sp,
                         modifier = Modifier.testTag("phone_keyboard_composing"),
@@ -464,36 +470,43 @@ fun PhoneKeyboardView(
         // Everything here goes to the *host*: "Back" is the host's back navigation (Alt+Left),
         // not this phone's back gesture.
         val latchStates = remember(latchRevision) { latch.snapshot() }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.Bottom,
-        ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                keyRows.forEach { row ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        row.forEach { def ->
-                            val latchState = (def.action as? ImeKeyBar.Action.Modifier)
-                                ?.let { latchStates[it.keyCode] }
-                                ?: ModifierLatch.State.OFF
-                            KeyBarKey(
-                                label = def.label,
-                                latchState = latchState,
-                                modifier = Modifier.weight(1f),
-                                testTagSuffix = def.id,
-                                onClick = { onKeyBarPress(def) },
-                            )
-                        }
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (compact) {
+                keyRows.forEach { KeyBarRow(it, latchStates, ::onKeyBarPress) }
+                KeyBarRow(listOf("left", "up", "down", "right").map { checkNotNull(ImeKeyBar.byId(it)) },
+                    latchStates, ::onKeyBarPress)
+            } else {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.Bottom) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        keyRows.take(2).forEach { KeyBarRow(it, latchStates, ::onKeyBarPress) }
                     }
+                    ArrowCluster(onPress = ::onKeyBarPress)
                 }
+                keyRows.drop(2).forEach { KeyBarRow(it, latchStates, ::onKeyBarPress) }
             }
-            ArrowCluster(onPress = ::onKeyBarPress)
+        }
+    }
+}
+
+@Composable
+private fun KeyBarRow(
+    keys: List<ImeKeyBar.KeyDef>,
+    latchStates: Map<Int, ModifierLatch.State>,
+    onPress: (ImeKeyBar.KeyDef) -> Unit,
+) {
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val style = MaterialTheme.typography.bodyLarge.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold)
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val keyWidth = with(density) { keys.maxOf { measurer.measure(it.label, style).size.width }.toDp() + 8.dp }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val rowWidth = maxOf(maxWidth, keyWidth * keys.size + 4.dp * (keys.size - 1))
+        Row(Modifier.horizontalScroll(rememberScrollState()).width(rowWidth),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            for (def in keys) {
+                val state = (def.action as? ImeKeyBar.Action.Modifier)?.let { latchStates[it.keyCode] }
+                KeyBarKey(def.label, state ?: ModifierLatch.State.OFF, Modifier.weight(1f), def.id) { onPress(def) }
+            }
         }
     }
 }
@@ -504,7 +517,7 @@ fun PhoneKeyboardView(
  */
 @Composable
 private fun SendProgress(pending: () -> Int, onStop: () -> Unit) {
-    val resourceContext = androidx.compose.ui.platform.LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val left = pending()
     if (left <= SHOW_PROGRESS_STROKES) return
     Row(
@@ -512,14 +525,14 @@ private fun SendProgress(pending: () -> Int, onStop: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
-            text = resourceContext.resources.getQuantityString(R.plurals.ui_sending_1_d_keystrokes_to_go, left, left),
+            text = uiResources.getQuantityString(R.plurals.ui_sending_1_d_keystrokes_to_go, left, left),
             color = MaterialTheme.colorScheme.primary,
             fontSize = 11.sp,
             modifier = Modifier.testTag("phone_keyboard_send_progress"),
         )
         ToolbarPill(onClick = onStop) {
             Text(
-                resourceContext.getString(R.string.ui_stop),
+                uiResources.getString(R.string.ui_stop),
                 color = Color.White,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
@@ -567,7 +580,7 @@ private fun ArrowCluster(onPress: (ImeKeyBar.KeyDef) -> Unit) {
  * caps. Scrolled to the end so the latest keystroke is always in view.
  */
 @Composable
-private fun KeystrokeEchoLine(entries: List<KeystrokeEcho.Entry>) {
+private fun KeystrokeEchoLine(entries: List<KeystrokeEcho.Entry>, apple: Boolean) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -595,7 +608,8 @@ private fun KeystrokeEchoLine(entries: List<KeystrokeEcho.Entry>) {
                         .padding(horizontal = 8.dp, vertical = 4.dp),
                 ) {
                     Text(
-                        text = if (entry.count > 1) "${entry.label} ×${entry.count}" else entry.label,
+                        text = (if (apple) entry.label.replace("Super+", "Cmd+") else entry.label) +
+                            if (entry.count > 1) " ×${entry.count}" else "",
                         color = Color.White,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,

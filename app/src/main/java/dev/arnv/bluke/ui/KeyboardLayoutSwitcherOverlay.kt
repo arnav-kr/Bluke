@@ -28,7 +28,7 @@ internal fun KeyboardLayoutSwitcherOverlay(
     selectedLayout: KeyboardCharacterLayout,
     modifier: Modifier = Modifier,
 ) {
-    val resourceContext = androidx.compose.ui.platform.LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     AnimatedVisibility(
         visible = visible,
         modifier = modifier,
@@ -47,7 +47,7 @@ internal fun KeyboardLayoutSwitcherOverlay(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
-                    text = resourceContext.getString(R.string.ui_typing_layout),
+                    text = uiResources.getString(R.string.ui_typing_layout),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -74,7 +74,7 @@ internal fun KeyboardLayoutSwitcherOverlay(
                     }
                 }
                 Text(
-                    text = resourceContext.getString(R.string.ui_host_input_source_s, selectedLayout.hostLayoutName),
+                    text = uiResources.getString(R.string.ui_host_input_source_s, selectedLayout.hostLayoutName),
                     fontSize = 9.sp,
                     color = MaterialTheme.colorScheme.inverseOnSurface.copy(alpha = 0.72f),
                 )

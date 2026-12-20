@@ -147,7 +147,7 @@ fun GamepadView(
     sharedPrefs: SharedPreferences,
     @Suppress("UNUSED_PARAMETER") caseBrush: Brush
 ) {
-    val resourceContext = androidx.compose.ui.platform.LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val layoutRepository = remember(context) { LayoutRepository(context) }
@@ -199,7 +199,7 @@ fun GamepadView(
                     change()
                 } catch (_: java.io.IOException) {
                     android.widget.Toast.makeText(context,
-                        context.getString(R.string.ui_failed_to_save_s, context.getString(R.string.ui_layout)),
+                        uiResources.getString(R.string.ui_failed_to_save_s, uiResources.getString(R.string.ui_layout)),
                         android.widget.Toast.LENGTH_LONG).show()
                 }
             }
@@ -470,7 +470,7 @@ fun GamepadView(
                     CircularProgressIndicator()
                     Text(
                         if (modeSwitchState == GamepadModeSwitchState.REGISTERING)
-                            resourceContext.getString(R.string.ui_changing_controller_mode) else resourceContext.getString(R.string.ui_reconnecting_to_device),
+                            uiResources.getString(R.string.ui_changing_controller_mode) else uiResources.getString(R.string.ui_reconnecting_to_device),
                         style = MaterialTheme.typography.titleMedium,
                         textAlign = TextAlign.Center,
                     )
@@ -479,7 +479,7 @@ fun GamepadView(
         }
     }
     val isConnected = connectedDevNow != null
-    val deviceName = (connectedDevNow ?: btManager.getReconnectTarget())?.name ?: resourceContext.getString(R.string.ui_no_host)
+    val deviceName = (connectedDevNow ?: btManager.getReconnectTarget())?.name ?: uiResources.getString(R.string.ui_no_host)
 
     var buttonMask by remember { mutableIntStateOf(0) }
     var dpadMask by remember { mutableIntStateOf(0) }
@@ -604,7 +604,7 @@ fun GamepadView(
                             .testTag("exit_gamepad_btn"),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Default.Close, resourceContext.getString(R.string.ui_exit), tint = Color.White, modifier = Modifier.size(10.dp))
+                        Icon(Icons.Default.Close, uiResources.getString(R.string.ui_exit), tint = Color.White, modifier = Modifier.size(10.dp))
                         Spacer(Modifier.width(4.dp))
                         Text(stringResource(R.string.ui_close), color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                     }
@@ -616,8 +616,8 @@ fun GamepadView(
                             .clip(RoundedCornerShape(6.dp))
                             .background(Color.White.copy(alpha = 0.15f))
                             .combinedClickable(
-                                onClickLabel = resourceContext.getString(R.string.ui_next_input_mode),
-                                onLongClickLabel = resourceContext.getString(R.string.ui_configure_input_mode_cycle),
+                                onClickLabel = uiResources.getString(R.string.ui_next_input_mode),
+                                onLongClickLabel = uiResources.getString(R.string.ui_configure_input_mode_cycle),
                                 onClick = {
                                     val enabledModes = sharedPrefs.enabledInputModes().map(InputMode::id)
                                     val idx = enabledModes.indexOf(launchMode)
@@ -633,7 +633,7 @@ fun GamepadView(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Icon(Icons.Default.SportsEsports, resourceContext.getString(R.string.ui_switch_mode), tint = Color.White, modifier = Modifier.size(11.dp))
+                        Icon(Icons.Default.SportsEsports, uiResources.getString(R.string.ui_switch_mode), tint = Color.White, modifier = Modifier.size(11.dp))
                         Text(stringResource(R.string.ui_gamepad_mode), color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                     }
 
@@ -656,8 +656,8 @@ fun GamepadView(
                             .background(Color.White.copy(alpha = 0.15f))
                             .combinedClickable(
                                 enabled = !modeSwitchBusy,
-                                onClickLabel = resourceContext.getString(R.string.ui_switch_controller_compatibility),
-                                onLongClickLabel = resourceContext.getString(R.string.ui_configure_controller_compatibility),
+                                onClickLabel = uiResources.getString(R.string.ui_switch_controller_compatibility),
+                                onLongClickLabel = uiResources.getString(R.string.ui_configure_controller_compatibility),
                                 onClick = {
                                     val newMode = dpadOutputMode.next()
                                     if (btManager.changeGamepadMode(newMode)) triggerVibration(15)
@@ -702,7 +702,7 @@ fun GamepadView(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Icon(Icons.Default.Refresh, resourceContext.getString(R.string.ui_reset_defaults), tint = Color.White, modifier = Modifier.size(11.dp))
+                            Icon(Icons.Default.Refresh, uiResources.getString(R.string.ui_reset_defaults), tint = Color.White, modifier = Modifier.size(11.dp))
                             Text(stringResource(R.string.ui_reset_defaults), color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                         }
                     }
@@ -725,12 +725,12 @@ fun GamepadView(
                     ) {
                         Icon(
                             imageVector = if (isEditMode) Icons.Default.Check else Icons.Default.Edit,
-                            contentDescription = resourceContext.getString(R.string.ui_edit_layout),
+                            contentDescription = uiResources.getString(R.string.ui_edit_layout),
                             tint = Color.White,
                             modifier = Modifier.size(12.dp)
                         )
                         Text(
-                            text = if (isEditMode) resourceContext.getString(R.string.ui_done) else resourceContext.getString(R.string.ui_edit_layout),
+                            text = if (isEditMode) uiResources.getString(R.string.ui_done) else uiResources.getString(R.string.ui_edit_layout),
                             color = Color.White,
                             fontSize = 9.sp,
                             fontWeight = FontWeight.Bold
@@ -752,7 +752,7 @@ fun GamepadView(
                             .testTag("console_selector_pill"),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Default.SportsEsports, resourceContext.getString(R.string.ui_consoles), tint = Color.White, modifier = Modifier.size(11.dp))
+                        Icon(Icons.Default.SportsEsports, uiResources.getString(R.string.ui_consoles), tint = Color.White, modifier = Modifier.size(11.dp))
                         Spacer(Modifier.width(4.dp))
                         Text(config.name, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                     }
@@ -773,9 +773,9 @@ fun GamepadView(
                         contentAlignment = Alignment.Center
                     ) {
                         if (isVibrationEnabled) {
-                            Icon(Icons.Default.Vibration, resourceContext.getString(R.string.ui_haptics), tint = Color.White, modifier = Modifier.size(12.dp))
+                            Icon(Icons.Default.Vibration, uiResources.getString(R.string.ui_haptics), tint = Color.White, modifier = Modifier.size(12.dp))
                         } else {
-                            Icon(painterResource(R.drawable.ic_vibration_off), resourceContext.getString(R.string.ui_haptics), tint = Color.White, modifier = Modifier.size(12.dp))
+                            Icon(painterResource(R.drawable.ic_vibration_off), uiResources.getString(R.string.ui_haptics), tint = Color.White, modifier = Modifier.size(12.dp))
                         }
                     }
                 }
@@ -1332,7 +1332,7 @@ private fun GamepadBumperButton(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(2.dp) // Well padding
-                .offset(y = pressOffsetY)
+                .offset { androidx.compose.ui.unit.IntOffset(0, (pressOffsetY).roundToPx()) }
                 .graphicsLayer {
                     scaleY = pressScale
                 }
@@ -1417,7 +1417,7 @@ private fun GamepadTriggerButton(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(2.dp) // Well padding
-                .offset(y = pressOffsetY)
+                .offset { androidx.compose.ui.unit.IntOffset(0, (pressOffsetY).roundToPx()) }
                 .graphicsLayer {
                     scaleY = pressScale
                 }
@@ -1520,7 +1520,7 @@ private fun GamepadFaceButton(
         Box(
             modifier = Modifier
                 .size(45.dp)
-                .offset(y = pressOffsetY)
+                .offset { androidx.compose.ui.unit.IntOffset(0, (pressOffsetY).roundToPx()) }
                 .graphicsLayer {
                     scaleX = pressScale
                     scaleY = pressScale
@@ -1577,7 +1577,7 @@ private fun GamepadFaceButton(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .offset(y = if (isPressed) 0.dp else (-0.6).dp),
+                    .offset { androidx.compose.ui.unit.IntOffset(0, (if (isPressed) 0.dp else (-0.6).dp).roundToPx()) },
                 contentAlignment = Alignment.Center
             ) {
                 if (isXboxStyle) {
@@ -1756,7 +1756,7 @@ private fun GamepadCenterButton(
     onPress: (Int) -> Unit,
     onRelease: (Int) -> Unit
 ) {
-    val resourceContext = androidx.compose.ui.platform.LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     var isPressed by remember { mutableStateOf(false) }
     val pressOffsetY by animateDpAsState(
         targetValue = if (isPressed) 0.6.dp else 0.dp,
@@ -1788,7 +1788,7 @@ private fun GamepadCenterButton(
         Box(
             modifier = Modifier
                 .size(29.dp)
-                .offset(y = pressOffsetY)
+                .offset { androidx.compose.ui.unit.IntOffset(0, (pressOffsetY).roundToPx()) }
                 .graphicsLayer {
                     scaleX = pressScale
                     scaleY = pressScale
@@ -1850,7 +1850,7 @@ private fun GamepadCenterButton(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .offset(y = if (isPressed) 0.dp else (-0.6).dp),
+                    .offset { androidx.compose.ui.unit.IntOffset(0, (if (isPressed) 0.dp else (-0.6).dp).roundToPx()) },
                 contentAlignment = Alignment.Center
             ) {
                 if (button.label == "VIEW" || button.label == "CREATE") {
@@ -1877,7 +1877,7 @@ private fun GamepadCenterButton(
                 } else if (button.label == "SHARE") {
                     Icon(
                         imageVector = Icons.Default.IosShare,
-                        contentDescription = resourceContext.getString(R.string.ui_share),
+                        contentDescription = uiResources.getString(R.string.ui_share),
                         tint = Color.White.copy(alpha = 0.75f),
                         modifier = Modifier.size(11.dp)
                     )
@@ -1907,7 +1907,7 @@ private fun GamepadShareButton(
     onPress: (Int) -> Unit,
     onRelease: (Int) -> Unit
 ) {
-    val resourceContext = androidx.compose.ui.platform.LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     var isPressed by remember { mutableStateOf(false) }
     val pressOffsetY by animateDpAsState(
         targetValue = if (isPressed) 0.6.dp else 0.dp,
@@ -1942,14 +1942,14 @@ private fun GamepadShareButton(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(1.5.dp) // Gap clearance
-                .offset(y = pressOffsetY)
+                .offset { androidx.compose.ui.unit.IntOffset(0, (pressOffsetY).roundToPx()) }
                 .graphicsLayer {
                     scaleX = pressScale
                     scaleY = pressScale
                 }
                 .clip(innerShape)
                 .gamepadButtonTouch(
-                    name = resourceContext.getString(R.string.ui_share), held = isPressed,
+                    name = uiResources.getString(R.string.ui_share), held = isPressed,
                     onPress = { onPress(18) },
                     onRelease = { onRelease(18) },
                     onPressedStateChange = { isPressed = it }
@@ -1997,12 +1997,12 @@ private fun GamepadShareButton(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .offset(y = if (isPressed) 0.6.dp else 0.dp),
+                    .offset { androidx.compose.ui.unit.IntOffset(0, (if (isPressed) 0.6.dp else 0.dp).roundToPx()) },
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Default.IosShare,
-                    contentDescription = resourceContext.getString(R.string.ui_share),
+                    contentDescription = uiResources.getString(R.string.ui_share),
                     tint = Color.White.copy(alpha = 0.75f),
                     modifier = Modifier.size(12.dp)
                 )
@@ -2017,7 +2017,7 @@ private fun XboxLogoGuideButton(
     onPress: (Int) -> Unit,
     onRelease: (Int) -> Unit
 ) {
-    val resourceContext = androidx.compose.ui.platform.LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     var isPressed by remember { mutableStateOf(false) }
     val pressOffsetY by animateDpAsState(
         targetValue = if (isPressed) 0.6.dp else 0.dp,
@@ -2049,7 +2049,7 @@ private fun XboxLogoGuideButton(
         Box(
             modifier = Modifier
                 .size(47.dp)
-                .offset(y = pressOffsetY)
+                .offset { androidx.compose.ui.unit.IntOffset(0, (pressOffsetY).roundToPx()) }
                 .graphicsLayer {
                     scaleX = pressScale
                     scaleY = pressScale
@@ -2116,7 +2116,7 @@ private fun XboxLogoGuideButton(
             ) {
                 Icon(
                     painter = painterResource(id = R.drawable.ic_launcher_foreground),
-                    contentDescription = resourceContext.getString(R.string.ui_logo),
+                    contentDescription = uiResources.getString(R.string.ui_logo),
                     tint = Color.White.copy(alpha = 0.85f),
                     modifier = Modifier.size(32.dp)
                 )
@@ -2131,7 +2131,7 @@ private fun PlayStationLogoButton(
     onPress: (Int) -> Unit,
     onRelease: (Int) -> Unit
 ) {
-    val resourceContext = androidx.compose.ui.platform.LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     var isPressed by remember { mutableStateOf(false) }
     val pressOffsetY by animateDpAsState(
         targetValue = if (isPressed) 0.6.dp else 0.dp,
@@ -2163,7 +2163,7 @@ private fun PlayStationLogoButton(
         Box(
             modifier = Modifier
                 .size(47.dp)
-                .offset(y = pressOffsetY)
+                .offset { androidx.compose.ui.unit.IntOffset(0, (pressOffsetY).roundToPx()) }
                 .graphicsLayer {
                     scaleX = pressScale
                     scaleY = pressScale
@@ -2230,7 +2230,7 @@ private fun PlayStationLogoButton(
             ) {
                 Icon(
                     painter = painterResource(id = R.drawable.ic_launcher_foreground),
-                    contentDescription = resourceContext.getString(R.string.ui_logo),
+                    contentDescription = uiResources.getString(R.string.ui_logo),
                     tint = Color.White.copy(alpha = 0.85f),
                     modifier = Modifier.size(32.dp)
                 )
@@ -2278,7 +2278,7 @@ private fun GamepadStickHoldButton(
         Box(
             modifier = Modifier
                 .size(26.dp)
-                .offset(y = pressOffsetY)
+                .offset { androidx.compose.ui.unit.IntOffset(0, (pressOffsetY).roundToPx()) }
                 .graphicsLayer {
                     scaleX = pressScale
                     scaleY = pressScale
@@ -2922,7 +2922,7 @@ private fun EditableComponentWrapper(
     onTransformEnd: () -> Unit,
     content: @Composable () -> Unit
 ) {
-    val resourceContext = androidx.compose.ui.platform.LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val density = LocalDensity.current.density
     
     val currentOffsetX by rememberUpdatedState(offsetX)
@@ -3019,7 +3019,7 @@ private fun EditableComponentWrapper(
             ) {
                 Icon(
                     imageVector = Icons.Default.OpenInFull,
-                    contentDescription = resourceContext.getString(R.string.ui_resize),
+                    contentDescription = uiResources.getString(R.string.ui_resize),
                     tint = Color.White,
                     modifier = Modifier.size(11.dp)
                 )

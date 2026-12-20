@@ -15,11 +15,3 @@ internal fun BluetoothState.blocksInputLaunch(): Boolean =
         this is BluetoothState.PermissionRequired ||
         this is BluetoothState.Unsupported ||
         this is BluetoothState.ProfileNotSupported
-
-internal fun shouldShowBluetoothErrorToast(
-    bluetoothState: BluetoothState,
-    lifecycle: dev.arnv.bluke.bluetooth.HidLifecycleState,
-): Boolean = !bluetoothState.blocksInputLaunch() &&
-    lifecycle is dev.arnv.bluke.bluetooth.HidLifecycleState.Error &&
-    (lifecycle.failure == dev.arnv.bluke.bluetooth.HidFailure.CONNECTION_REJECTED ||
-        lifecycle.failure == dev.arnv.bluke.bluetooth.HidFailure.LINK_DROPPED)
