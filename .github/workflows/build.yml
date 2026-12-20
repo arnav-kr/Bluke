@@ -104,11 +104,29 @@ jobs:
           export JAVA_HOME="$JAVA_HOME_21_X64"
           export PATH="$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
           sdkmanager --sdk_root="$ANDROID_HOME" --channel=1 "emulator" "$SYSTEM_IMAGE"
-          echo no | avdmanager create avd -n BlukeQA -k "$SYSTEM_IMAGE" --device pixel_4
-          "$ANDROID_HOME/emulator/emulator" -avd BlukeQA -port 5580 -no-window -no-snapshot -no-audio -gpu swiftshader > emulator.log 2>&1 &
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/bluke-avds"
           export ANDROID_SERIAL=emulator-5580
+          mkdir -p "$ANDROID_AVD_HOME"
+          avdmanager create avd -n BlukeQA -k "$SYSTEM_IMAGE" --device pixel_4 \
+            --path "$ANDROID_AVD_HOME/BlukeQA.avd" <<< no
+          test -s "$ANDROID_AVD_HOME/BlukeQA.avd/config.ini"
+          # Some command-line tools write the index to a different preferences directory.
+          printf 'avd.ini.encoding=UTF-8\npath=%s/BlukeQA.avd\ntarget=android-%s\n' \
+            "$ANDROID_AVD_HOME" "${{ matrix.api }}" > "$ANDROID_AVD_HOME/BlukeQA.ini"
+          emulator="$ANDROID_HOME/emulator/emulator"
+          "$emulator" -list-avds | grep -Fx BlukeQA
+          adb start-server
+          "$emulator" -avd BlukeQA -port 5580 -no-window -no-boot-anim -no-snapshot -no-audio -gpu swiftshader -no-metrics > emulator.log 2>&1 &
+          emulator_pid=$!
           trap 'adb emu kill || true' EXIT
-          timeout 300 bash -c 'until adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do sleep 2; done'
+          deadline=$((SECONDS + 300))
+          until adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do
+            if ! kill -0 "$emulator_pid" 2>/dev/null || (( SECONDS >= deadline )); then
+              tail -100 emulator.log
+              exit 1
+            fi
+            sleep 2
+          done
           adb shell getprop ro.build.version.sdk
           adb shell getprop ro.build.version.preview_sdk
           adb shell getconf PAGE_SIZE
