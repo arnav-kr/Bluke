@@ -129,7 +129,11 @@ jobs:
           done
           adb shell getprop ro.build.version.sdk
           adb shell getprop ro.build.version.preview_sdk
-          adb shell getconf PAGE_SIZE
+          if [[ "$SYSTEM_IMAGE" == *google_apis_ps16k* ]]; then
+            page_size=$(adb shell getconf PAGE_SIZE | tr -d '\r')
+            echo "Page size $page_size"
+            test "$page_size" = 16384
+          fi
           adb shell input keyevent 82
           adb install -g app/build/outputs/apk/debug/app-debug.apk
           adb install app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
