@@ -559,7 +559,7 @@
     <string name="keys_move_down">Bajar fila</string>
     <string name="keys_prev">Mover tecla a la izquierda</string>
     <string name="keys_next">Mover tecla a la derecha</string>
-    <string name="keys_hint">Toca una tecla para cambiarla.</string>
+    <string name="keys_hint">Toca una tecla para cambiarla. Mantén pulsado y arrastra para moverla.</string>
     <string name="keys_confirm">¿Descartar los cambios en los atajos?</string>
     <string name="keys_discard">Descartar</string>
     <string name="keys_keep">Seguir editando</string>
@@ -636,4 +636,5 @@
     <string name="manage_rows">Editar filas</string>
     <string name="undo_keys">Deshacer</string>
     <string name="add_to_row">Añadir a la fila %1$d</string>
+    <string name="touchpad_summary">Velocidad del puntero, desplazamiento y botones</string>
 </resources>

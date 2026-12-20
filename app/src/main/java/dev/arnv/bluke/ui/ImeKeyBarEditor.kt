@@ -2,11 +2,24 @@
 
 package dev.arnv.bluke.ui
 
-import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -42,6 +55,147 @@ internal fun ImeKeyBar.KeyDef.pickerName() = when (id) {
 private fun <T> List<T>.move(index: Int, direction: Int): List<T> =
     if (index !in indices || index + direction !in indices) this else
         toMutableList().apply { add(index + direction, removeAt(index)) }
+
+internal data class KeySlot(val row: Int, val index: Int)
+
+internal fun moveShortcut(rows: List<List<String>>, from: KeySlot, to: KeySlot): List<List<String>> {
+    val source = rows.getOrNull(from.row) ?: return rows
+    val key = source.getOrNull(from.index) ?: return rows
+    val destination = rows.getOrNull(to.row) ?: return rows
+    if (to.index !in 0..destination.size || from == to) return rows
+    val result = rows.toMutableList()
+    val remaining = source.toMutableList().apply { removeAt(from.index) }
+    if (from.row == to.row) {
+        remaining.add(to.index.coerceAtMost(remaining.size), key)
+        result[from.row] = remaining
+    } else {
+        if (key in destination) return rows
+        val next = destination.toMutableList()
+        if (destination.size == ImeKeyBar.MAX_KEYS_PER_ROW) {
+            val swap = next.getOrNull(to.index) ?: return rows
+            if (swap in remaining) return rows
+            remaining.add(from.index, swap)
+            next[to.index] = key
+        } else next.add(to.index, key)
+        result[to.row] = next
+        result[from.row] = remaining
+    }
+    return result.filter { it.isNotEmpty() }
+}
+
+@Composable
+private fun EditableRail(
+    rows: List<List<String>>,
+    selectedRow: Int,
+    selectedKey: Int,
+    select: (Int, Int) -> Unit,
+    onMove: (List<List<String>>) -> Unit,
+) {
+    val keys = remember(rows) { ImeKeyBar.resolve(rows) }
+    val bounds = remember(rows) { mutableMapOf<KeySlot, Rect>() }
+    val scroll = rememberScrollState()
+    val haptic = LocalHapticFeedback.current
+    val horizontal = remember(rows.size) { List(rows.size) { androidx.compose.foundation.ScrollState(0) } }
+    val density = LocalDensity.current
+    var viewport by remember { mutableStateOf(Rect.Zero) }
+    val indicator = MaterialTheme.colorScheme.onSurfaceVariant
+    var source by remember(rows) { mutableStateOf<KeySlot?>(null) }
+    var pointer by remember { mutableStateOf(Offset.Zero) }
+    fun target() = bounds.entries.firstOrNull { pointer + viewport.topLeft in it.value }?.key
+    val over = if (source == null) null else target()
+    if (source != null) {
+        val edge = with(density) { 16.dp.toPx() }
+        fun direction(position: Float, size: Float) = when {
+            position in 0f..edge -> -1
+            position in (size - edge)..size -> 1
+            else -> 0
+        }
+        val dy = direction(pointer.y, viewport.height)
+        val dx = direction(pointer.x, viewport.width - with(density) { 52.dp.toPx() })
+        // Request frames only while an edge can actually scroll.
+        val rowScroll = over?.let { horizontal[it.row] }
+        if (dy != 0 || dx != 0) LaunchedEffect(dy, dx, rowScroll) {
+            var previous = withFrameNanos { it }
+            while (true) {
+                val now = withFrameNanos { it }
+                val step = (now - previous).coerceAtMost(50_000_000L) * 0.00000032f * density.density
+                previous = now
+                val vertical = if (dy == 0) 0f else scroll.scrollBy(dy * step)
+                val sideways = if (dx == 0 || rowScroll == null) 0f else rowScroll.scrollBy(dx * step)
+                if (vertical == 0f && sideways == 0f) break
+            }
+        }
+    }
+    val edit = selectedRow == -1
+    Box(Modifier.fillMaxWidth().onGloballyPositioned { viewport = it.boundsInRoot() }
+        .pointerInput(rows, edit) {
+            if (!edit) return@pointerInput
+            // Let a quick swipe reach the scroll containers. Once a key is picked up,
+            // intercept movement before either nested scroll can take the gesture.
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false)
+                pointer = down.position
+                val start = target()?.takeIf { it.index in rows[it.row].indices } ?: return@awaitEachGesture
+                val held = awaitLongPressOrCancellation(down.id) ?: return@awaitEachGesture
+                if (held.id != down.id) return@awaitEachGesture
+                source = start
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                try {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        val change = event.changes.singleOrNull() ?: break
+                        if (change.id != down.id || change.isConsumed) break
+                        pointer = change.position
+                        change.consume()
+                        if (!change.pressed) {
+                            target()?.let { onMove(moveShortcut(rows, start, it)) }
+                            break
+                        }
+                    }
+                } finally {
+                    source = null
+                }
+            }
+        }) {
+        Column(Modifier.fillMaxWidth().drawWithContent {
+            drawContent()
+            if (scroll.maxValue > 0 && scroll.maxValue < Int.MAX_VALUE) {
+                val height = size.height * size.height / (size.height + scroll.maxValue)
+                val top = (size.height - height) * scroll.value / scroll.maxValue
+                drawRoundRect(indicator, Offset(size.width - 4.dp.toPx(), top),
+                    androidx.compose.ui.geometry.Size(3.dp.toPx(), height), androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()))
+            }
+        }.verticalScroll(scroll).padding(horizontal = 4.dp)) {
+            keys.forEachIndexed { index, row ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) {
+                        val selected = when (index) {
+                            over?.row -> over.index
+                            selectedRow -> selectedKey
+                            else -> -1
+                        }
+                        KeyBarRow(row, emptyMap(), selected, scroll = horizontal[index], cell = { key ->
+                            Modifier.onGloballyPositioned { bounds[KeySlot(index, key)] = it.boundsInRoot() }
+                        }) { key, _ -> select(index, key) }
+                    }
+                    val full = row.size >= ImeKeyBar.MAX_KEYS_PER_ROW
+                    val label = if (full) stringResource(R.string.keys_limit) else stringResource(R.string.add_to_row, index + 1)
+                    IconButton(enabled = !full, onClick = { select(index, -1) },
+                        modifier = Modifier.testTag("add_key_to_row_$index")
+                            .onGloballyPositioned { bounds[KeySlot(index, row.size)] = it.boundsInRoot() }) {
+                        Icon(Icons.Default.Add, label)
+                    }
+                }
+            }
+        }
+        source?.let { slot ->
+            Surface(Modifier.offset { IntOffset(pointer.x.toInt() - 28.dp.roundToPx(), (pointer.y.toInt() - 60.dp.roundToPx()).coerceAtLeast(0)) },
+                shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.primary, shadowElevation = 4.dp) {
+                Text(keys[slot.row][slot.index].pickerName(), Modifier.padding(12.dp), style = MaterialTheme.typography.labelLarge)
+            }
+        }
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -133,13 +287,11 @@ fun ShortcutScreen(
             val limit = maxHeight * 0.48f
             val small = maxHeight < 360.dp
             val preview: @Composable () -> Unit = {
-                Surface(Modifier.fillMaxWidth().padding(horizontal = if (small) 0.dp else 16.dp, vertical = 12.dp)
+                Surface(Modifier.fillMaxWidth().padding(horizontal = if (small) 0.dp else 12.dp, vertical = 12.dp)
                     .heightIn(max = limit).testTag("shortcut_preview"), color = MaterialTheme.colorScheme.surfaceContainer,
                     shape = MaterialTheme.shapes.large) {
                     Box(Modifier.padding(vertical = 3.dp)) {
-                        ShortcutRail(remember(rows) { ImeKeyBar.resolve(rows) }, selectedRow = row, selectedKey = slot) { index, key, _ ->
-                            select(index, key)
-                        }
+                        EditableRail(rows, row, slot, ::select, ::stage)
                     }
                 }
             }
@@ -178,7 +330,7 @@ fun ShortcutScreen(
                     }
                     if (adding || replacing) {
                         val label = if (selectedId != null) stringResource(R.string.keys_replace,
-                            ImeKeyBar.byId(selectedId)?.pickerName().orEmpty()) else stringResource(R.string.add_to_row, row + 1)
+                            ImeKeyBar.byId(selectedId)?.pickerName().orEmpty()) else if (row == rows.size) stringResource(R.string.keys_add) else stringResource(R.string.add_to_row, row + 1)
                         if (!small || query.isBlank()) Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                             if (replacing) {
@@ -198,29 +350,29 @@ fun ShortcutScreen(
                         OutlinedTextField(value = query, onValueChange = { query = it }, singleLine = true,
                             modifier = Modifier.fillMaxWidth().testTag("key_search"), shape = MaterialTheme.shapes.extraLarge,
                             label = { Text(stringResource(R.string.keys_search)) }, leadingIcon = { Icon(Icons.Default.Search, null) })
-                        if (query.isBlank()) key(row, slot, adding) {
-                            Row(Modifier.horizontalScroll(rememberScrollState()).selectableGroup(),
-                                horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-                                val groups = remember(row, slot, adding) { listOf(group) + (ImeKeyBar.CATEGORIES - group) }
-                                groups.forEachIndexed { index, category ->
-                                    val heading = when (category) {
-                                        "Modifiers" -> stringResource(R.string.keys_modifiers)
-                                        "Navigation" -> stringResource(R.string.keys_navigation)
-                                        "Editing" -> stringResource(R.string.keys_editing)
-                                        "Shortcuts" -> stringResource(R.string.keys_shortcuts)
-                                        "Symbols" -> stringResource(R.string.keys_symbols)
-                                        "Function" -> stringResource(R.string.keys_function)
-                                        "Actions" -> stringResource(R.string.keys_actions)
-                                        "Apple" -> stringResource(R.string.keys_command)
-                                        else -> category
-                                    }
-                                    ToggleButton(
-                                        checked = category == group,
-                                        onCheckedChange = { group = category },
-                                        shapes = connectedChoiceShapes(index, groups.lastIndex),
-                                        contentPadding = PaddingValues(horizontal = 16.dp),
-                                    ) { Text(heading) }
+                        if (query.isBlank()) {
+                            val groups = ImeKeyBar.CATEGORIES
+                            val labels = groups.map { category ->
+                                when (category) {
+                                    "Modifiers" -> stringResource(R.string.keys_modifiers)
+                                    "Navigation" -> stringResource(R.string.keys_navigation)
+                                    "Editing" -> stringResource(R.string.keys_editing)
+                                    "Shortcuts" -> stringResource(R.string.keys_shortcuts)
+                                    "Symbols" -> stringResource(R.string.keys_symbols)
+                                    "Function" -> stringResource(R.string.keys_function)
+                                    "Actions" -> stringResource(R.string.keys_actions)
+                                    "Apple" -> stringResource(R.string.keys_command)
+                                    else -> category
                                 }
+                            }
+                            var open by remember(row, slot) { mutableStateOf(false) }
+                            Box {
+                                FilledTonalButton(onClick = { open = true }, modifier = Modifier.testTag("key_category")) {
+                                    Text(labels[groups.indexOf(group)])
+                                    Spacer(Modifier.width(8.dp))
+                                    MenuChevron(open)
+                                }
+                                ChoiceMenu(open, { open = false }, labels, groups.indexOf(group)) { group = groups[it] }
                             }
                         }
                         val matches = ImeKeyBar.CATALOG.filter {
@@ -258,31 +410,12 @@ fun ShortcutScreen(
                     } else {
                         Text(stringResource(R.string.keys_hint), style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        var choosing by remember { mutableStateOf(false) }
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Box {
-                                Button(onClick = { choosing = true }, modifier = Modifier.testTag("add_key")) {
+                            if (rows.size < ImeKeyBar.MAX_ROWS) {
+                                FilledTonalButton(onClick = { select(rows.size, -1) }, modifier = Modifier.testTag("add_key_row_btn")) {
                                     Icon(Icons.Default.Add, null)
                                     Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                                    Text(stringResource(R.string.keys_add))
-                                }
-                                SettingsMenu(choosing, { choosing = false }) {
-                                    rows.forEachIndexed { index, keys ->
-                                        val full = keys.size >= ImeKeyBar.MAX_KEYS_PER_ROW
-                                        DropdownMenuItem(
-                                            modifier = Modifier.testTag("add_key_to_row_$index"),
-                                            text = { Text(stringResource(R.string.keys_row, index + 1)) },
-                                            trailingIcon = { if (full) Text(stringResource(R.string.keys_limit)) },
-                                            enabled = !full,
-                                            onClick = { choosing = false; select(index, -1) },
-                                        )
-                                    }
-                                    if (rows.size < ImeKeyBar.MAX_ROWS) DropdownMenuItem(
-                                        modifier = Modifier.testTag("add_key_row_btn"),
-                                        leadingIcon = { Icon(Icons.Default.Add, null) },
-                                        text = { Text(stringResource(R.string.ui_add_row)) },
-                                        onClick = { choosing = false; select(rows.size, -1) },
-                                    )
+                                    Text(stringResource(R.string.ui_add_row))
                                 }
                             }
                             if (rows.size > 1) TextButton(onClick = { managing = true }, modifier = Modifier.testTag("manage_rows")) {

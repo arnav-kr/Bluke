@@ -218,6 +218,7 @@ internal fun MediaPresentationView(
         if (useHardwareVolumeButtons && isForeground) {
             volumeKeyHost?.setRemoteVolumeKeyHandler { keyCode, isPressed ->
                 consumerControlForHardwareVolumeKey(keyCode)?.let { control ->
+                    if (isPressed) triggerVibration(15)
                     btManager.sendConsumerControl(if (isPressed) control else null)
                 }
             }
@@ -750,7 +751,7 @@ private val pageDownAction = RemoteAction.Key("PgDn", null, KeyboardLayouts.KEY_
 private val blackAction @Composable get() = RemoteAction.Key(androidx.compose.ui.res.stringResource(R.string.ui_black), null, KeyboardLayouts.KEY_B)
 
 private val landscapeMediaRows @Composable get() = listOf(
-    listOf(muteAction, volumeUpAction, volumeDownAction),
+    listOf(muteAction, volumeDownAction, volumeUpAction),
     listOf(previousAction, playAction, nextAction),
     listOf(escapeAction, homeAction, endAction),
     listOf(pageUpAction, pageDownAction, blackAction),

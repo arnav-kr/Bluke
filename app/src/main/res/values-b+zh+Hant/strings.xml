@@ -578,7 +578,7 @@
     <string name="keys_move_down">下移一列</string>
     <string name="keys_prev">向左移動按鍵</string>
     <string name="keys_next">向右移動按鍵</string>
-    <string name="keys_hint">點按按鍵進行變更。</string>
+    <string name="keys_hint">點按更改按鍵，長按拖曳調整位置。</string>
     <string name="keys_confirm">捨棄快速鍵變更？</string>
     <string name="keys_discard">捨棄</string>
     <string name="keys_keep">繼續編輯</string>
@@ -625,4 +625,5 @@
     <string name="manage_rows">編輯列</string>
     <string name="undo_keys">復原</string>
     <string name="add_to_row">新增至第 %1$d 列</string>
+    <string name="touchpad_summary">指標速度、捲動和按鈕</string>
 </resources>

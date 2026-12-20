@@ -559,7 +559,7 @@
     <string name="keys_move_down">Mover linha para baixo</string>
     <string name="keys_prev">Mover tecla para a esquerda</string>
     <string name="keys_next">Mover tecla para a direita</string>
-    <string name="keys_hint">Toque em uma tecla para alterá-la.</string>
+    <string name="keys_hint">Toque para alterar uma tecla. Pressione e arraste para movê-la.</string>
     <string name="keys_confirm">Descartar alterações nos atalhos?</string>
     <string name="keys_discard">Descartar</string>
     <string name="keys_keep">Continuar editando</string>
@@ -636,4 +636,5 @@
     <string name="manage_rows">Editar linhas</string>
     <string name="undo_keys">Desfazer</string>
     <string name="add_to_row">Adicionar à linha %1$d</string>
+    <string name="touchpad_summary">Velocidade do ponteiro, rolagem e botões</string>
 </resources>

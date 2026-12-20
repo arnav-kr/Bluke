@@ -24,6 +24,7 @@ import androidx.compose.material3.Button
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.role
 import androidx.compose.foundation.selection.selectableGroup
@@ -765,6 +766,8 @@ internal fun KeyBarRow(
     keys: List<ImeKeyBar.KeyDef>,
     latchStates: Map<Int, ModifierLatch.State>,
     selected: Int,
+    scroll: androidx.compose.foundation.ScrollState = rememberScrollState(),
+    cell: (Int) -> Modifier = { Modifier },
     onPress: (Int, ImeKeyBar.KeyDef) -> Unit,
 ) {
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
@@ -781,11 +784,20 @@ internal fun KeyBarRow(
         // A long name should not force every short key to grow and push the last key off screen.
         val uniform = minimums.max() * keys.size <= maxWidth
         val rowWidth = maxOf(maxWidth, minimums.fold(0.dp) { sum, width -> sum + width })
-        Row(Modifier.horizontalScroll(rememberScrollState()).width(rowWidth),
+        val indicator = MaterialTheme.colorScheme.onSurfaceVariant
+        Row(Modifier.drawWithContent {
+            drawContent()
+            if (scroll.maxValue in 1 until Int.MAX_VALUE) {
+                val width = size.width * size.width / (size.width + scroll.maxValue)
+                val left = (size.width - width) * scroll.value / scroll.maxValue
+                drawRoundRect(indicator.copy(alpha = .65f), androidx.compose.ui.geometry.Offset(left, size.height - 3.dp.toPx()),
+                    androidx.compose.ui.geometry.Size(width, 2.dp.toPx()), androidx.compose.ui.geometry.CornerRadius(1.dp.toPx()))
+            }
+        }.horizontalScroll(scroll).width(rowWidth),
             horizontalArrangement = Arrangement.Start) {
             for ((index, def) in keys.withIndex()) {
                 val state = if (index == selected) ModifierLatch.State.ONCE else (def.action as? ImeKeyBar.Action.Modifier)?.let { latchStates[it.keyCode] }
-                KeyBarKey(def.label, state ?: ModifierLatch.State.OFF, Modifier.weight(if (uniform) 1f else minimums[index].value), def.id) { onPress(index, def) }
+                KeyBarKey(def.label, state ?: ModifierLatch.State.OFF, Modifier.weight(if (uniform) 1f else minimums[index].value).then(cell(index)), def.id) { onPress(index, def) }
             }
         }
     }

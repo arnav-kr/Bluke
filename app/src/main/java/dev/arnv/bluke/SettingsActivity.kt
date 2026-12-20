@@ -101,6 +101,8 @@ private fun settingsSections(developer: Boolean) = listOf(
     R.string.ui_controls_connection to listOf(
         SettingLink(R.string.ui_keyboard, R.string.ui_typing_behavior_layouts_themes_and_key_sounds,
             Icons.Outlined.Keyboard, KeyboardSettingsActivity::class.java),
+        SettingLink(R.string.ui_touchpad, R.string.touchpad_summary,
+            Icons.Outlined.Mouse, KeyboardSettingsActivity::class.java, page = KeyboardDialog.TOUCHPAD),
         SettingLink(R.string.ui_controller, R.string.ui_gamepad_behavior_and_compatibility,
             Icons.Outlined.SportsEsports, ControllerSettingsActivity::class.java),
         SettingLink(R.string.ui_input_mode_cycle, R.string.cycle_summary,
@@ -147,7 +149,7 @@ private fun searchableChildren(developer: Boolean) = buildList {
         KeyboardSettingsActivity::class.java, phone = true))
     for (page in KeyboardDialog.entries) {
         val title = when (page) {
-            KeyboardDialog.TOUCHPAD -> R.string.pad_settings
+            KeyboardDialog.TOUCHPAD -> continue
             KeyboardDialog.MODIFIERS -> R.string.mod_keys
             KeyboardDialog.CAPS_LOCK -> R.string.ui_caps_lock
             KeyboardDialog.SPACE -> R.string.space_shortcut
@@ -156,7 +158,7 @@ private fun searchableChildren(developer: Boolean) = buildList {
             KeyboardDialog.HOST_LAYOUT -> R.string.ui_host_keyboard_layout
             KeyboardDialog.UNICODE_ENTRY -> R.string.ui_unicode_entry_fallback
         }
-        val phone = page in setOf(KeyboardDialog.TOUCHPAD, KeyboardDialog.EXTRA_KEYS, KeyboardDialog.HOST_LAYOUT, KeyboardDialog.UNICODE_ENTRY)
+        val phone = page in setOf(KeyboardDialog.EXTRA_KEYS, KeyboardDialog.HOST_LAYOUT, KeyboardDialog.UNICODE_ENTRY)
         add(SettingLink(title, if (phone) R.string.ui_phone_keyboard else R.string.ui_keyboard,
             if (phone) Icons.Outlined.PhoneAndroid else Icons.Outlined.Keyboard,
             KeyboardSettingsActivity::class.java, phone, page))
@@ -165,7 +167,10 @@ private fun searchableChildren(developer: Boolean) = buildList {
 
 private fun SettingLink.row(titleText: String, detail: String, open: (SettingLink) -> Unit) =
     SettingsItemData(title = titleText, subtitle = detail, navigation = true,
-        icon = { Icon(icon, null) }, onClick = { open(this) })
+        icon = {
+            if (page == KeyboardDialog.TOUCHPAD) Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_touchpad), null)
+            else Icon(icon, null)
+        }, onClick = { open(this) })
 
 private val accentMarks = Regex("\\p{M}+")
 private fun String.searchKey() = java.text.Normalizer.normalize(lowercase(), java.text.Normalizer.Form.NFD)
@@ -251,7 +256,7 @@ internal fun SettingsHome(developer: Boolean, back: () -> Unit, open: (SettingLi
                     R.string.ui_keyboard_themes -> listOf(R.string.ui_edit_keyboard_theme, R.string.ui_hex_color,
                         R.string.ui_key_color, R.string.ui_key_text_color, R.string.ui_keyboard_background,
                         R.string.ui_live_preview).joinToString(" ") { resources.getString(it) }
-                    R.string.pad_settings -> "trackpad mouse pointer speed " + listOf(R.string.ui_scroll_speed_title,
+                    R.string.ui_touchpad -> "trackpad mouse pointer speed " + listOf(R.string.pad_settings, R.string.ui_scroll_speed_title,
                         R.string.ui_sensitivity, R.string.ui_button_mode, R.string.ui_clickpad, R.string.ui_haptics_label,
                         R.string.ui_left_mouse_button).joinToString(" ") { resources.getString(it) }
                     R.string.mod_keys -> resources.getString(R.string.mod_hint)

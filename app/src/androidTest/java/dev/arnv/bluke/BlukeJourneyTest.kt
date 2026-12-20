@@ -374,7 +374,7 @@ class BlukeJourneyTest {
             await(text(R.string.ui_palette_style) and hasClickAction() and !hasSetTextAction())
             for ((query, title, destination) in listOf(
                 Triple("Mechvibes", R.string.ui_key_sound_packs, R.string.ui_import_pack),
-                Triple("pointer speed", R.string.pad_settings, R.string.ui_button_mode),
+                Triple("pointer speed", R.string.ui_touchpad, R.string.ui_button_mode),
                 Triple(app.getString(R.string.ui_hex_color), R.string.ui_keyboard_themes, R.string.ui_built_in_themes),
             )) {
                 input.performTextReplacement(query)

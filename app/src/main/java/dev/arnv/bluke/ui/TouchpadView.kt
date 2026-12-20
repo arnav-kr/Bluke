@@ -456,6 +456,7 @@ fun TouchpadView(
                         buttonMode = buttonMode,
                         triggerVibration = triggerVibration,
                         showNumpadLed = showNumpadLed,
+                        neutral = true,
                     )
 
                     // Asus-Style backlit LED number keyboard overlay (absolutely drawn over the trackpad background area)
@@ -620,7 +621,7 @@ fun NumpadLedGrid(onKeyPress: (Int, Boolean) -> Unit, layout: HostLayouts.HostLa
                         ) {
                             Text(
                                 text = char,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = Color(0xFFD0D0D0),
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Medium,
                                 fontFamily = FontFamily.SansSerif
@@ -648,7 +649,7 @@ fun NumpadLedGrid(onKeyPress: (Int, Boolean) -> Unit, layout: HostLayouts.HostLa
                     ) { 
                         Text(
                             text = char,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = Color(0xFFD0D0D0),
                             fontSize = if (char == "Enter") 12.sp else 16.sp,
                             fontWeight = FontWeight.Medium,
                             fontFamily = FontFamily.SansSerif
@@ -658,7 +659,7 @@ fun NumpadLedGrid(onKeyPress: (Int, Boolean) -> Unit, layout: HostLayouts.HostLa
             }
         }
 
-        val lineColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.15f)
+        val lineColor = Color(0xFFD0D0D0).copy(alpha = 0.15f)
         // Draw intersecting background lines (grid)
         androidx.compose.foundation.Canvas(
             modifier = Modifier
@@ -701,6 +702,7 @@ fun TouchGestureLayer(
     triggerVibration: (Long) -> Unit,
     showNumpadLed: Boolean,
     padCorner: androidx.compose.ui.unit.Dp = 10.dp,
+    neutral: Boolean = false,
     sendMouse: (Byte, Byte, Byte, Byte) -> Unit = btManager::sendMouseReport,
 ) {
     // Tracking points and states for reliable swipe gesture translation
@@ -1020,15 +1022,20 @@ fun TouchGestureLayer(
                             bottomLeft = if (mask == 1) outside else GroupJoinRadius,
                             bottomRight = if (mask == 2) outside else GroupJoinRadius,
                         ),
-                        colors = if (pressed) ButtonDefaults.buttonColors() else ButtonDefaults.filledTonalButtonColors(),
+                        colors = when {
+                            neutral -> ButtonDefaults.buttonColors(
+                                containerColor = if (pressed) Color(0xFF868686) else Color(0xFF424242))
+                            pressed -> ButtonDefaults.buttonColors()
+                            else -> ButtonDefaults.filledTonalButtonColors()
+                        },
                     ) {}
                 }
             }
         }
 
         // Keep the last coordinates through lift-off. Pointer motion only invalidates drawing.
-        val halo = MaterialTheme.colorScheme.primaryContainer
-        val ink = MaterialTheme.colorScheme.onPrimaryContainer
+        val halo = if (neutral) Color(0xFF505050) else MaterialTheme.colorScheme.primaryContainer
+        val ink = if (neutral) Color.White else MaterialTheme.colorScheme.onPrimaryContainer
         androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
             val opacity = thumbActiveAlpha.coerceIn(0f, 1f)
             if (opacity > 0f && !showNumpadLed) {

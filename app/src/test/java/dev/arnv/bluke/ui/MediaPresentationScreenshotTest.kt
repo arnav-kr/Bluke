@@ -107,6 +107,9 @@ class MediaPresentationScreenshotTest {
             }
         }
 
+        fun volumeX(label: Int) = composeTestRule.onNodeWithContentDescription(context.getString(label))
+            .assertIsDisplayed().fetchSemanticsNode().boundsInRoot.center.x
+        check(volumeX(R.string.ui_volume_down) < volumeX(R.string.ui_volume_up))
         composeTestRule.onRoot().captureRoboImage(
             filePath = "src/test/screenshots/multimedia-landscape.png",
         )

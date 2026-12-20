@@ -221,10 +221,6 @@ class KeyboardSettingsActivity : BlukeActivity() {
                                             onClick = { dialog = KeyboardDialog.EXTRA_KEYS },
                                         ),
                                         SettingsItemData(
-                                            title = stringResource(R.string.pad_settings),
-                                            onClick = { dialog = KeyboardDialog.TOUCHPAD },
-                                        ),
-                                        SettingsItemData(
                                             title = uiResources.getString(R.string.ui_host_keyboard_layout),
                                             subtitle = if (hostLayout.verified) hostLayout.displayName else uiResources.getString(R.string.ime_experimental, hostLayout.displayName),
                                             onClick = { dialog = KeyboardDialog.HOST_LAYOUT },

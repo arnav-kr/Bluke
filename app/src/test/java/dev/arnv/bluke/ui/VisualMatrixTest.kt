@@ -206,7 +206,7 @@ class VisualMatrixTest {
             MyApplicationTheme { dev.arnv.bluke.SettingsHome(false, {}) { destination = it.title } }
         }
         ui.onNodeWithTag("settings_query").assertIsDisplayed()
-        val rows = listOf(R.string.ui_language, R.string.ui_look_feel, R.string.ui_keyboard).map {
+        val rows = listOf(R.string.ui_language, R.string.ui_look_feel, R.string.ui_keyboard, R.string.ui_touchpad).map {
             ui.onNodeWithText(app.getString(it)).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
         }
         check(rows.all { it.left == 16f && it.right == rows.first().right && it.height >= 72f })
@@ -300,12 +300,49 @@ class VisualMatrixTest {
         var saved: List<List<String>>? = null
         ui.setContent { MyApplicationTheme { ShortcutScreen(ImeKeyBar.DEFAULT_ROWS, {}) { rows -> saved = rows } } }
         capture("shortcut-editor")
+        fun drag(from: String, to: String) {
+            fun point(id: String) = ui.onNodeWithTag("phone_keyboard_key_$id").fetchSemanticsNode().boundsInRoot.center
+            val start = point(from)
+            val finish = point(to)
+            ui.onRoot().performTouchInput { down(start) }
+            ui.mainClock.advanceTimeBy(750)
+            ui.onRoot().performTouchInput {
+                advanceEventTime(750)
+                moveTo(start + (finish - start) * 0.5f)
+                moveTo(finish)
+                up()
+            }
+            ui.onNodeWithTag("undo_keys").assertExists()
+        }
+        val full = (1..10).map { "f$it" }
+        val sample = listOf(listOf("esc"), full)
+        val first = KeySlot(0, 0)
+        val across = KeySlot(1, 0)
+        val swapped = moveShortcut(sample, first, across)
+        check(swapped[0] == listOf("f1") && swapped[1] == listOf("esc") + full.drop(1))
+        check(moveShortcut(swapped, first, across) == sample)
+        check(moveShortcut(listOf(listOf("esc"), listOf("tab")), first, KeySlot(1, 1)) == listOf(listOf("tab", "esc")))
+        val duplicate = listOf(listOf("esc", "f1"), full)
+        check(moveShortcut(duplicate, first, across) == duplicate)
+        check(moveShortcut(duplicate, KeySlot(0, 1), across) == duplicate)
+        check(moveShortcut(sample, first, KeySlot(1, 10)) == sample)
+        drag("esc", "tab")
+        ui.onNodeWithTag("undo_keys").activate()
+        drag("esc", "mod_shift")
+        ui.onNodeWithTag("save_key_rows_btn").activate()
+        ui.runOnIdle {
+            check(saved!![1][1] == "esc" && "esc" !in saved!![0])
+        }
+        ui.onNodeWithTag("undo_keys").activate()
         ui.onNodeWithTag("phone_keyboard_key_mod_ctrl").activate()
         capture("shortcut-selected")
         ui.onNodeWithText(app.getString(R.string.keys_done)).activate()
-        ui.onNodeWithTag("add_key").activate()
         ui.onNodeWithTag("add_key_to_row_0").performScrollTo().activate()
         capture("shortcut-picker")
+        ui.onNodeWithTag("key_category").activate()
+        ui.onNodeWithText(app.getString(R.string.keys_navigation)).performScrollTo().activate()
+        ui.onNodeWithTag("key_category").activate()
+        ui.onNodeWithText(app.getString(R.string.keys_modifiers)).performScrollTo().activate()
         ui.onNodeWithTag("pick_mod_cmd").performScrollTo().performClick()
         ui.onNodeWithTag("phone_keyboard_key_mod_cmd").performScrollTo().performClick()
         ui.onNodeWithContentDescription(app.getString(R.string.keys_prev)).performClick()
@@ -313,7 +350,6 @@ class VisualMatrixTest {
         ui.onNodeWithTag("key_search").performTextInput("f1")
         ui.onNodeWithTag("pick_f1").performScrollTo().performClick()
         ui.onNodeWithTag("phone_keyboard_key_f1").assertExists()
-        ui.onNodeWithTag("add_key").activate()
         ui.onNodeWithTag("add_key_row_btn").activate()
         ui.onNodeWithTag("pick_mod_cmd").performScrollTo().activate()
         ui.onNodeWithTag("manage_rows").activate()
@@ -602,7 +638,7 @@ class VisualMatrixTest {
                 MyApplicationTheme {
                     Surface(Modifier.fillMaxSize().padding(12.dp), shape = androidx.compose.material3.MaterialTheme.shapes.extraLarge,
                         color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh) {
-                        TouchGestureLayer(manager, 1f, 1f, mode, {}, false, padCorner = 28.dp) { mask, _, _, _ ->
+                        TouchGestureLayer(manager, 1f, 1f, mode, {}, false, padCorner = 28.dp, neutral = true) { mask, _, _, _ ->
                             reports.add(mask.toInt())
                         }
                     }
