@@ -32,6 +32,7 @@ fun KeyboardView(
     onKeySelected: ((KeyLayoutInfo) -> Unit)? = null,
     onKeyPressChange: (Int, Boolean) -> Unit
 ) {
+    val dispatch = androidx.compose.runtime.rememberUpdatedState(onKeyPressChange)
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         BoxWithConstraints(
             modifier = Modifier.fillMaxSize(),
@@ -141,17 +142,17 @@ fun KeyboardView(
                                 val newlyReleased = oldAllPressed - newAllPressed
                                 
                                 newlyReleased.forEach { keyCode ->
-                                    onKeyPressChange(keyCode, false)
+                                    dispatch.value(keyCode, false)
                                 }
                                 newlyPressed.forEach { keyCode ->
-                                    onKeyPressChange(keyCode, true)
+                                    dispatch.value(keyCode, true)
                                 }
                                 
                                 currentPointers.clear()
                                 currentPointers.putAll(newPointerStates)
                             }
                             } finally {
-                                currentPointers.values.flatten().toSet().forEach { onKeyPressChange(it, false) }
+                                currentPointers.values.flatten().toSet().forEach { dispatch.value(it, false) }
                             }
                         }
                     }
@@ -217,7 +218,7 @@ fun KeyboardView(
                                 selected = isPressed || selectedStyleId == key.styleId
                                 onClick {
                                     if (onKeySelected != null) onKeySelected(key)
-                                    else if (!isPressed) {
+                                    else if (!isPressed || key.keyCode in 0xe0..0xe7) {
                                         onKeyPressChange(key.keyCode, true)
                                         onKeyPressChange(key.keyCode, false)
                                     }

@@ -14,6 +14,8 @@ On Windows use `.\gradlew.bat`. Save the full test report under `app/build/repor
 
 - [Replay](Bluetooth-replay.md) uses virtual milliseconds. Four ordered callbacks over two addresses and four link states give 4,096 bursts before the first poll. Separate tests move callback and proxy times around deadlines. The manager tests hold reports to an epoch and check reconciliation at 499/500 and 1,999/2,000 ms. Android binder threads and the report executor still use actual scheduling.
 - `SessionMatrixTest` crosses nine Bluetooth states with 13 lifecycle states, three observed and three requested host values, registration, pending operation, reconciliation and stall flags. It checks the input gate even for contradictory observations. The 16,848 cases cover that finite model. They cannot bound real-world histories.
+- `RecoveryMatrixTest` checks 48,384 combinations across nine Bluetooth states, twelve lifecycle samples, six boolean flags and seven system choices. The modifier test checks 256 left/right modifier combinations in each of three modes with overlapping arrow keys. These counts cover the sampled inputs and release order only.
+- In `VisualMatrixTest`, verify Live and Draft, unsupported characters, an interrupted send, a successful retry, the six navigation buttons, Ctrl latch states, the layout picker and Help recovery. The emulator settings journey changes both shortcut preferences and checks them after activity recreation.
 - Visual profiles cover English portrait and landscape, narrow dark at 160% text, RTL direction, Simplified Chinese tablet and Traditional Chinese phone. Compare startup, permission, unsupported, offline, scanning, connected, stalled and recovery states. Separate images cover seven keyboard geometries, gamepad, media, touchpad and the phone keyboard. Test the dialog before saving, then check the actual key labels and echo on the narrow phone. The system keyboard itself is outside the app screenshot.
 - `BlukeJourneyTest` runs on disposable emulators with permissions pre-granted. It covers onboarding through language settings, back navigation and recreation of 14 screens. Run the branch workflow for the emulator matrix. Do not use a generic connected-device Gradle task on a machine with a personal phone attached.
 
@@ -29,9 +31,12 @@ Use an empty note and synthetic text. Record Android build, host OS, keyboard la
 
 ## Local verification on this branch
 
-The full debug suite passed 341 tests without skips, including three new host protocol tests. Roborazzi separately verified 128 unchanged images. Android lint reported zero errors and one version notice for the Compose compiler plugin. Kotlin 2.2.10 stays aligned with the bundled Kotlin Gradle plugin. Gradle also reported a deprecated Configuration.setVisible call. Check plugin compatibility before moving to a new major Gradle version.
+The Help and Phone Keyboard revision passed 351 JVM tests, including the rendering tests, plus a separate visual comparison against 150 reference images. Phone previews use 393 × 852 dp and 412 × 915 dp. Additional 673 × 841 dp and 1280 × 800 dp previews cover expanded widths. Blank space below the app represents space reserved for the keyboard. These tests do not emulate an actual hinge, dictate speech or inspect third-party keyboard recommendations.
 
-Both instrumentation tests passed on each of these disposable x86-64 emulators. The tests exercise navigation and recreation with Bluetooth permissions granted. They do not pair the emulator with an external host.
+
+The previous debug suite passed 341 tests without skips, including three new host protocol tests. Roborazzi separately verified 128 unchanged images. Android lint reported zero errors and one version notice for the Compose compiler plugin. Kotlin 2.2.10 stays aligned with the bundled Kotlin Gradle plugin. Gradle also reported a deprecated Configuration.setVisible call. Check plugin compatibility before moving to a new major Gradle version.
+
+Before the shortcut preference journey was added, both instrumentation tests passed on each of these disposable x86-64 emulators. The tests exercise navigation and recreation with Bluetooth permissions granted. They do not pair the emulator with an external host.
 
 | System image | Onboarding and language navigation | Recreation of 14 screens |
 | --- | --- | --- |

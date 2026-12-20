@@ -95,14 +95,28 @@ A dedicated remote for couch media browsing and presentations.
 
 ---
 
-### Phone Keyboard
-Type on the computer with your phone's own keyboard app (Gboard, SwiftKey, and so on). Tap the mode button on the home screen until it shows the phone icon, then open it.
+### Keyboard shortcuts
 
-- **Straight to the host:** There is no text box on the phone. Every key goes to the computer as you press it, so the text and the cursor live on the computer's screen. Terminal tab completion, command history and clicking elsewhere all work, because Bluke has no copy that could fall out of step.
-- **Raw keys:** Bluke asks your keyboard app for plain keystrokes, the way terminal apps do, so autocorrect and word suggestions are off in this mode.
-- **Extra keys:** Above the keyboard sit the arrow keys, grouped as their own block, and configurable rows of what a phone keyboard lacks: Esc, Tab, Ctrl, Alt, Shift, Home/End, Page Up/Down and Delete to start with, plus F-keys, symbols and host shortcuts if you add them. Ctrl, Alt, Shift and Super latch: tap once for the next key only (outlined), twice to lock (filled), a third time to release.
-- **What was sent:** The middle of the screen, above the keys, shows the last few keystrokes as they go out - typed text, pasted text after a clipboard icon, plus labels such as `Ctrl+C`, `⏎` or `⌫ ×3` - so you can check what reached the computer without looking over at it.
-- **Clipboard:** *Paste* in the toolbar types out your phone's clipboard on the computer, as does your keyboard app's own paste and the optional *Clipboard* extra key. It is typed rather than pasted, so it works in any field and follows the host keyboard layout; Windows line breaks become a single Enter. A long clip shows how much is left, with *Stop* to drop the rest; leaving the app stops it too.
+In **Settings > Keyboard > Modifier keys**, choose to hold Ctrl, Alt, Shift and Windows, tap once for the next key, or tap to turn them on and off. For example, with one-shot enabled, tap Ctrl, Windows, then Left. The modifiers release when the last regular key comes up.
+
+**Shift + Space** cycles Bluke’s typing layout by default. Tap a layout in the popup to choose it directly. If your computer uses that shortcut to change languages, choose **Send to the connected device** in Keyboard settings. Adding Ctrl or Alt also passes the shortcut through.
+
+### Connection help
+
+Open **Help & Guide** to check permissions, Bluetooth, the input service and the device link. Pick the other device’s system for pairing instructions. Use **Still not working** to see the next step. The checks update as the connection changes.
+
+### Phone Keyboard
+
+Open the phone icon and choose how to type.
+
+- **Live** sends keys straight to the connected device. Use it for shortcuts, terminal commands and editing at the remote cursor. Tap the center to bring the keyboard back. Raw input can limit predictions and voice typing.
+- **Draft** lets you edit on the phone first. Use your keyboard’s microphone or suggestions if available. Choose the destination field on the other device before tapping **Send**. Each line break sends Enter, which can submit a form or run a command. Bluke adds no final Enter.
+- If the layout cannot type a character, the draft stays on the phone. Shorten long drafts to fit the 4,096 UTF-16 unit and 32,768 key-event limits. After an interruption, check the other screen and remove any text already typed before resending. Bluke cannot read the remote cursor or confirm what the receiving app accepted.
+- Drafts stay in memory while the home screen is alive. Closing the activity can lose an unsent draft. Your keyboard may use online services for dictation or predictions.
+
+- **Extra keys:** Above the keyboard sit the arrow keys with Home and End on either side of Up, and configurable rows of what a phone keyboard lacks: Esc, Tab, Ctrl, Alt, Shift, Home/End, Page Up/Down and Delete to start with, plus F-keys, symbols and host shortcuts if you add them. Ctrl, Alt, Shift and Super latch: tap once for the next key only (soft fill), twice to lock (solid fill with a dot), a third time to release.
+- **Live preview** briefly shows recent keystrokes. It does not read back the remote screen.
+- **Clipboard:** The Copy and Paste keys in the lower row use shortcuts on the other device. The clipboard button in the toolbar types out your phone's clipboard on the computer, as does your keyboard app's own paste and the optional *Clipboard* extra key. It is typed rather than pasted, so it works in any field and follows the host keyboard layout; Windows line breaks become a single Enter. A long clip shows how much is left, with *Stop* to drop the rest; leaving the app stops it too.
 - **Sound & vibration:** Toggle both from the toolbar. Sound is off by default because your keyboard app usually clicks already.
 - **Settings:** Under **Settings > Keyboard > Phone Keyboard**, set the **host keyboard layout** (the layout the *computer* is set to), an optional **Unicode entry fallback** for characters that layout cannot type, and the **extra keys** rows.
 
@@ -190,7 +204,7 @@ Type on the computer with your phone's own keyboard app (Gboard, SwiftKey, and s
 
 #### Phone Keyboard types the wrong symbols (for example `y` and `z` swapped)
 * **Cause:** Phone Keyboard has to know which layout the computer is using to pick the right keys for each character.
-* **Fix:** Set **Settings > Keyboard > Phone Keyboard > Host keyboard layout** to the layout the computer is set to. Layouts marked *unverified* have not been checked against real hardware yet, so please report any wrong characters.
+* **Fix:** Set **Settings > Keyboard > Phone Keyboard > Host keyboard layout** to the layout the computer is set to. Layouts marked *untested* have not been checked against real hardware yet, so please report any wrong characters.
 
 ---
 

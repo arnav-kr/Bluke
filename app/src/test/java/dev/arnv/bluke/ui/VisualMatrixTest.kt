@@ -35,9 +35,32 @@ class VisualMatrixTest {
     private val app = ApplicationProvider.getApplicationContext<Context>()
     private val prefs = app.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
 
+    // Snapshot stable results of clicks. Android draws its ripple on a separate clock.
+    private fun SemanticsNodeInteraction.activate() =
+        performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+
     private fun capture(name: String) {
+        // Capture settled controls rather than a frame of the pressed ripple.
+        ui.mainClock.advanceTimeBy(600)
         ui.waitForIdle()
         ui.onRoot().captureRoboImage(filePath = "src/test/screenshots/$name.png")
+    }
+
+    private fun assertPhoneControls() {
+        fun center(id: String) = ui.onNodeWithTag("phone_keyboard_key_$id").assertIsDisplayed().fetchSemanticsNode().boundsInRoot.center
+        val up = center("up")
+        val down = center("down")
+        val left = center("left")
+        val right = center("right")
+        check(up.x == down.x && up.y < down.y)
+        check(left.y == down.y && right.y == down.y && left.x < down.x && down.x < right.x)
+        check(center("enter").x < left.x)
+        check(center("backspace").let { it.x < left.x || it.y < up.y })
+        check(center("home").x == left.x && center("home").y == up.y)
+        check(center("end").x == right.x && center("end").y == up.y)
+        val navigation = ui.onNodeWithTag("phone_toolbar_navigation").fetchSemanticsNode().boundsInRoot
+        val actions = ui.onNodeWithTag("phone_toolbar_actions").fetchSemanticsNode().boundsInRoot
+        check(navigation.right < actions.left && navigation.top == actions.top)
     }
 
     @Test fun allAccentsAllowWhiteButtonText() {
@@ -51,11 +74,11 @@ class VisualMatrixTest {
                 ImeKeyBarEditorDialog(ImeKeyBar.DEFAULT_ROWS, {}, { saved = it })
             }
         }
-        ui.onNodeWithTag("apple_key_row_btn").performScrollTo().performClick()
+        ui.onNodeWithTag("apple_key_row_btn").performScrollTo().activate()
         ui.onNodeWithTag("apple_key_row_btn").assertDoesNotExist()
         ui.onAllNodes(isDialog()).onFirst().captureRoboImage(filePath = "src/test/screenshots/apple-keys.png")
         check(saved == null)
-        ui.onNodeWithTag("save_key_rows_btn").performClick()
+        ui.onNodeWithTag("save_key_rows_btn").activate()
         ui.runOnIdle { check(saved == ImeKeyBar.DEFAULT_ROWS + listOf(ImeKeyBar.APPLE_ROW)) }
     }
 
@@ -71,16 +94,154 @@ class VisualMatrixTest {
                         { if (connected) 1L else null }, { _, _, _ -> true }, {})
                 }
             }
-            val showKeyboard = ui.onNodeWithContentDescription(app.getString(R.string.ui_show_keyboard))
+            val showKeyboard = ui.onNodeWithText(app.getString(R.string.ui_show_keyboard))
             showKeyboard.assertIsDisplayed()
-            check(showKeyboard.fetchSemanticsNode().boundsInRoot.right <= 312f)
+            check(showKeyboard.fetchSemanticsNode().boundsInRoot.right <= 320f)
+            assertPhoneControls()
             capture("phone-keyboard-offline")
             ui.runOnIdle { connected = true }
-            ui.onNodeWithText("Cmd+V").assertIsDisplayed().performClick()
+            ui.onNodeWithText("Cmd+V").assertIsDisplayed().activate()
             ui.onAllNodesWithText("Cmd+V").assertCountEquals(2)
             capture("phone-keyboard-command")
         } finally {
             sound.release()
+        }
+    }
+
+    @Test @Config(qualifiers = "en-rUS-w393dp-h852dp-port-mdpi")
+    fun mediumPhone() = phoneProfile("medium", 316)
+
+    @Test @Config(qualifiers = "en-rUS-w412dp-h915dp-port-mdpi")
+    fun modernPhone() = phoneProfile("large", 340)
+
+    @Test @Config(qualifiers = "en-rUS-w673dp-h841dp-port-mdpi")
+    fun unfolded() = phoneProfile("unfolded", 310)
+
+    @Test @Config(qualifiers = "en-rUS-w1280dp-h800dp-land-mdpi")
+    fun tablet() = phoneProfile("tablet", 300)
+
+    private fun phoneProfile(profile: String, keyboardHeight: Int) {
+        val sound = dev.arnv.bluke.sound.KeyboardSoundSynthesizer(app)
+        try {
+            ui.setContent {
+                MyApplicationTheme(darkTheme = true) {
+                    // Reserve the space below the app for a software keyboard without faking IME behavior.
+                    Box(Modifier.fillMaxWidth().padding(bottom = keyboardHeight.dp)) {
+                        PhoneKeyboardView(true, prefs, sound, InputMode.PHONE_KEYBOARD.id, {}, {},
+                            { 1L }, { _, _, _ -> true }, {}, keyboardVisible = true)
+                    }
+                }
+            }
+            assertPhoneControls()
+            ui.onNodeWithTag("phone_keyboard_key_mod_ctrl").activate()
+            capture("$profile-live")
+            ui.onNodeWithText("Draft").activate()
+            ui.onNodeWithTag("phone_draft").performTextInput("Meet me at six")
+            capture("$profile-draft")
+            ui.onNodeWithText("Live").performClick()
+            ui.onNodeWithText("Draft").performClick()
+            ui.onNodeWithTag("phone_draft").assertTextContains("Meet me at six")
+        } finally { sound.release() }
+    }
+
+    @Test fun draftSendsOnlyOnConfirmation() {
+        val sound = dev.arnv.bluke.sound.KeyboardSoundSynthesizer(app)
+        val events = mutableListOf<Pair<Int, Boolean>>()
+        var fail = true
+        val draft = PhoneDraft()
+        try {
+            ui.setContent {
+                MyApplicationTheme {
+                    PhoneKeyboardView(true, prefs, sound, InputMode.PHONE_KEYBOARD.id, {}, {},
+                        { 1L }, { _, code, down -> events.add(code to down); !fail }, {}, draft)
+                }
+            }
+            assertPhoneControls()
+            capture("ime-live")
+            ui.onNodeWithText("Draft").activate()
+            val field = ui.onNodeWithTag("phone_draft")
+            val send = ui.onNodeWithText("Send")
+            send.assertIsNotEnabled()
+            field.performTextInput("Hello\nthere")
+            capture("ime-draft")
+            field.performTextReplacement("abc😀")
+            send.activate()
+            ui.onNodeWithText(app.getString(R.string.ime_invalid)).assertIsDisplayed()
+            field.performTextReplacement("ab")
+            check(events.isEmpty())
+            send.activate()
+            ui.mainClock.advanceTimeBy(500)
+            ui.runOnIdle {
+                check(events.size == 1 && draft.text == "ab" && draft.interrupted)
+                fail = false
+                events.clear()
+            }
+            send.activate()
+            ui.mainClock.advanceTimeBy(500)
+            ui.runOnIdle {
+                check(events == listOf(4 to true, 4 to false, 5 to true, 5 to false))
+                check(draft.text.isEmpty() && !draft.interrupted)
+            }
+        } finally { sound.release() }
+    }
+
+    @Test fun helpFlow() {
+        var state by mutableStateOf(HomeUiState(bluetoothState = BluetoothState.BluetoothOff))
+        var action: dev.arnv.bluke.ui.Fix? = null
+        ui.setContent {
+            MyApplicationTheme {
+                dev.arnv.bluke.HelpContent(state, true, {}) { action = it }
+            }
+        }
+        capture("help-off")
+        ui.onNodeWithText(app.getString(R.string.ui_bt_settings)).activate()
+        ui.runOnIdle {
+            check(action == Fix.RADIO)
+            state = HomeUiState(bluetoothState = BluetoothState.ReadyDisconnected, registered = true,
+                hidLifecycleState = HidLifecycleState.Error(HidFailure.LINK_DROPPED))
+        }
+        capture("help-dropped")
+        ui.onNodeWithText(app.getString(R.string.assist_next)).performScrollTo().activate()
+        ui.onNodeWithText(app.getString(R.string.ui_scan_in_bluke_and_tap_the_host_name)).assertExists()
+        ui.runOnIdle { state = state.copy(hidLifecycleState = HidLifecycleState.Error(HidFailure.BINDING_TIMEOUT)) }
+        ui.onNodeWithText(app.getString(R.string.ui_restart_hid_service)).activate()
+        ui.runOnIdle { check(action == Fix.RESTART) }
+    }
+
+    @Test @Config(qualifiers = "en-rUS-w420dp-h720dp-port-mdpi")
+    fun wideRail() {
+        val sound = dev.arnv.bluke.sound.KeyboardSoundSynthesizer(app)
+        val sent = mutableListOf<Int>()
+        try {
+            ui.setContent {
+                MyApplicationTheme(darkTheme = true) {
+                    PhoneKeyboardView(true, prefs, sound, InputMode.PHONE_KEYBOARD.id, {}, {},
+                        { 1L }, { _, code, down -> if (down) sent.add(code); true }, {})
+                }
+            }
+            ui.onNodeWithTag("phone_keyboard_key_mod_ctrl").activate()
+            assertPhoneControls()
+            capture("ime-ctrl-once")
+            ui.onNodeWithTag("phone_keyboard_key_mod_ctrl").activate()
+            capture("ime-ctrl-lock")
+            ui.onNodeWithTag("phone_keyboard_key_mod_ctrl").activate()
+            for (key in listOf("backspace", "home", "up", "end", "enter", "left", "down", "right"))
+                ui.onNodeWithTag("phone_keyboard_key_$key").assertIsDisplayed().activate()
+            ui.mainClock.advanceTimeBy(500)
+            ui.runOnIdle { check(sent == listOf(42, 74, 82, 77, 40, 80, 81, 79)) }
+            capture("ime-arrow-echo")
+        } finally { sound.release() }
+    }
+
+    @Test fun chooseLayoutFromPopup() {
+        var selected by mutableStateOf(KeyboardCharacterLayout.entries.first())
+        ui.setContent {
+            MyApplicationTheme { KeyboardLayoutSwitcherOverlay(true, selected, onSelect = { selected = it }) }
+        }
+        capture("layout-switch")
+        for (layout in KeyboardCharacterLayout.entries) {
+            ui.onNodeWithText(layout.displayName).performScrollTo().activate()
+            ui.runOnIdle { check(selected == layout) }
         }
     }
 
@@ -108,6 +269,7 @@ class VisualMatrixTest {
         var blocker by mutableStateOf<BluetoothState>(BluetoothState.PermissionRequired)
         var stalled by mutableStateOf(true)
         var settings = 0
+        var help by mutableStateOf(false)
         ui.setContent {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, scale),
                 LocalLayoutDirection provides direction) {
@@ -128,7 +290,10 @@ class VisualMatrixTest {
                     val snapshot = sessionSnapshot(service, lifecycle, true,
                         if (phase == SessionPhase.CONNECTED) "A" else null, null, false, phase == SessionPhase.CHECKING_LINK)
                     Surface {
-                        if (service.blocksInputLaunch()) {
+                        if (help) {
+                            dev.arnv.bluke.HelpContent(HomeUiState(bluetoothState = service, registered = false,
+                                hidLifecycleState = lifecycle), true, {}) {}
+                        } else if (service.blocksInputLaunch()) {
                             ProfileNotSupportedScreen(service, {}, { settings++ }, {})
                         } else Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                             StatusHeaderCard(service, lifecycle, scanning, { scanning = !scanning }, {}, snapshot)
@@ -162,15 +327,17 @@ class VisualMatrixTest {
         }
         ui.runOnIdle { failure = HidFailure.LINK_DROPPED }
         capture("$profile-dropped")
-        ui.onNodeWithText(app.getString(R.string.ui_bt_settings)).performScrollTo().assertIsDisplayed().performClick()
+        ui.onNodeWithText(app.getString(R.string.ui_bt_settings)).performScrollTo().assertIsDisplayed().activate()
         ui.runOnIdle { check(settings == 1) }
-        ui.onNodeWithContentDescription(app.getString(R.string.ui_dismiss)).performScrollTo().performClick()
-        ui.onNodeWithText(app.getString(R.string.ui_scan)).performClick()
+        ui.onNodeWithContentDescription(app.getString(R.string.ui_dismiss)).performScrollTo().activate()
+        ui.onNodeWithText(app.getString(R.string.ui_scan)).activate()
         capture("$profile-scanning")
         ui.runOnIdle { phase = SessionPhase.CONNECTED }
         capture("$profile-connected-scanning")
-        ui.onNodeWithText(app.getString(R.string.ui_stop)).performClick()
+        ui.onNodeWithText(app.getString(R.string.ui_stop)).activate()
         ui.onNodeWithText(app.getString(R.string.ui_scan)).assertIsEnabled()
+        ui.runOnIdle { phase = SessionPhase.RECOVER; help = true }
+        capture("$profile-help-recovery")
     }
 
     @Test @Config(qualifiers = "en-rUS-w800dp-h360dp-land-mdpi")

@@ -31,6 +31,28 @@ class BlukeJourneyTest {
         check(app.hasBluetoothPermissions()) { "Install with -g on the test emulator" }
     }
 
+    @Test fun keyboardChoicesSurviveRecreation() {
+        val prefs = app.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
+        val old = prefs.getInt("modifier_mode", 0)
+        val space = prefs.getInt("space_mode", 0)
+        try {
+            ActivityScenario.launch(KeyboardSettingsActivity::class.java).use { scenario ->
+                await(text(R.string.mod_keys)).performClick()
+                await(text(R.string.mod_once) and hasAnyAncestor(isDialog())).performClick()
+                ui.waitForIdle()
+                ui.onNode(text(R.string.space_shortcut)).performScrollTo().performClick()
+                await(text(R.string.space_remote) and hasAnyAncestor(isDialog())).performClick()
+                ui.waitForIdle()
+                scenario.recreate()
+                await(text(R.string.mod_once))
+                ui.onNode(text(R.string.space_remote)).performScrollTo().assertIsDisplayed()
+                check(prefs.getInt("modifier_mode", -1) == 1 && prefs.getInt("space_mode", -1) == 1)
+            }
+        } finally {
+            prefs.edit().putInt("modifier_mode", old).putInt("space_mode", space).apply()
+        }
+    }
+
     @Test fun settingsSurviveActivityRecreation() {
         val screens = listOf(
             SettingsActivity::class.java to R.string.ui_settings,

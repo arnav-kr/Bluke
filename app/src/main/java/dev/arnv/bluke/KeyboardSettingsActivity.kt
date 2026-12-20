@@ -66,6 +66,10 @@ class KeyboardSettingsActivity : BlukeActivity() {
             val uiResources = androidx.compose.ui.platform.LocalResources.current
             MyApplicationTheme {
                 var keySensitivity by remember { mutableFloatStateOf(preferences.getFloat("key_sensitivity", 6f)) }
+                var modifiers by remember { androidx.compose.runtime.mutableIntStateOf(dev.arnv.bluke.ui.ModifierMode.read(preferences).ordinal) }
+                var shortcut by remember { androidx.compose.runtime.mutableIntStateOf(preferences.getInt("space_mode", 0)) }
+                val modifierChoices = listOf(R.string.mod_hold, R.string.mod_once, R.string.mod_lock).map { uiResources.getString(it) }
+                val spaceChoices = listOf(R.string.space_local, R.string.space_remote).map { uiResources.getString(it) }
                 var lockSyncMode by remember { mutableStateOf(preferences.getString("lock_sync_mode", "host") ?: "host") }
                 var characterLayout by remember {
                     mutableStateOf(KeyboardCharacterLayout.fromPreference(preferences.getString(KEYBOARD_CHARACTER_LAYOUT_PREFERENCE, null)))
@@ -132,6 +136,18 @@ class KeyboardSettingsActivity : BlukeActivity() {
                                     onClick = { dialog = KeyboardDialog.TYPING_LAYOUT },
                                 ),
                                 SettingsItemData(
+                                    title = uiResources.getString(R.string.mod_keys),
+                                    subtitle = modifierChoices.getOrElse(modifiers) { modifierChoices.first() },
+                                    icon = { Icon(Icons.Default.Keyboard, null, tint = MaterialTheme.colorScheme.primary) },
+                                    onClick = { dialog = KeyboardDialog.MODIFIERS },
+                                ),
+                                SettingsItemData(
+                                    title = uiResources.getString(R.string.space_shortcut),
+                                    subtitle = spaceChoices.getOrElse(shortcut) { spaceChoices.first() },
+                                    icon = { Icon(Icons.Default.Keyboard, null, tint = MaterialTheme.colorScheme.primary) },
+                                    onClick = { dialog = KeyboardDialog.SPACE },
+                                ),
+                                SettingsItemData(
                                     title = uiResources.getString(R.string.ui_caps_lock),
                                     subtitle = if (lockSyncMode == "host") uiResources.getString(R.string.ui_follow_host_indicators) else uiResources.getString(R.string.ui_track_locally_on_this_phone),
                                     icon = { Icon(Icons.Default.Settings, null, tint = MaterialTheme.colorScheme.primary) },
@@ -167,24 +183,19 @@ class KeyboardSettingsActivity : BlukeActivity() {
                             items = listOf(
                                 SettingsItemData(
                                     title = uiResources.getString(R.string.ui_host_keyboard_layout),
-                                    subtitle = "${hostLayout.displayName}" +
-                                        if (hostLayout.verified) "" else " · unverified, please report wrong characters",
+                                    subtitle = if (hostLayout.verified) hostLayout.displayName else uiResources.getString(R.string.ime_experimental, hostLayout.displayName),
                                     icon = { Icon(Icons.Default.Language, null, tint = MaterialTheme.colorScheme.primary) },
                                     onClick = { dialog = KeyboardDialog.HOST_LAYOUT },
                                 ),
                                 SettingsItemData(
                                     title = uiResources.getString(R.string.ui_unicode_entry_fallback),
-                                    subtitle = "${unicodeMode.displayName} · ${unicodeMode.description}",
+                                    subtitle = unicodeMode.displayName,
                                     icon = { Icon(Icons.Default.Translate, null, tint = MaterialTheme.colorScheme.primary) },
                                     onClick = { dialog = KeyboardDialog.UNICODE_ENTRY },
                                 ),
                                 SettingsItemData(
                                     title = uiResources.getString(R.string.ui_extra_keys),
-                                    subtitle = keyBarRows.let { rows ->
-                                        val keys = rows.sumOf { it.size }
-                                        "$keys ${if (keys == 1) "key" else "keys"} in ${rows.size} " +
-                                            "${if (rows.size == 1) "row" else "rows"} · Ctrl, Esc, Home/End, F-keys and more"
-                                    },
+                                    subtitle = uiResources.getString(R.string.ime_key_count, keyBarRows.sumOf { it.size }, keyBarRows.size),
                                     icon = { Icon(Icons.Default.PhoneAndroid, null, tint = MaterialTheme.colorScheme.primary) },
                                     onClick = { dialog = KeyboardDialog.EXTRA_KEYS },
                                 ),
@@ -207,6 +218,30 @@ class KeyboardSettingsActivity : BlukeActivity() {
                         },
                         onDismiss = { dialog = null },
                     )
+                    KeyboardDialog.MODIFIERS -> ChoiceDialog(
+                        title = uiResources.getString(R.string.mod_keys),
+                        explanation = uiResources.getString(R.string.mod_hint),
+                        choices = modifierChoices,
+                        selectedIndex = modifiers,
+                        onSelect = { index ->
+                            modifiers = index
+                            preferences.edit { putInt("modifier_mode", index) }
+                            dialog = null
+                        },
+                        onDismiss = { dialog = null },
+                    )
+                    KeyboardDialog.SPACE -> ChoiceDialog(
+                        title = uiResources.getString(R.string.space_shortcut),
+                        explanation = uiResources.getString(R.string.space_hint),
+                        choices = spaceChoices,
+                        selectedIndex = shortcut,
+                        onSelect = { index ->
+                            shortcut = index
+                            preferences.edit { putInt("space_mode", index) }
+                            dialog = null
+                        },
+                        onDismiss = { dialog = null },
+                    )
                     KeyboardDialog.CAPS_LOCK -> ChoiceDialog(
                         title = uiResources.getString(R.string.ui_caps_lock),
                         explanation = uiResources.getString(R.string.ui_choose_where_lock_key_state_is_controlled),
@@ -221,9 +256,8 @@ class KeyboardSettingsActivity : BlukeActivity() {
                     )
                     KeyboardDialog.HOST_LAYOUT -> ChoiceDialog(
                         title = uiResources.getString(R.string.ui_host_keyboard_layout),
-                        explanation = "Phone Keyboard sends key positions, not letters, and the computer decides " +
-                            "what each position means. Pick the layout that computer is set to.",
-                        choices = HostLayouts.ALL.map { if (it.verified) it.displayName else "${it.displayName} (unverified)" },
+                        explanation = uiResources.getString(R.string.assist_layout),
+                        choices = HostLayouts.ALL.map { if (it.verified) it.displayName else uiResources.getString(R.string.ime_experimental, it.displayName) },
                         selectedIndex = HostLayouts.ALL.indexOf(hostLayout),
                         onSelect = { index ->
                             hostLayout = HostLayouts.ALL[index]
@@ -234,8 +268,7 @@ class KeyboardSettingsActivity : BlukeActivity() {
                     )
                     KeyboardDialog.UNICODE_ENTRY -> ChoiceDialog(
                         title = uiResources.getString(R.string.ui_unicode_entry_fallback),
-                        explanation = "How to send characters the host layout has no key for, such as emoji. " +
-                            "These rely on host OS features and do not work everywhere.",
+                        explanation = uiResources.getString(R.string.ime_unicode_hint),
                         choices = UnicodeEntry.UnicodeEntryMode.entries.map { "${it.displayName} · ${it.description}" },
                         selectedIndex = UnicodeEntry.UnicodeEntryMode.entries.indexOf(unicodeMode),
                         onSelect = { index ->
@@ -261,7 +294,7 @@ class KeyboardSettingsActivity : BlukeActivity() {
     }
 }
 
-private enum class KeyboardDialog { TYPING_LAYOUT, CAPS_LOCK, HOST_LAYOUT, UNICODE_ENTRY, EXTRA_KEYS }
+private enum class KeyboardDialog { MODIFIERS, SPACE, TYPING_LAYOUT, CAPS_LOCK, HOST_LAYOUT, UNICODE_ENTRY, EXTRA_KEYS }
 
 @Composable
 internal fun ChoiceDialog(

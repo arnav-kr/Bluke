@@ -86,6 +86,7 @@ internal fun StatusHeaderCard(
             hidLifecycleState is HidLifecycleState.Connecting)
     val title = when {
         blocked -> label
+        isScanning && session?.inputEnabled == true -> R.string.assist_scanning
         isScanning -> R.string.ui_scanning
         session?.phase == SessionPhase.FAILED -> R.string.ui_offline
         session?.inputEnabled == true -> R.string.ui_connected
@@ -97,6 +98,28 @@ internal fun StatusHeaderCard(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+            val stacked = androidx.compose.ui.platform.LocalWindowInfo.current.containerDpSize.width < 350.dp ||
+                androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.15f
+            val scan: @Composable () -> Unit = {
+                Button(
+                    onClick = onToggleScan,
+                    enabled = !blocked || (isScanning && !bluetoothState.blocksInputLaunch()),
+                    shape = RoundedCornerShape(20.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (isScanning) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = if (isScanning) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                ) {
+                    Icon(
+                        imageVector = if (isScanning) Icons.Default.Close else Icons.Default.PlayArrow,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(if (isScanning) uiResources.getString(R.string.ui_stop) else uiResources.getString(R.string.ui_scan), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
+                }
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -128,37 +151,12 @@ internal fun StatusHeaderCard(
                         )
                     }
                 }
-            }
-            Spacer(modifier = Modifier.height(16.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (isScanning && session?.inputEnabled == true) {
-                    Text(stringResource(R.string.ui_connected), modifier = Modifier.weight(1f),
-                        style = MaterialTheme.typography.labelLarge)
-                }
-                Button(
-                    onClick = onToggleScan,
-                    modifier = if (isScanning && session?.inputEnabled == true) Modifier else Modifier.fillMaxWidth(),
-                    enabled = !blocked || (isScanning && !bluetoothState.blocksInputLaunch()),
-                    shape = RoundedCornerShape(20.dp),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (isScanning) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = if (isScanning) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                ) {
-                    Icon(
-                        imageVector = if (isScanning) Icons.Default.Close else Icons.Default.PlayArrow,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(if (isScanning) uiResources.getString(R.string.ui_stop) else uiResources.getString(R.string.ui_scan), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
+                if (!stacked) {
+                    Spacer(Modifier.width(8.dp))
+                    scan()
                 }
             }
+            if (stacked) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { scan() }
             if (shouldOfferHidRestart(hidLifecycleState) && !bluetoothState.blocksInputLaunch()) {
                 Spacer(modifier = Modifier.height(12.dp))
                 Button(

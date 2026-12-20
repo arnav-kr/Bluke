@@ -10,7 +10,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import android.content.pm.ActivityInfo
 import android.os.Build
-import dev.arnv.bluke.bluetooth.sessionSnapshot
 import dev.arnv.bluke.bluetooth.SessionPhase
 import android.view.View
 import androidx.compose.animation.*
@@ -115,6 +114,7 @@ fun HomeScreen(
             )
         )
     }
+    val phoneDraft = remember { PhoneDraft() }
     var isKeyboardActive by rememberSaveable { mutableStateOf(false) }
     BackHandler(enabled = isKeyboardActive) {
         isKeyboardActive = false
@@ -127,6 +127,8 @@ fun HomeScreen(
     val view = LocalView.current
     var isHapticsEnabled by remember { mutableStateOf(sharedPrefs.getBoolean("haptics_enabled", true)) }
     var keySensitivity by remember { mutableFloatStateOf(sharedPrefs.getFloat("key_sensitivity", 6f)) }
+    var modifierMode by remember { mutableStateOf(ModifierMode.read(sharedPrefs)) }
+    var localShortcut by remember { mutableStateOf(sharedPrefs.getInt("space_mode", 0) == 0) }
     var lockSyncMode by remember { mutableStateOf(sharedPrefs.getString("lock_sync_mode", "host") ?: "host") }
     var launchMode by rememberSaveable {
         val enabledModes = sharedPrefs.enabledInputModes().map(InputMode::id)
@@ -156,6 +158,8 @@ fun HomeScreen(
                 currentSwitch = soundSynth.getCurrentSwitch()
                 isHapticsEnabled = sharedPrefs.getBoolean("haptics_enabled", true)
                 keySensitivity = sharedPrefs.getFloat("key_sensitivity", 6f)
+                modifierMode = ModifierMode.read(sharedPrefs)
+                localShortcut = sharedPrefs.getInt("space_mode", 0) == 0
                 lockSyncMode = sharedPrefs.getString("lock_sync_mode", "host") ?: "host"
                 characterLayout = KeyboardCharacterLayout.fromPreference(
                     sharedPrefs.getString(KEYBOARD_CHARACTER_LAYOUT_PREFERENCE, null)
@@ -191,9 +195,7 @@ fun HomeScreen(
         }
         realBtState
     }
-    val session = sessionSnapshot(btState, homeUiState.hidLifecycleState, homeUiState.registered,
-        homeUiState.connectedDevice?.address, homeUiState.connectionTargetAddress,
-        homeUiState.pending, homeUiState.checkingLink)
+    val session = homeUiState.session(btState)
     val pendingConnection = session.busy
     val canLaunch = session.canOpenControls
 
@@ -216,14 +218,27 @@ fun HomeScreen(
     var showGamepadGuide by rememberSaveable { mutableStateOf(false) }
     var pendingGamepadMode by rememberSaveable { mutableStateOf<Int?>(null) }
 
-    DisposableEffect(launchMode, isKeyboardActive) {
-        onDispose {
+    DisposableEffect(launchMode, isKeyboardActive, session.host, session.inputEnabled, modifierMode, localShortcut, lifecycleOwner, view) {
+        fun release() {
+            pendingCharacterLayout = null
+            showLayoutSwitcher = false
             activePressedKeys.clear()
             fnConsumedKeys.clear()
             isFnActive = false
             activeConsumerKey = null
             layoutCycleSpaceActive = false
             btManager.releaseAllInputs()
+        }
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) release() }
+        val focus = android.view.ViewTreeObserver.OnWindowFocusChangeListener { focused ->
+            if (!focused) release()
+        }
+        view.viewTreeObserver.addOnWindowFocusChangeListener(focus)
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            if (view.viewTreeObserver.isAlive) view.viewTreeObserver.removeOnWindowFocusChangeListener(focus)
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            release()
         }
     }
 
@@ -249,7 +264,7 @@ fun HomeScreen(
 
     LaunchedEffect(layoutSwitcherRevision) {
         if (layoutSwitcherRevision > 0) {
-            delay(1_400L)
+            delay(3_000L)
             showLayoutSwitcher = false
         }
     }
@@ -468,7 +483,15 @@ fun HomeScreen(
     }
 
     // Process local screen-press inputs
-    fun handleLocalKeyPress(keyCode: Int, isPress: Boolean) {
+    fun handleLocalKeyPress(keyCode: Int, down: Boolean) {
+        val isPress = modifierMode.transition(keyCode, down, activePressedKeys) ?: return
+        fun consumeModifiers() {
+            if (keyCode in 0xe0..0xe7) return
+            modifierMode.consumed(activePressedKeys).forEach {
+                activePressedKeys.remove(it)
+                btManager.sendKey(it, false)
+            }
+        }
         fun applyPendingCharacterLayoutIfReleased() {
             val shiftStillPressed = activePressedKeys.any {
                 it == KeyboardLayouts.MOD_LSHIFT || it == KeyboardLayouts.MOD_RSHIFT
@@ -485,9 +508,7 @@ fun HomeScreen(
         }
 
         if (keyCode == KeyboardLayouts.KEY_SPACE) {
-            val isShiftPressed = activePressedKeys.any {
-                it == KeyboardLayouts.MOD_LSHIFT || it == KeyboardLayouts.MOD_RSHIFT
-            }
+            val isShiftPressed = cycleLayout(localShortcut, activePressedKeys)
             if (isPress && isShiftPressed && !layoutCycleSpaceActive) {
                 if (isHapticsEnabled) {
                     view.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_PRESS)
@@ -504,6 +525,7 @@ fun HomeScreen(
                 layoutCycleSpaceActive = false
                 activePressedKeys.remove(keyCode)
                 soundSynth.playRelease(keyCode)
+                consumeModifiers()
                 applyPendingCharacterLayoutIfReleased()
                 return
             }
@@ -546,6 +568,7 @@ fun HomeScreen(
         if (!isPress && fnConsumedKeys.remove(keyCode)) {
             activePressedKeys.remove(keyCode)
             soundSynth.playRelease(keyCode)
+            consumeModifiers()
             if (activeConsumerKey == keyCode) {
                 btManager.sendConsumerControl(null)
                 activeConsumerKey = null
@@ -576,6 +599,7 @@ fun HomeScreen(
             activePressedKeys.remove(keyCode)
             soundSynth.playRelease(keyCode)
             btManager.sendKey(keyCode, false)
+            consumeModifiers()
             applyPendingCharacterLayoutIfReleased()
         }
     }
@@ -585,7 +609,7 @@ fun HomeScreen(
     AnimatedContent(
         targetState = isKeyboardActive,
         transitionSpec = {
-            fadeIn() togetherWith fadeOut()
+            fadeIn(androidx.compose.animation.core.tween(90)) togetherWith fadeOut(androidx.compose.animation.core.tween(65))
         },
         label = "screen_navigation"
     ) { keyboardActive ->
@@ -660,19 +684,30 @@ fun HomeScreen(
                                     isConnected = isConnected,
                                 )
                             }
-                            InputMode.PHONE_KEYBOARD.id -> key(session.host) {
-                                // Retire the raw editor, composition and latched keys on host changes.
-                                PhoneKeyboardView(
-                                    isConnected = isConnected,
-                                    sharedPrefs = sharedPrefs,
-                                    soundSynth = soundSynth,
-                                    launchMode = launchMode,
-                                    onModeChange = { newMode -> switchInputMode(newMode) },
-                                    onClose = { isKeyboardActive = false },
-                                    inputEpoch = { btManager.inputEpochFor(session.host) },
-                                    sendKey = btManager::sendQueuedKey,
-                                    releaseAll = btManager::releaseAllInputs,
-                                )
+                            InputMode.PHONE_KEYBOARD.id -> {
+                                fun configuration() = Triple(sharedPrefs.getString(HOST_LAYOUT_PREFERENCE, null),
+                                    sharedPrefs.getString(UNICODE_ENTRY_MODE_PREFERENCE, null),
+                                    sharedPrefs.getString(ImeKeyBar.PREF_KEY, null))
+                                var config by remember { mutableStateOf(configuration()) }
+                                androidx.lifecycle.compose.LifecycleResumeEffect(sharedPrefs) {
+                                    config = configuration()
+                                    onPauseOrDispose {}
+                                }
+                                key(session.host, config) {
+                                    // Retire the raw editor, composition and latched keys on host changes.
+                                    PhoneKeyboardView(
+                                        draft = phoneDraft,
+                                        isConnected = isConnected,
+                                        sharedPrefs = sharedPrefs,
+                                        soundSynth = soundSynth,
+                                        launchMode = launchMode,
+                                        onModeChange = { newMode -> switchInputMode(newMode) },
+                                        onClose = { isKeyboardActive = false },
+                                        inputEpoch = { btManager.inputEpochFor(session.host) },
+                                        sendKey = btManager::sendQueuedKey,
+                                        releaseAll = btManager::releaseAllInputs,
+                                    )
+                                }
                             }
                         }
                     }
@@ -1114,6 +1149,14 @@ fun HomeScreen(
                             )
                             KeyboardLayoutSwitcherOverlay(
                                 visible = showLayoutSwitcher,
+                                onSelect = { layout ->
+                                    if (pendingCharacterLayout != null) pendingCharacterLayout = layout
+                                    else {
+                                        characterLayout = layout
+                                        sharedPrefs.edit { putString(KEYBOARD_CHARACTER_LAYOUT_PREFERENCE, layout.preferenceValue) }
+                                    }
+                                    showLayoutSwitcher = false
+                                },
                                 selectedLayout = pendingCharacterLayout ?: characterLayout,
                                 modifier = Modifier.align(Alignment.Center),
                             )
@@ -1207,7 +1250,7 @@ fun HomeScreen(
                                         onSettings = {
                                             context.startActivity(Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS))
                                         },
-                                        onOpenHelp = { context.startActivity(Intent(context, HelpActivity::class.java)) },
+                                        onOpenHelp = { context.startActivity(Intent(context, HelpActivity::class.java).putExtra("guide", guide.name)) },
                                         onDismiss = {
                                             dismissed = true
                                             previewHelp = false

@@ -16,7 +16,18 @@ import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import kotlinx.coroutines.delay
+import android.content.Intent
+import androidx.core.net.toUri
+import android.provider.Settings
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.filled.*
+import androidx.compose.ui.semantics.*
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import dev.arnv.bluke.ui.*
+import dev.arnv.bluke.bluetooth.*
 
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,136 +43,67 @@ class HelpActivity : BlukeActivity() {
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val isFirstRun = intent.getBooleanExtra("first_run", false)
-        
+        val manager = (application as BlukeApplication).bluetoothKeyboardManager
         setContent {
-            val uiResources = androidx.compose.ui.platform.LocalResources.current
+            val vm: HomeViewModel = viewModel(factory = HomeViewModel.factory(manager))
+            val state by vm.uiState.collectAsStateWithLifecycle()
+            var access by remember { mutableStateOf(hasBluetoothPermissions()) }
+            LifecycleResumeEffect(Unit) {
+                access = hasBluetoothPermissions()
+                if (access && state.bluetoothState in listOf(BluetoothState.PermissionRequired, BluetoothState.BluetoothOff))
+                    manager.checkBluetoothCapabilities()
+                onPauseOrDispose {}
+            }
             MyApplicationTheme {
-                var timer by remember { mutableIntStateOf(if (isFirstRun) 5 else 0) }
-                LaunchedEffect(timer) {
-                    if (timer > 0) {
-                        delay(1000L.milliseconds)
-                        timer -= 1
-                    }
-                }
-                androidx.activity.compose.BackHandler(enabled = isFirstRun && timer > 0) {
-                    // Do nothing until timer completes
-                }
-                
-                val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
-
-                Scaffold(
-                    modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-                    topBar = {
-                        LargeTopAppBar(
-                            title = { Text(stringResource(R.string.ui_help_guide)) },
-                            navigationIcon = {
-                                if (!isFirstRun || timer == 0) {
-                                    IconButton(onClick = { finish() }) {
-                                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = uiResources.getString(R.string.ui_back))
-                                    }
-                                }
-                            },
-                            colors = TopAppBarDefaults.topAppBarColors(
-                                containerColor = MaterialTheme.colorScheme.surface,
-                                titleContentColor = MaterialTheme.colorScheme.onSurface
-                            ),
-                            scrollBehavior = scrollBehavior
-                        )
-                    },
-                    bottomBar = {
-                        if (isFirstRun) {
-                            Surface(
-                                color = MaterialTheme.colorScheme.surface,
-                                shadowElevation = 8.dp,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Button(
-                                    onClick = { finish() },
-                                    enabled = timer == 0,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(16.dp)
-                                ) {
-                                    Text(if (timer > 0) uiResources.getString(R.string.ui_i_understand_d, timer) else uiResources.getString(R.string.ui_i_understand))
-                                }
+                HelpContent(state, access, onBack = { finish() }, origin = intent.getStringExtra("guide")) { action ->
+                    when (action) {
+                        Fix.RETURN -> finish()
+                        Fix.CHECK -> manager.retryBluetoothCapabilities()
+                        Fix.RESTART -> manager.restartHidService()
+                        Fix.PERMISSION, Fix.RADIO -> {
+                            val target = if (action == Fix.PERMISSION)
+                                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:$packageName".toUri())
+                            else Intent(Settings.ACTION_BLUETOOTH_SETTINGS)
+                            try {
+                                startActivity(target)
+                            } catch (_: android.content.ActivityNotFoundException) {
+                                startActivity(Intent(Settings.ACTION_SETTINGS))
                             }
                         }
-                    }
-                ) { innerPadding ->
-
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .verticalScroll(rememberScrollState())
-                            .padding(innerPadding)
-                            .padding(horizontal = 16.dp, vertical = 24.dp),
-                        verticalArrangement = Arrangement.spacedBy(24.dp)
-                    ) {
-                        
-                        StepSection(
-                            icon = Icons.Default.Bluetooth, 
-                            title = uiResources.getString(R.string.ui_connect_a_new_host),
-                            steps = listOf(
-                                uiResources.getString(R.string.ui_make_the_computer_tv_tablet_or_phone_visible_in_its_bluetooth_settings),
-                                uiResources.getString(R.string.ui_scan_in_bluke_and_tap_the_host_name),
-                                uiResources.getString(R.string.ui_accept_the_matching_pairing_prompt_on_both_devices),
-                                uiResources.getString(R.string.ui_wait_for_bluke_s_status_dot_to_turn_green_before_sending_input)
-                            )
-                        )
-                        
-                        StepSection(
-                            icon = Icons.Default.BluetoothConnected, 
-                            title = uiResources.getString(R.string.ui_repair_a_stale_pairing),
-                            steps = listOf(
-                                uiResources.getString(R.string.ui_forget_the_host_in_this_phone_s_bluetooth_settings),
-                                uiResources.getString(R.string.ui_remove_bluke_or_this_phone_from_the_host_s_bluetooth_settings),
-                                uiResources.getString(R.string.ui_toggle_bluetooth_on_both_sides_then_pair_again_from_bluke),
-                                uiResources.getString(R.string.ui_reinstalling_bluke_alone_does_not_clear_the_host_s_cached_hid_layout)
-                            )
-                        )
-                        
-                        StepSection(
-                            icon = Icons.Default.Warning, 
-                            title = uiResources.getString(R.string.ui_pairing_was_refused),
-                            isWarning = true,
-                            steps = listOf(
-                                uiResources.getString(R.string.ui_a_refusal_means_the_host_or_phone_rejected_the_request_it_does_not_prove),
-                                uiResources.getString(R.string.ui_retry_once_and_accept_every_prompt_on_both_devices),
-                                uiResources.getString(R.string.ui_if_it_repeats_use_the_full_repair_steps_above)
-                            )
-                        )
-
-                        StepSection(
-                            icon = Icons.Default.ErrorOutline, 
-                            title = uiResources.getString(R.string.ui_controller_and_browser_games),
-                            isWarning = true,
-                            steps = listOf(
-                                uiResources.getString(R.string.ui_choose_native_for_windows_linux_games_android_for_android_games_or_web_w),
-                                uiResources.getString(R.string.ui_tap_the_controller_mode_button_to_cycle_native_android_web_hold_it_to_op),
-                                uiResources.getString(R.string.ui_for_steam_enable_the_controller_in_steam_input_and_verify_it_in_steam_s_),
-                                uiResources.getString(R.string.ui_bluke_is_a_generic_hid_gamepad_not_an_xbox_xinput_device_some_newer_wind)
-                            )
-                        )
-
-                        StepSection(
-                            icon = Icons.Default.Warning,
-                            title = uiResources.getString(R.string.ui_platform_limitations),
-                            steps = listOf(
-                                uiResources.getString(R.string.ui_support_depends_on_the_phone_firmware_exposing_android_s_bluetooth_hid_d),
-                                uiResources.getString(R.string.ui_apple_hosts_may_pair_but_can_restrict_composite_keyboard_pointer_or_game),
-                                uiResources.getString(R.string.ui_host_audio_routing_prevention_is_a_best_effort_workaround_for_linux_and_),
-                                uiResources.getString(R.string.ui_if_android_repeatedly_rejects_hid_registration_use_retry_once_the_incomp)
-                            )
-                        )
-                        
-                        Spacer(modifier = Modifier.height(16.dp))
                     }
                 }
             }
         }
     }
 }
+
+private val topics = listOf(
+    R.string.ui_connect_a_new_host to listOf(
+        R.string.ui_make_the_computer_tv_tablet_or_phone_visible_in_its_bluetooth_settings,
+        R.string.ui_scan_in_bluke_and_tap_the_host_name,
+        R.string.ui_accept_the_matching_pairing_prompt_on_both_devices,
+        R.string.ui_wait_for_bluke_s_status_dot_to_turn_green_before_sending_input),
+    R.string.ui_repair_a_stale_pairing to listOf(
+        R.string.ui_forget_the_host_in_this_phone_s_bluetooth_settings,
+        R.string.ui_remove_bluke_or_this_phone_from_the_host_s_bluetooth_settings,
+        R.string.ui_toggle_bluetooth_on_both_sides_then_pair_again_from_bluke,
+        R.string.ui_reinstalling_bluke_alone_does_not_clear_the_host_s_cached_hid_layout),
+    R.string.ui_pairing_was_refused to listOf(
+        R.string.ui_a_refusal_means_the_host_or_phone_rejected_the_request_it_does_not_prove,
+        R.string.ui_retry_once_and_accept_every_prompt_on_both_devices,
+        R.string.ui_if_it_repeats_use_the_full_repair_steps_above),
+    R.string.ui_controller_and_browser_games to listOf(
+        R.string.ui_choose_native_for_windows_linux_games_android_for_android_games_or_web_w,
+        R.string.ui_tap_the_controller_mode_button_to_cycle_native_android_web_hold_it_to_op,
+        R.string.ui_for_steam_enable_the_controller_in_steam_input_and_verify_it_in_steam_s_,
+        R.string.ui_bluke_is_a_generic_hid_gamepad_not_an_xbox_xinput_device_some_newer_wind),
+    R.string.ui_platform_limitations to listOf(
+        R.string.ui_support_depends_on_the_phone_firmware_exposing_android_s_bluetooth_hid_d,
+        R.string.ui_apple_hosts_may_pair_but_can_restrict_composite_keyboard_pointer_or_game,
+        R.string.ui_host_audio_routing_prevention_is_a_best_effort_workaround_for_linux_and_,
+        R.string.ui_if_android_repeatedly_rejects_hid_registration_use_retry_once_the_incomp),
+    R.string.ui_phone_keyboard to listOf(R.string.assist_live, R.string.assist_voice, R.string.assist_key_mode, R.string.assist_layout)
+)
 
 @Composable
 fun StepSection(icon: ImageVector, title: String, steps: List<String>, isWarning: Boolean = false) {
@@ -227,4 +169,122 @@ fun StepSection(icon: ImageVector, title: String, steps: List<String>, isWarning
             }
         }
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun HelpContent(state: HomeUiState, access: Boolean, onBack: () -> Unit, origin: String? = null, act: (Fix) -> Unit) {
+    var host by rememberSaveable { mutableStateOf(HostSystem.OTHER) }
+    var picking by rememberSaveable { mutableStateOf(false) }
+    val initialTopic = when (origin) {
+        ConnectionGuide.REJECTED.name -> R.string.ui_pairing_was_refused
+        ConnectionGuide.DROPPED.name, ConnectionGuide.WAITING.name -> R.string.ui_connect_a_new_host
+        ConnectionGuide.SERVICE.name, ConnectionGuide.STARTING.name -> R.string.ui_platform_limitations
+        else -> 0
+    }
+    var expanded by rememberSaveable { mutableIntStateOf(initialTopic) }
+    val session = state.session()
+    val plan = diagnose(state.bluetoothState, session, access, host)
+    val progress = rememberSaveable { mutableStateOf<Map<String, Int>>(emptyMap()) }
+    val key = "${host.name}:${plan.message}"
+    val index = (progress.value[key] ?: 0).coerceIn(plan.steps.indices)
+    fun advance(next: Int) { progress.value = HashMap(progress.value).apply { put(key, next.coerceIn(plan.steps.indices)) } }
+    val connected = session.inputEnabled && access
+    val radio = state.bluetoothState !in listOf(BluetoothState.BluetoothOff, BluetoothState.Unsupported)
+    val permission = access && state.bluetoothState != BluetoothState.PermissionRequired
+    Scaffold(topBar = {
+        TopAppBar(title = { Text(stringResource(R.string.ui_help_guide)) },
+            navigationIcon = { IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.ui_back))
+            } })
+    }) { insets ->
+        Column(Modifier.fillMaxSize().padding(insets).verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Card(shape = MaterialTheme.shapes.extraLarge,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+                Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Icon(if (connected) Icons.Default.BluetoothConnected else Icons.Default.Bluetooth, null)
+                        Text(stringResource(R.string.assist_checks), style = MaterialTheme.typography.titleLarge)
+                    }
+                    Text(stringResource(plan.message), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                    listOf(R.string.assist_access to permission, R.string.ui_bluetooth to (permission && radio),
+                        R.string.assist_service to (radio && permission && state.registered && session.phase != SessionPhase.RECOVER),
+                        R.string.assist_host to connected).forEachIndexed { i, (name, ok) ->
+                        val waiting = !ok && (i == 3 && session.phase != SessionPhase.FAILED ||
+                            i == 2 && (!permission || !radio || session.phase == SessionPhase.STARTING) || i == 1 && !permission)
+                        val label = if (ok) R.string.assist_pass else if (waiting) R.string.assist_wait else R.string.assist_needed
+                        Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Icon(when { ok -> Icons.Default.CheckCircle; waiting -> Icons.Default.Schedule
+                                else -> Icons.Default.ErrorOutline }, null, Modifier.size(18.dp))
+                            if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.2f) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(stringResource(name), style = MaterialTheme.typography.bodyMedium)
+                                    Text(stringResource(label), style = MaterialTheme.typography.labelLarge)
+                                }
+                            } else {
+                                Text(stringResource(name), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                                Text(stringResource(label), style = MaterialTheme.typography.labelLarge)
+                            }
+                        }
+                    }
+                    if (plan.action != Fix.RETURN) Button(onClick = {
+                        if (plan.action == Fix.RESTART || plan.action == Fix.CHECK) advance(index + 1)
+                        act(plan.action)
+                    }) { Text(stringResource(when (plan.action) {
+                        Fix.RESTART -> R.string.ui_restart_hid_service
+                        Fix.CHECK -> R.string.assist_retry
+                        Fix.RADIO -> R.string.ui_bt_settings
+                        else -> R.string.ui_open_settings
+                    })) }
+                }
+            }
+            if (plan.action == Fix.RETURN && state.bluetoothState != BluetoothState.Unsupported) {
+                OutlinedButton(onClick = { picking = true }, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Default.Devices, null)
+                    Spacer(Modifier.width(10.dp))
+                    Text(host.label.ifEmpty { stringResource(R.string.assist_pick) }, Modifier.weight(1f))
+                    Icon(Icons.Default.ArrowDropDown, null)
+                }
+            }
+            Card(shape = MaterialTheme.shapes.large) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(stringResource(R.string.assist_step, index + 1, plan.steps.size),
+                        style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                    LinearProgressIndicator(progress = { (index + 1f) / plan.steps.size }, modifier = Modifier.fillMaxWidth())
+                    Text(stringResource(plan.steps[index]), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (index > 0) IconButton(onClick = { advance(index - 1) }) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.assist_back))
+                        }
+                        Spacer(Modifier.weight(1f))
+                        FilledTonalButton(onClick = { advance((index + 1) % plan.steps.size) }) {
+                            Text(stringResource(if (index == plan.steps.lastIndex) R.string.assist_again else R.string.assist_next))
+                        }
+                    }
+                }
+            }
+            Text(stringResource(R.string.assist_topics), style = MaterialTheme.typography.titleMedium)
+            topics.sortedByDescending { it.first == initialTopic }.forEach { (title, steps) ->
+                val open = expanded == title
+                Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
+                    Column {
+                        Row(Modifier.fillMaxWidth().clickable { expanded = if (open) 0 else title }.padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Text(stringResource(title), Modifier.weight(1f))
+                            Icon(if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null)
+                        }
+                        if (open) steps.forEachIndexed { i, step ->
+                            Text("${i + 1}. " + stringResource(step), Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                                style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if (picking) ChoiceDialog(stringResource(R.string.assist_other), stringResource(R.string.assist_pick),
+        HostSystem.entries.map { it.label.ifEmpty { stringResource(R.string.assist_other) } }, host.ordinal,
+        { host = HostSystem.entries[it]; picking = false }, { picking = false })
 }

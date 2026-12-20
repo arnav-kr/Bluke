@@ -22,11 +22,11 @@ Bluke turns your Android phone into a Bluetooth keyboard, touchpad, gamepad, and
 - Direct Bluetooth HID connection with no companion apps or server software running on the host
 - Four input modes: Keyboard, Touchpad, Gamepad, and Multimedia remote
 - 12 mechanical switch sound profiles, plus support for importing custom Mechvibes sound packs
-- Multiple typing layouts (QWERTY, AZERTY, QWERTZ, Dvorak, Colemak, Russian ЙЦУКЕН) with `Shift + Space` cycling
+- Multiple typing layouts (QWERTY, AZERTY, QWERTZ, Dvorak, Colemak, Russian ЙЦУКЕН) with optional `Shift + Space` cycling and one-shot or toggle modifiers
 - Multiple keyboard geometries (60%, 65%, 75%) and custom themes with case, plate, and keycap styling
 - Gamepad controller with live switching between Native, Android, and Web mappings
 - Multimedia remote with presentation controls, touchpad, and phone volume button forwarding
-- Phone Keyboard mode: type with your own keyboard app, with a configurable bar of Ctrl, Alt, Esc, arrows, F-keys and host shortcuts
+- Phone Keyboard supports live shortcuts and editable drafts with suggestions and dictation on compatible keyboards
 - Built for peak UX with haptic feedback, OLED black mode, and Material You dynamic theming
 
 

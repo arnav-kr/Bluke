@@ -3,8 +3,6 @@ package dev.arnv.bluke
 import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
-import android.view.View
-import android.view.ViewTreeObserver
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -57,28 +55,7 @@ class MainActivity : BlukeActivity(), RemoteVolumeKeyHost {
                 btManager.serviceState.collect { ensureBluetoothSessionService() }
             }
         }
-        val contentView = findViewById<View>(android.R.id.content)
-        contentView.viewTreeObserver.addOnPreDrawListener(
-            object : ViewTreeObserver.OnPreDrawListener {
-                private var terminalStateObserved = false
-
-                override fun onPreDraw(): Boolean {
-                    if (btManager.serviceState.value is BluetoothState.InitializingCapabilities) {
-                        return false
-                    }
-                    if (!terminalStateObserved) {
-                        terminalStateObserved = true
-                        contentView.postInvalidateOnAnimation()
-                        return false
-                    }
-                    if (contentView.viewTreeObserver.isAlive) {
-                        contentView.viewTreeObserver.removeOnPreDrawListener(this)
-                    }
-                    return true
-                }
-            }
-        )
-
+        // Compose already renders a pending state. Never block the first frame on a Bluetooth callback.
         soundSynth = KeyboardSoundSynthesizer(applicationContext)
 
         if (savedInstanceState == null && !hasBluetoothPermissions()) {

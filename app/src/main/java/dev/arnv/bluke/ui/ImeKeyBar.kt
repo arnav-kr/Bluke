@@ -213,7 +213,7 @@ object ImeKeyBar {
      */
     val DEFAULT_ROWS: List<List<String>> = listOf(
         listOf("esc", "tab", "mod_ctrl", "mod_alt", "mod_shift"),
-        listOf("home", "end", "pgup", "pgdn", "del"),
+        listOf("copy", "paste", "pgup", "pgdn", "del"),
     )
 
     /** The arrow keys, drawn as a fixed inverted-T block next to the configurable rows. */
@@ -222,7 +222,7 @@ object ImeKeyBar {
     const val MAX_ROWS = 6
     const val MAX_KEYS_PER_ROW = 10
 
-    private const val PREF_KEY = "ime_key_bar_rows"
+    internal const val PREF_KEY = "ime_key_bar_rows"
 
     // Rows are ordered, so a StringSet will not do. Neither delimiter can occur in a key id.
     private const val ROW_SEPARATOR = "|"

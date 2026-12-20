@@ -271,7 +271,11 @@ internal fun ToolbarPill(
                 if (onLongClick == null) {
                     Modifier.clickable(onClick = onClick)
                 } else {
-                    Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                    Modifier.combinedClickable(
+                        onClickLabel = androidx.compose.ui.res.stringResource(dev.arnv.bluke.R.string.ui_next_input_mode),
+                        onLongClickLabel = androidx.compose.ui.res.stringResource(dev.arnv.bluke.R.string.ui_configure_input_mode_cycle),
+                        onClick = onClick, onLongClick = onLongClick,
+                    )
                 },
             )
             .padding(horizontal = 9.dp),

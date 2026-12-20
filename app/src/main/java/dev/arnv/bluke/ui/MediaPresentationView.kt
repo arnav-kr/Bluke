@@ -38,6 +38,8 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Mouse
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Speed
@@ -237,7 +239,7 @@ internal fun MediaPresentationView(
     }
     val cycleMode = {
         val enabled = sharedPrefs.enabledInputModes()
-        val index = enabled.indexOfFirst { it.id == launchMode }.coerceAtLeast(0)
+        val index = enabled.indexOfFirst { it.id == launchMode }
         onModeChange(enabled[(index + 1) % enabled.size].id)
     }
     val toggleVibration = {
@@ -782,8 +784,8 @@ private fun MultimediaUprightBar(
         UprightToolbarButton(androidx.compose.ui.platform.LocalResources.current.getString(R.string.ui_close_multimedia), onClose) {
             Icon(Icons.Default.Close, null, tint = Color.White, modifier = Modifier.size(13.dp))
         }
-        UprightToolbarButton(androidx.compose.ui.platform.LocalResources.current.getString(R.string.ui_switch_input_mode), onModeChange) {
-            Icon(Icons.Default.Mouse, null, tint = Color.White, modifier = Modifier.size(13.dp))
+        UprightToolbarButton(androidx.compose.ui.platform.LocalResources.current.getString(R.string.ui_switch_input_mode), onModeChange, configure = true) {
+            Icon(Icons.Default.PlayArrow, null, tint = Color.White, modifier = Modifier.size(13.dp))
         }
         Box(
             Modifier
@@ -832,12 +834,16 @@ private fun MultimediaUprightBar(
 private fun UprightToolbarButton(
     description: String,
     onClick: () -> Unit,
+    configure: Boolean = false,
     content: @Composable () -> Unit,
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     Surface(
-        onClick = onClick,
         modifier = Modifier
             .size(34.dp)
+            .combinedClickable(onClick = onClick, onLongClick = if (!configure) null else ({
+                context.startActivity(Intent(context, QuickCycleActivity::class.java))
+            }))
             .semantics { contentDescription = description },
         color = Color.White.copy(alpha = 0.15f),
         shape = RoundedCornerShape(7.dp),
@@ -876,37 +882,29 @@ private fun MultimediaTopBar(
         if (isConnected) uiResources.getString(R.string.ui_host) else uiResources.getString(R.string.ui_no_host)
     }
     val hostStatusDescription = uiResources.getString(if (isConnected) R.string.ui_host_connected else R.string.ui_host_offline)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(42.dp)
-            .background(Color.Black.copy(alpha = 0.45f))
-            .padding(horizontal = 8.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    CompactInputToolbar {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             ToolbarPill(onClick = onClose) {
-                Icon(Icons.Default.Close, "Close", tint = Color.White, modifier = Modifier.size(12.dp))
+                Icon(Icons.Default.Close, uiResources.getString(R.string.ui_close), tint = Color.White, modifier = Modifier.size(12.dp))
                 Spacer(Modifier.width(4.dp))
-                Text("Close", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text(uiResources.getString(R.string.ui_close), color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }
             ToolbarPill(
                 onClick = {
                     val enabled = sharedPrefs.enabledInputModes()
-                    val index = enabled.indexOfFirst { it.id == launchMode }.coerceAtLeast(0)
+                    val index = enabled.indexOfFirst { it.id == launchMode }
                     onModeChange(enabled[(index + 1) % enabled.size].id)
                 },
                 onLongClick = {
                     context.startActivity(Intent(context, QuickCycleActivity::class.java))
                 },
             ) {
-                Icon(Icons.Default.Mouse, "Switch mode", tint = Color.White, modifier = Modifier.size(12.dp))
+                Icon(Icons.Default.PlayArrow, uiResources.getString(R.string.ui_switch_mode_action), tint = Color.White, modifier = Modifier.size(12.dp))
                 Spacer(Modifier.width(4.dp))
-                Text("Multimedia", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text(uiResources.getString(R.string.ui_multimedia), color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }
             Box(
                 Modifier
@@ -917,7 +915,7 @@ private fun MultimediaTopBar(
                         contentDescription = hostStatusDescription
                     },
             )
-            Text(hostLabel, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Text(hostLabel, modifier = Modifier.widthIn(max = 128.dp), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             ReconnectHostButton(btManager, iconOnly = true)
             if (!isConnected) {
                 Text(androidx.compose.ui.platform.LocalResources.current.getString(R.string.ui_offline_marker), color = Color.White.copy(alpha = 0.45f), fontSize = 9.sp)

@@ -1,5 +1,9 @@
 package dev.arnv.bluke.ui
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+
 import dev.arnv.bluke.R
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -27,6 +31,7 @@ internal fun KeyboardLayoutSwitcherOverlay(
     visible: Boolean,
     selectedLayout: KeyboardCharacterLayout,
     modifier: Modifier = Modifier,
+    onSelect: (KeyboardCharacterLayout) -> Unit = {},
 ) {
     val uiResources = androidx.compose.ui.platform.LocalResources.current
     AnimatedVisibility(
@@ -51,7 +56,7 @@ internal fun KeyboardLayoutSwitcherOverlay(
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     KeyboardCharacterLayout.entries.forEach { layout ->
                         val selected = layout == selectedLayout
                         Text(
@@ -69,7 +74,8 @@ internal fun KeyboardLayoutSwitcherOverlay(
                                     if (selected) MaterialTheme.colorScheme.primaryContainer
                                     else Color.Transparent,
                                 )
-                                .padding(horizontal = 9.dp, vertical = 6.dp),
+                                .selectable(selected) { onSelect(layout) }
+                                .padding(horizontal = 10.dp, vertical = 12.dp),
                         )
                     }
                 }
