@@ -86,6 +86,7 @@ class BluetoothKeyboardManager(
     private fun submitReport(dev: BluetoothDevice, reportId: Int, report: ByteArray, retrySafe: Boolean = false) {
         val hid = hidDeviceProfile
         val epoch = connectionEpoch.get()
+        val reports = hostReports
         val reportMode = gamepadDpadOutputMode
         val queuedAt = android.os.SystemClock.elapsedRealtime()
         if (hid != null && !closed) {
@@ -99,11 +100,13 @@ class BluetoothKeyboardManager(
                             _connectedDevice.value?.address != dev.address) return@submit
                         try {
                             val queueMs = android.os.SystemClock.elapsedRealtime() - queuedAt
-                            var accepted = hid.sendReport(dev, reportId, report)
+                            val payload = reports.encode(reportId, report) ?: return@submit
+                            var accepted = hid.sendReport(dev, reportId, payload)
                             // Retrying a relative delta can duplicate motion. Only retry idempotent state releases.
                             if (!accepted && (retrySafe || report.all { it == 0.toByte() }) && !closed &&
                                 epoch == connectionEpoch.get() && hid === hidDeviceProfile && _connectedDevice.value == dev)
-                                accepted = hid.sendReport(dev, reportId, report)
+                                accepted = hid.sendReport(dev, reportId, payload)
+                            if (accepted) reports.accepted(reportId, payload)
                             if (!accepted) checkFailedReport(hid, dev, epoch)
                             if (DeveloperLogManager.isEnabled) {
                                 reportDiagnostics.record(reportId, accepted, android.os.SystemClock.elapsedRealtime())?.let { summary ->
@@ -281,6 +284,7 @@ class BluetoothKeyboardManager(
     }
 
     // 8-byte Keyboard HID report parameters
+    @Volatile private var hostReports = HidHostReports()
     private val reportId = 1
     private var activeModifiers = 0
     private val activeKeys = ByteArray(6)
@@ -1197,7 +1201,10 @@ class BluetoothKeyboardManager(
         checkingLink.value = false
         proxyLossCount = 0
         val isNewLink = current?.address != device.address
-        if (isNewLink) connectionEpoch.incrementAndGet()
+        if (isNewLink) {
+            connectionEpoch.incrementAndGet()
+            hostReports = HidHostReports()
+        }
         automaticReconnectAttempted = true
         recordSupportedFirmware()
         _connectionTargetAddress.value = if (_hasPendingConnection.value) device.address else null
@@ -1372,61 +1379,102 @@ class BluetoothKeyboardManager(
             }
         }
 
+        private fun ownsLink(device: BluetoothDevice) =
+            !closed && activeRegistrationAttempt === attempt && _connectedDevice.value == device &&
+                appRegistrationState.value
+
         @SuppressLint("MissingPermission")
         override fun onSetReport(device: BluetoothDevice, type: Byte, id: Byte, data: ByteArray) {
-            super.onSetReport(device, type, id, data)
-            if (activeRegistrationAttempt !== attempt) return
-            logHidEvent("callback setReport device=${device.address} type=$type id=$id length=${data.size}")
-            if (type == BluetoothHidDevice.REPORT_TYPE_OUTPUT) {
-                if (id == 1.toByte()) {
-                    parseLedReport(device, data)
+            synchronized(connectionSelectionLock) {
+                if (!ownsLink(device)) return
+                val result = when {
+                    type != BluetoothHidDevice.REPORT_TYPE_OUTPUT -> BluetoothHidDevice.ERROR_RSP_UNSUPPORTED_REQ
+                    id.toInt() != 1 -> BluetoothHidDevice.ERROR_RSP_INVALID_RPT_ID
+                    !parseLedReport(data) -> BluetoothHidDevice.ERROR_RSP_INVALID_PARAM
+                    else -> BluetoothHidDevice.ERROR_RSP_SUCCESS
                 }
-            }
-            try {
-                hidDeviceProfile?.reportError(device, BluetoothHidDevice.ERROR_RSP_SUCCESS)
-            } catch (e: Exception) {
-                Log.e("BluetoothKeyboard", "Failed to send reportError success: ${e.javaClass.simpleName}")
+                runCatching { hidDeviceProfile?.reportError(device, result) }
+                    .onFailure { logHidEvent("SET_REPORT response failed: ${it.javaClass.simpleName}") }
             }
         }
 
         override fun onInterruptData(device: BluetoothDevice, reportId: Byte, data: ByteArray) {
-            super.onInterruptData(device, reportId, data)
-            if (activeRegistrationAttempt !== attempt) return
-            logHidEvent("callback interruptData device=${device.address} id=$reportId length=${data.size}")
-            if (reportId == 1.toByte()) {
-                parseLedReport(device, data)
+            synchronized(connectionSelectionLock) {
+                if (ownsLink(device) && reportId.toInt() == 1) parseLedReport(data)
             }
         }
 
         override fun onSetProtocol(device: BluetoothDevice, protocol: Byte) {
-            super.onSetProtocol(device, protocol)
-            if (activeRegistrationAttempt !== attempt) return
-            logHidEvent("callback setProtocol device=${device.address} protocol=$protocol (0=BOOT,1=REPORT)")
+            synchronized(connectionSelectionLock) {
+                if (!ownsLink(device)) return
+                val boot = when (protocol) {
+                    BluetoothHidDevice.PROTOCOL_BOOT_MODE -> true
+                    BluetoothHidDevice.PROTOCOL_REPORT_MODE -> false
+                    else -> return
+                }
+                if (boot == hostReports.boot) return
+                hostReports = HidHostReports(boot, hostReports.leds)
+                releaseAllInputs()
+                logHidEvent("protocol boot=$boot")
+            }
         }
 
+        @SuppressLint("MissingPermission")
         override fun onGetReport(device: BluetoothDevice, type: Byte, id: Byte, bufferSize: Int) {
-            super.onGetReport(device, type, id, bufferSize)
-            if (activeRegistrationAttempt !== attempt) return
-            logHidEvent("callback getReport device=${device.address} type=$type id=$id bufferSize=$bufferSize")
+            synchronized(connectionSelectionLock) {
+                if (!ownsLink(device)) return
+                val hid = hidDeviceProfile ?: return
+                val data = when (type) {
+                    BluetoothHidDevice.REPORT_TYPE_INPUT -> hostReports.read(id.toInt())
+                    BluetoothHidDevice.REPORT_TYPE_OUTPUT -> if (id.toInt() == 1) byteArrayOf(hostReports.leds) else null
+                    else -> null
+                }
+                // Fixed descriptor lengths. Never allocate from the host-supplied buffer size.
+                runCatching {
+                    when {
+                        type != BluetoothHidDevice.REPORT_TYPE_INPUT && type != BluetoothHidDevice.REPORT_TYPE_OUTPUT ->
+                            hid.reportError(device, BluetoothHidDevice.ERROR_RSP_UNSUPPORTED_REQ)
+                        data == null -> hid.reportError(device, BluetoothHidDevice.ERROR_RSP_INVALID_RPT_ID)
+                        bufferSize < 0 -> hid.reportError(device, BluetoothHidDevice.ERROR_RSP_INVALID_PARAM)
+                        else -> hid.replyReport(device, type, id, data)
+                    }
+                }.onFailure { logHidEvent("GET_REPORT response failed: ${it.javaClass.simpleName}") }
+            }
         }
 
         override fun onVirtualCableUnplug(device: BluetoothDevice) {
-            super.onVirtualCableUnplug(device)
-            if (activeRegistrationAttempt !== attempt) return
-            logHidEvent("callback virtualCableUnplug device=${device.address}")
+            synchronized(connectionSelectionLock) {
+                if (!ownsLink(device)) return
+                connectionEpoch.incrementAndGet()
+                reconciliation?.cancel()
+                reconciliation = null
+                checkingLink.value = false
+                _connectedDevice.value = null
+                audioSweep = Any()
+                resetKeyboardState()
+                if (lastConnectedDeviceAddress == device.address) lastConnectedDeviceAddress = null
+                if (sharedPrefs.getString("last_successful_host_address", null) == device.address)
+                    sharedPrefs.edit { remove("last_successful_host_address") }
+                if (lastConnectedDevice == device) lastConnectedDevice = null
+                if (!_hasPendingConnection.value) {
+                    _connectionTargetAddress.value = null
+                    _lifecycleState.value = HidLifecycleState.Registered
+                    publishServiceState(BluetoothState.ReadyDisconnected)
+                }
+            }
         }
 
-        private fun parseLedReport(device: BluetoothDevice, data: ByteArray?) = synchronized(connectionSelectionLock) {
-            if (closed || activeRegistrationAttempt !== attempt || _connectedDevice.value != device) return
-            if (data == null || data.isEmpty()) return
-            val ledByte = if (data.size > 1 && data[0] == 1.toByte()) {
-                data[1].toInt()
-            } else {
-                data[0].toInt()
+        private fun parseLedReport(data: ByteArray): Boolean {
+            val ledByte = when {
+                data.size == 1 -> data[0].toInt()
+                data.size == 2 && data[0].toInt() == 1 -> data[1].toInt()
+                else -> return false
             }
+            hostReports.leds = (ledByte and 0x1f).toByte()
             _numLockState.value = (ledByte and 0x01) != 0
             _capsLockState.value = (ledByte and 0x02) != 0
             _scrollLockState.value = (ledByte and 0x04) != 0
+            return true
         }
     }
 
@@ -2004,7 +2052,8 @@ class BluetoothKeyboardManager(
             if (hid != null && device != null) {
                 fun neutral(id: Int, bytes: ByteArray) {
                     try {
-                        if (!hid.sendReport(device, id, bytes)) hid.sendReport(device, id, bytes)
+                        val payload = hostReports.encode(id, bytes) ?: return
+                        if (!hid.sendReport(device, id, payload)) hid.sendReport(device, id, payload)
                     } catch (error: Exception) {
                         logHidEvent("close release id=$id failed=${error.javaClass.simpleName}")
                     }

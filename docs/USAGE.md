@@ -222,7 +222,7 @@ Type on the computer with your phone's own keyboard app (Gboard, SwiftKey, and s
 
 #### Mac, iPhone and iPad
 
-Apple host support is experimental. Pair Bluke in Bluetooth settings, then try a short line in a blank note. Match the host keyboard layout before sending symbols. Pairing, gamepad mappings, media keys and reconnect behavior still need verification on physical Apple devices.
+Apple host support is experimental. Pair Bluke from [Bluetooth settings on Mac](https://support.apple.com/en-euro/guide/mac-help/blth1004/27/mac/27) or [the Bluetooth device list on iPhone or iPad](https://support.apple.com/en-ph/111804), then try a short line in a blank note. Bluke uses Android’s Bluetooth HID Device profile. It handles host requests for keyboard, pointer, gamepad and media reports, lock indicators and protocol changes. A host that selects boot protocol gets keyboard and basic mouse input only. If you remove the pairing on the host, pair again before reconnecting. Match the host keyboard layout before sending symbols. Pairing, gamepad mappings, media keys and reconnect behavior still need verification on physical Apple devices.
 
 In Bluke, open **Settings → Keyboard → Extra keys**, choose **Add Mac, iPad or iPhone shortcuts**, then **Save**. This adds a row without replacing your existing keys. Use Cmd+A to select all, Cmd+C to copy and Cmd+V to paste the other device’s clipboard. **Phone clipboard** types the text copied on your phone into the focused app. Check the destination before using it. The other device owns the caret and selection. Moving the caret during a send redirects subsequent characters.
 

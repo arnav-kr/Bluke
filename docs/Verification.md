@@ -29,7 +29,7 @@ Use an empty note and synthetic text. Record Android build, host OS, keyboard la
 
 ## Local verification on this branch
 
-The full debug suite passed 338 tests without skips. Roborazzi separately verified 128 unchanged images. Android lint reported zero errors and one version notice for the Compose compiler plugin. Kotlin 2.2.10 stays aligned with the bundled Kotlin Gradle plugin. Gradle also reported a deprecated Configuration.setVisible call. Check plugin compatibility before moving to a new major Gradle version.
+The full debug suite passed 341 tests without skips, including three new host protocol tests. Roborazzi separately verified 128 unchanged images. Android lint reported zero errors and one version notice for the Compose compiler plugin. Kotlin 2.2.10 stays aligned with the bundled Kotlin Gradle plugin. Gradle also reported a deprecated Configuration.setVisible call. Check plugin compatibility before moving to a new major Gradle version.
 
 Both instrumentation tests passed on each of these disposable x86-64 emulators. The tests exercise navigation and recreation with Bluetooth permissions granted. They do not pair the emulator with an external host.
 
@@ -41,3 +41,9 @@ Both instrumentation tests passed on each of these disposable x86-64 emulators. 
 | Android 18 beta 2, build DP21.261204.009, preview 3802, 16 KB pages | Passed | Passed |
 
 The preview reports API 37 and codename DEV. Record its preview number when comparing failures. The compact phone keyboard spacing was adjusted after the stable emulator runs and verified separately with the screenshot suite.
+
+## Bluetooth host interoperability
+
+Exercise `BluetoothManagerSessionTest` when changing the descriptor or [Android HID callbacks](https://developer.android.com/reference/android/bluetooth/BluetoothHidDevice.Callback). Check that GET_REPORT returns the keyboard state, button state without repeated movement, axes, media usage and LED bits. Verify boot mode disables gamepad and media reports, drops the wheel and preserves the keyboard and basic mouse. Check that reverting to report mode restores wheel support. A virtual cable unplug must stop input before the disconnect callback arrives.
+
+These checks use an Android profile shadow. On each Apple host, record whether pairing completes, which protocol the host requests, whether the pointer works and whether sleep, wake and forgetting the device behave correctly. Do not infer successful pairing from a valid report exchange in the shadow.

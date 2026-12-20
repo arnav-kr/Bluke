@@ -101,12 +101,17 @@ jobs:
           SYSTEM_IMAGE: system-images;android-${{ matrix.api }};${{ matrix.image }};x86_64
         run: |
           sudo setfacl -m "u:$(id -un):rw" /dev/kvm
-          sdkmanager --channel=1 "$SYSTEM_IMAGE"
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
+          sdkmanager --sdk_root="$ANDROID_HOME" --channel=1 "emulator" "$SYSTEM_IMAGE"
           echo no | avdmanager create avd -n BlukeQA -k "$SYSTEM_IMAGE" --device pixel_4
           "$ANDROID_HOME/emulator/emulator" -avd BlukeQA -port 5580 -no-window -no-snapshot -no-audio -gpu swiftshader > emulator.log 2>&1 &
           export ANDROID_SERIAL=emulator-5580
           trap 'adb emu kill || true' EXIT
           timeout 300 bash -c 'until adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do sleep 2; done'
+          adb shell getprop ro.build.version.sdk
+          adb shell getprop ro.build.version.preview_sdk
+          adb shell getconf PAGE_SIZE
           adb shell input keyevent 82
           adb install -g app/build/outputs/apk/debug/app-debug.apk
           adb install app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk

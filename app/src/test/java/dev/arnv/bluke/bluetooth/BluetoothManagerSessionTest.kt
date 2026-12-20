@@ -69,6 +69,14 @@ class BluetoothManagerSessionTest {
             states[device] = BluetoothProfile.STATE_CONNECTED
             return true
         }
+        @Implementation fun replyReport(device: BluetoothDevice, type: Byte, id: Byte, data: ByteArray): Boolean {
+            events.add("reply:$type:$id=" + data.joinToString())
+            return true
+        }
+        @Implementation fun reportError(device: BluetoothDevice, error: Byte): Boolean {
+            events.add("status:$error")
+            return true
+        }
         @Implementation fun sendReport(device: BluetoothDevice, id: Int, bytes: ByteArray): Boolean {
             events.add("$id=" + bytes.joinToString())
             return id != 1 || !rejectKeyboard.getAndSet(false)
@@ -262,6 +270,63 @@ class BluetoothManagerSessionTest {
     private fun drainReports() {
         ReflectionHelpers.getField<java.util.concurrent.ExecutorService>(manager, "reportExecutor")
             .submit {}.get(5, java.util.concurrent.TimeUnit.SECONDS)
+    }
+
+    @Test fun reportReadsReflectCurrentHostAndNeverRepeatMouseMovement() {
+        val cb = checkNotNull(HidShadow.callback)
+        val input = BluetoothHidDevice.REPORT_TYPE_INPUT
+        val output = BluetoothHidDevice.REPORT_TYPE_OUTPUT
+        manager.sendKey(4, true)
+        manager.sendMouseReport(1, 55, 22, 7)
+        drainReports()
+        HidShadow.events.clear()
+        cb.onGetReport(device, input, 1, 0)
+        cb.onGetReport(device, input, 2, 4)
+        cb.onGetReport(device, input, 3, 0)
+        cb.onGetReport(device, input, 4, 0)
+        cb.onSetReport(device, output, 1, byteArrayOf(1, 31))
+        cb.onGetReport(device, output, 1, 1)
+        assertEquals(listOf(
+            "reply:1:1=0, 0, 4, 0, 0, 0, 0, 0", "reply:1:2=1, 0, 0, 0",
+            "reply:1:3=" + buildGamepadReport(0, 0, 0f, 0f, 0f, 0f).joinToString(),
+            "reply:1:4=0, 0", "status:0", "reply:2:1=31"), HidShadow.events.toList())
+        HidShadow.events.clear()
+        cb.onSetReport(device, output, 1, byteArrayOf())
+        cb.onGetReport(device, input, 99, 8)
+        cb.onGetReport(device, BluetoothHidDevice.REPORT_TYPE_FEATURE, 1, 0)
+        cb.onGetReport(adapter.getRemoteDevice("00:11:22:33:44:66"), input, 1, 0)
+        assertEquals(listOf("status:4", "status:2", "status:3"), HidShadow.events.toList())
+    }
+
+    @Test fun bootProtocolOnlyEmitsKeyboardAndThreeByteMouseUntilReportModeReturns() {
+        val cb = checkNotNull(HidShadow.callback)
+        val epoch = checkNotNull(manager.inputEpoch())
+        HidShadow.events.clear()
+        cb.onSetProtocol(device, BluetoothHidDevice.PROTOCOL_BOOT_MODE)
+        cb.onSetProtocol(device, BluetoothHidDevice.PROTOCOL_BOOT_MODE)
+        manager.sendMouseReport(1, 2, 3, 4)
+        drainReports()
+        assertFalse(manager.sendQueuedKey(epoch, 4, true))
+        assertEquals(listOf("1=0, 0, 0, 0, 0, 0, 0, 0", "2=0, 0, 0", "2=1, 2, 3"), HidShadow.events.toList())
+        cb.onGetReport(device, BluetoothHidDevice.REPORT_TYPE_INPUT, 3, 0)
+        assertEquals("status:2", HidShadow.events.last())
+        cb.onSetProtocol(device, BluetoothHidDevice.PROTOCOL_REPORT_MODE)
+        manager.sendMouseReport(1, 2, 3, 4)
+        drainReports()
+        assertEquals("2=1, 2, 3, 4", HidShadow.events.last())
+    }
+
+    @Test fun virtualCableRemovalRetiresInputBeforeAndroidDisconnects() {
+        val cb = checkNotNull(HidShadow.callback)
+        val epoch = checkNotNull(manager.inputEpoch())
+        cb.onVirtualCableUnplug(adapter.getRemoteDevice("00:11:22:33:44:66"))
+        assertEquals(epoch, manager.inputEpoch())
+        cb.onVirtualCableUnplug(device)
+        assertNull(manager.inputEpoch())
+        assertNull(manager.getReconnectTarget())
+        assertFalse(manager.sendQueuedKey(epoch, 4, true))
+        assertNull(manager.connectedDevice.value)
+        assertEquals(0, HidShadow.connectCalls.get())
     }
 
     @Test fun powerLossWithoutCallbackAndRejectedReportRetireTheHost() {
