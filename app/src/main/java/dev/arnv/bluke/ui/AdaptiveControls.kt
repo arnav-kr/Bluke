@@ -1,6 +1,11 @@
 package dev.arnv.bluke.ui
 
 import androidx.activity.compose.LocalActivity
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Mouse
+import androidx.compose.material.icons.filled.SwapVert
 import android.content.SharedPreferences
 import androidx.compose.material3.*
 import androidx.compose.ui.res.stringResource
@@ -8,6 +13,7 @@ import androidx.core.content.edit
 import dev.arnv.bluke.R
 import dev.arnv.bluke.bluetooth.BluetoothKeyboardManager
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
@@ -78,50 +84,72 @@ internal fun SharedPreferences.clickLayout() =
     TrackpadButtonMode.entries.getOrNull(getInt("touchpad_click_layout", 0)) ?: TrackpadButtonMode.CLICKPAD
 
 @Composable
-internal fun CombinedPad(manager: BluetoothKeyboardManager, prefs: SharedPreferences, vibrate: () -> Unit) {
+internal fun CombinedPad(manager: BluetoothKeyboardManager, prefs: SharedPreferences, embedded: Boolean = false, vibrate: () -> Unit) {
     var speed by remember { mutableFloatStateOf(prefs.getFloat("touchpad_sensitivity", 1.5f)) }
     var scroll by remember { mutableFloatStateOf(prefs.getFloat("touchpad_scroll_sensitivity", 1f)) }
     var mode by remember { mutableStateOf(prefs.clickLayout()) }
     var haptic by remember { mutableStateOf(prefs.getBoolean("touchpad_vibration_enabled", true)) }
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val sides = maxWidth >= 816.dp && maxHeight >= 152.dp &&
-            androidx.compose.ui.platform.LocalDensity.current.fontScale <= 1.3f
-        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally)) {
-            if (sides) Column(Modifier.width(160.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                FilledTonalButton(onClick = {
-                    speed = nextTouchpadSpeed(speed)
-                    prefs.edit { putFloat("touchpad_sensitivity", speed) }
-                }, modifier = Modifier.fillMaxWidth().testTag("pad_speed")) {
-                    Text(stringResource(R.string.ui_pointer_sensitivity_sx, speed.toString()))
-                }
-                FilledTonalButton(onClick = {
-                    scroll = nextTouchpadSpeed(scroll)
-                    prefs.edit { putFloat("touchpad_scroll_sensitivity", scroll) }
-                }, modifier = Modifier.fillMaxWidth().testTag("pad_scroll")) {
-                    Text(stringResource(R.string.ui_scroll_sensitivity_sx, scroll.toString()))
+    var expanded by remember { mutableStateOf(false) }
+    val shape = MaterialTheme.shapes.extraLarge
+    val pad = if (embedded) Modifier.fillMaxSize() else Modifier.widthIn(max = 780.dp)
+        .fillMaxSize().clip(shape).background(MaterialTheme.colorScheme.surfaceContainerHighest)
+    if (embedded) androidx.activity.compose.BackHandler(enabled = expanded) { expanded = false }
+    Box(pad) {
+        TouchGestureLayer(manager, speed, scroll, mode, { if (haptic) vibrate() }, false)
+        // Keep Live connected to the IME. A tap outside the popup must never click the host.
+        if (embedded && expanded) Box(Modifier.matchParentSize().clickable(
+            interactionSource = null, indication = null, onClick = { expanded = false },
+        ))
+        Box(Modifier.align(Alignment.TopEnd).padding(4.dp)) {
+            val label = stringResource(R.string.pad_settings)
+            ControlHint(label) {
+                IconButton(onClick = { expanded = !expanded }, modifier = Modifier.testTag("pad_settings")) {
+                    Icon(Icons.Default.Tune, label, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            Box(Modifier.weight(1f, fill = false).widthIn(max = 680.dp).fillMaxSize()
-                .clip(MaterialTheme.shapes.extraLarge).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
-                TouchGestureLayer(manager, speed, scroll, mode, { if (haptic) vibrate() }, false)
-            }
-            if (sides) Column(Modifier.width(160.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                FilledTonalButton(onClick = {
-                    mode = TrackpadButtonMode.entries[(mode.ordinal + 1) % TrackpadButtonMode.entries.size]
-                    prefs.edit { putInt("touchpad_click_layout", mode.ordinal) }
-                }, modifier = Modifier.fillMaxWidth().testTag("pad_click_layout")) {
-                    Text(stringResource(mode.displayName))
-                }
-                FilledTonalButton(onClick = {
-                    haptic = !haptic
-                    prefs.edit { putBoolean("touchpad_vibration_enabled", haptic) }
-                    if (haptic) vibrate()
-                }, modifier = Modifier.fillMaxWidth().testTag("pad_vibration")) {
-                    VibrationIcon(haptic, Modifier.size(20.dp), LocalContentColor.current)
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.ui_haptics_label))
-                }
+            SettingsMenu(
+                expanded, { expanded = false }, keepEditorFocus = embedded,
+                containerColor = if (embedded) MaterialTheme.colorScheme.surfaceContainerHighest
+                    else MaterialTheme.colorScheme.surfaceContainerHigh,
+            ) {
+                DropdownMenuItem(
+                    modifier = Modifier.testTag("pad_speed"),
+                    leadingIcon = { Icon(Icons.Default.Speed, null) },
+                    text = { Text(stringResource(R.string.ui_pointer_sensitivity_sx, speed.toString())) },
+                    onClick = {
+                        speed = nextTouchpadSpeed(speed)
+                        prefs.edit { putFloat("touchpad_sensitivity", speed) }
+                    },
+                )
+                DropdownMenuItem(
+                    modifier = Modifier.testTag("pad_scroll"),
+                    leadingIcon = { Icon(Icons.Default.SwapVert, null) },
+                    text = { Text(stringResource(R.string.ui_scroll_sensitivity_sx, scroll.toString())) },
+                    onClick = {
+                        scroll = nextTouchpadSpeed(scroll)
+                        prefs.edit { putFloat("touchpad_scroll_sensitivity", scroll) }
+                    },
+                )
+                DropdownMenuItem(
+                    modifier = Modifier.testTag("pad_click_layout"),
+                    leadingIcon = { Icon(Icons.Default.Mouse, null) },
+                    text = { Text(stringResource(mode.displayName)) },
+                    onClick = {
+                        mode = TrackpadButtonMode.entries[(mode.ordinal + 1) % TrackpadButtonMode.entries.size]
+                        prefs.edit { putInt("touchpad_click_layout", mode.ordinal) }
+                    },
+                )
+                DropdownMenuItem(
+                    modifier = Modifier.testTag("pad_vibration"),
+                    leadingIcon = { VibrationIcon(haptic, Modifier.size(22.dp), LocalContentColor.current) },
+                    text = { Text(stringResource(R.string.ui_haptics_label)) },
+                    trailingIcon = { Switch(checked = haptic, onCheckedChange = null) },
+                    onClick = {
+                        haptic = !haptic
+                        prefs.edit { putBoolean("touchpad_vibration_enabled", haptic) }
+                        if (haptic) vibrate()
+                    },
+                )
             }
         }
     }

@@ -57,7 +57,7 @@ class PhoneTypingJourneyTest {
                                 events.add(code to down)
                                 true
                             }, {}, draft, touchpad = {
-                                TouchGestureLayer(manager, 1.5f, 1f, TrackpadButtonMode.CLICKPAD, {}, false)
+                                CombinedPad(manager, prefs, embedded = true) {}
                             })
                     }
                 }
@@ -65,6 +65,23 @@ class PhoneTypingJourneyTest {
             fun tap(id: Int) = ui.onNodeWithText(app.getString(id)).performClick()
             val field = ui.onNodeWithTag("phone_draft")
             val send = ui.onNodeWithText(app.getString(R.string.ime_send))
+            if (InstrumentationRegistry.getArguments().getString("palettes") != null) {
+                if (!prefs.getBoolean("ime_touchpad", false)) ui.onNodeWithTag("live_pad_toggle").performClick()
+                ui.onNodeWithTag("pad_settings").assertIsDisplayed()
+                if (InstrumentationRegistry.getArguments().getString("palettes") == "true") {
+                    visitPalettes(app.getSharedPreferences("app_prefs", Context.MODE_PRIVATE), phone = true) {
+                        inspect(it)
+                    }
+                } else inspect("live")
+                ui.onNodeWithTag("pad_settings").performClick()
+                ui.onNodeWithTag("pad_speed").assertIsDisplayed().performClick()
+                inspect("pad-controls")
+                ui.onNodeWithText(app.getString(R.string.ui_show_keyboard)).assertDoesNotExist()
+                ui.onNodeWithTag("live_touchpad").performTouchInput { click(percentOffset(.08f, .25f)) }
+                ui.onNodeWithTag("pad_speed").assertDoesNotExist()
+                ui.onNodeWithText(app.getString(R.string.ui_show_keyboard)).assertDoesNotExist()
+                return
+            }
             inspect("live")
             tap(R.string.ime_draft)
             field.assertIsDisplayed().assertIsFocused().performTextInput("Hello")

@@ -28,6 +28,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.PlayArrow
@@ -257,14 +259,44 @@ class SoundPacksActivity : BlukeActivity() {
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        androidx.compose.material3.Button(onClick = {
-                            importer.launch(arrayOf("application/zip", "application/octet-stream"))
-                        }, enabled = !importing) {
-                            if (importing) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                            else Icon(Icons.Default.Add, null, Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text(uiResources.getString(if (importing) R.string.ui_importing else R.string.ui_import_pack))
+                        var help by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+                        val browser = androidx.compose.ui.platform.LocalUriHandler.current
+                        androidx.compose.foundation.layout.FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            itemVerticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            androidx.compose.material3.Button(onClick = {
+                                importer.launch(arrayOf("application/zip", "application/octet-stream"))
+                            }, enabled = !importing) {
+                                if (importing) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                                else Icon(Icons.Default.Add, null, Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text(uiResources.getString(if (importing) R.string.ui_importing else R.string.ui_import_pack))
+                            }
+                            androidx.compose.material3.FilledTonalButton(onClick = {
+                                preview = null
+                                try {
+                                    browser.openUri("https://mechvibes.com/sound-packs/")
+                                } catch (_: IllegalArgumentException) {
+                                    scope.launch { snackbarHostState.showSnackbar("mechvibes.com/sound-packs/") }
+                                }
+                            }) {
+                                Text("Mechvibes")
+                                Spacer(Modifier.width(6.dp))
+                                Icon(Icons.AutoMirrored.Filled.OpenInNew, null, Modifier.size(18.dp))
+                            }
+                            IconButton(onClick = { help = true }) {
+                                Icon(Icons.Default.Info, stringResource(R.string.pack_help))
+                            }
                         }
+                        if (help) AlertDialog(
+                            onDismissRequest = { help = false },
+                            title = { Text(stringResource(R.string.pack_help)) },
+                            text = { Text(stringResource(R.string.pack_instructions)) },
+                            confirmButton = {
+                                TextButton(onClick = { help = false }) { Text(stringResource(R.string.ui_got_it)) }
+                            },
+                        )
                         Text(
                             uiResources.getString(R.string.ui_sound_profiles),
                             style = MaterialTheme.typography.titleSmall,

@@ -112,7 +112,7 @@ In **Settings > Keyboard > Modifier keys**, choose to hold Ctrl, Alt, Shift and 
 
 ### Keyboard and touchpad on larger screens
 
-On tablets the keyboard and touchpad share a screen. Use the Touchpad button on the keyboard toolbar to hide or restore the pad. When there is enough room, the controls beside it change pointer speed, scrolling, mouse buttons and vibration. They share the standalone touchpad settings.
+On tablets the keyboard and touchpad share a screen. Use the Touchpad button on the keyboard toolbar to hide or restore the pad. Tap the sliders at the top right of the pad to change pointer speed, scrolling, mouse buttons and vibration. The same menu is available in Phone Keyboard when the pad is visible. They share the standalone touchpad settings.
 
 When Android reports a separating fold, Bluke puts the keyboard and pad on opposite sides. A vertical fold places them side by side. A horizontal fold puts the keyboard above the pad. If the device does not report a fold, the layout uses the available window size.
 
@@ -156,7 +156,7 @@ Use **Search settings** to find a control by name. Try **Caps Lock** or **Extra 
   * Choose from 12 built-in switch sounds: *Cherry MX Brown, Holy Panda, Alpaca, Turquoise Tealios, Gateron Black Ink, Cherry MX Black, Cherry MX Blue, Kailh Box Navy, Buckling Spring, SKCM Blue Alps, Topre 45g, NovelKeys Cream*.
   * **Import Mechvibes Packs:** Tap Import to load any standard Mechvibes ZIP sound pack (including audio sprite packs) from your phone's files.
   * Delete imported packs anytime (built-in switch sounds are permanently available).
-* **Look & Feel:** Toggle pure OLED black mode, keypress vibration (haptics), and Material You dynamic system colors.
+* **Look & Feel:** Choose a palette style using the swatch previews. With dynamic colors on, styles use the system accent. Turn dynamic colors off to pick your own color. High contrast dark mode uses a black background.
 
 ### Controls & Connection
 * **Quick-Cycle Choices:** Pick which layouts, themes, sounds, and controller modes appear when tapping toolbar buttons.

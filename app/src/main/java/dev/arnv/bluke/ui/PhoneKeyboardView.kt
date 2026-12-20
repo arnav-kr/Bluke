@@ -452,7 +452,7 @@ fun PhoneKeyboardView(
         val requiredWidth = ToolbarEdge * 2 + (buttonWidth + ToolbarGap) * (actionCount + 2) + centerWidth
         val showName = maxWidth >= requiredWidth + 4.dp + labelWidth
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-            CompactInputToolbar(Modifier.testTag("phone_toolbar"), colors.surfaceContainer) {
+            CompactInputToolbar(Modifier.testTag("phone_toolbar"), Color.Transparent) {
                 Row(Modifier.testTag("phone_toolbar_navigation"), horizontalArrangement = Arrangement.spacedBy(ToolbarGap)) {
                     ToolbarPill(tonal = true, hint = stringResource(R.string.ui_close), onClick = { softwareKeyboard?.hide(); onClose() }) {
                         Icon(Icons.Default.Close, stringResource(R.string.ui_close), Modifier.size(ToolbarIconSize), colors.onSecondaryContainer)

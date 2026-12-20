@@ -616,4 +616,7 @@
     <string name="sound_preview_failed">无法播放此声音</string>
     <string name="preview_in">放大键盘</string>
     <string name="preview_out">适应屏幕</string>
+    <string name="pad_settings">触控板设置</string>
+    <string name="pack_help">使用音效包</string>
+    <string name="pack_instructions">下载 Mechvibes 的 ZIP 文件，选择导入音效包，无需解压。\n\n点按播放按钮试听，点按名称使用。勾选要在工具栏中切换的音效。</string>
 </resources>

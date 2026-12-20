@@ -200,6 +200,7 @@ class BluetoothKeyboardManager(
     private val bindingMutex = Mutex()
     private val registrationMutex = Mutex()
     private val serviceStateLock = Any()
+    @Volatile private var radioBlocked = false
     private val capabilityCheckLock = Any()
     private val capabilityCheckGeneration = AtomicLong()
     @Volatile private var capabilityCheckJob: Job? = null
@@ -217,8 +218,11 @@ class BluetoothKeyboardManager(
             val action = intent?.action ?: return
             if (action == BluetoothAdapter.ACTION_STATE_CHANGED) {
                 logHidEvent("broadcast adapter state=${intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, -1)} previous=${intent.getIntExtra(BluetoothAdapter.EXTRA_PREVIOUS_STATE, -1)}")
-                checkBluetoothCapabilities()
-            } else if (action == BluetoothDevice.ACTION_BOND_STATE_CHANGED) {
+                when (intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR)) {
+                    BluetoothAdapter.STATE_TURNING_OFF, BluetoothAdapter.STATE_OFF -> radioUnavailable()
+                    BluetoothAdapter.STATE_ON -> checkBluetoothCapabilities()
+                }
+            } else if (action == BluetoothDevice.ACTION_BOND_STATE_CHANGED && !radioBlocked) {
                 val device: BluetoothDevice? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
                 } else {
@@ -294,6 +298,7 @@ class BluetoothKeyboardManager(
         @SuppressLint("MissingPermission")
         override fun onReceive(c: Context?, intent: Intent?) {
             val action = intent?.action ?: return
+            if (radioBlocked) return
             when (action) {
                 BluetoothDevice.ACTION_FOUND -> {
                     val device: BluetoothDevice? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -514,6 +519,54 @@ class BluetoothKeyboardManager(
         }
     }
 
+    // A profile disconnect, registration loss and the adapter broadcast can arrive in any order.
+    // Retire the whole generation before the old proxy can publish a recovery prompt.
+    private fun radioUnavailable() = synchronized(connectionSelectionLock) {
+        if (closed) return@synchronized
+        synchronized(serviceStateLock) {
+            radioBlocked = true
+            _serviceState.value = BluetoothState.BluetoothOff
+        }
+        profileListener = newProfileListener()
+        reconciliation?.cancel()
+        reconciliation = null
+        checkingLink.value = false
+        proxyLossCount = 0
+        _isScanning.value = false
+        _scannedDevices.value = emptyList()
+        audioSweep = Any()
+        sessionOperationJob?.cancel()
+        gamepadDescriptorSwitchJob?.cancel()
+        synchronized(capabilityCheckLock) {
+            capabilityCheckGeneration.incrementAndGet()
+            capabilityCheckJob?.cancel()
+            capabilityCheckJob = null
+        }
+        pendingProxyBinding?.complete(null)
+        pendingProxyBinding = null
+        connectRequestProcessor.clear()
+        _hasPendingConnection.value = false
+        _connectionTargetAddress.value = null
+        _connectedDevice.value = null
+        connectionEpoch.incrementAndGet()
+        registrationCommandAccepted = false
+        clearIncompatibleVerdict()
+        _lifecycleState.value = HidLifecycleState.Idle
+        resetKeyboardState()
+        _statusMessage.value = context.getString(R.string.ui_bluetooth_is_currently_turned_off_please_enable_bluetooth)
+        hidDeviceProfile = null
+        activeRegistrationAttempt = null
+        registeredGamepadMode = null
+        appRegistrationState.value = false
+    }
+
+    private fun radioMissing(): Boolean {
+        if (radioBlocked) return true
+        if (bluetoothAdapter?.isEnabled == true) return false
+        checkBluetoothCapabilities()
+        return true
+    }
+
     fun checkBluetoothCapabilities() {
         if (closed) return
         if (bluetoothAdapter == null) {
@@ -532,29 +585,14 @@ class BluetoothKeyboardManager(
             return
         }
         if (!bluetoothAdapter.isEnabled) {
-            sessionOperationJob?.cancel()
-            gamepadDescriptorSwitchJob?.cancel()
-            synchronized(capabilityCheckLock) {
-                capabilityCheckGeneration.incrementAndGet()
-                capabilityCheckJob?.cancel()
-                capabilityCheckJob = null
-            }
-            connectRequestProcessor.clear()
-            _hasPendingConnection.value = false
-            _connectionTargetAddress.value = null
-            _connectedDevice.value = null
-            connectionEpoch.incrementAndGet()
-            registrationCommandAccepted = false
-            clearIncompatibleVerdict()
-            _lifecycleState.value = HidLifecycleState.Idle
-            resetKeyboardState()
-            publishServiceState(BluetoothState.BluetoothOff)
-            _statusMessage.value = context.getString(R.string.ui_bluetooth_is_currently_turned_off_please_enable_bluetooth)
-            hidDeviceProfile = null
-            activeRegistrationAttempt = null
-            registeredGamepadMode = null
-            appRegistrationState.value = false
+            radioUnavailable()
             return
+        }
+        synchronized(serviceStateLock) {
+            if (radioBlocked) {
+                radioBlocked = false
+                _serviceState.value = BluetoothState.CheckingCapabilities
+            }
         }
 
         if (incompatibleVerdictLatched) {
@@ -600,7 +638,7 @@ class BluetoothKeyboardManager(
 
     @SuppressLint("MissingPermission")
     fun startScanning() {
-        if (incompatibleVerdictLatched || bluetoothAdapter == null || !bluetoothAdapter.isEnabled) return
+        if (radioBlocked || incompatibleVerdictLatched || bluetoothAdapter == null || !bluetoothAdapter.isEnabled) return
 
         _scannedDevices.value = emptyList()
 
@@ -656,7 +694,7 @@ class BluetoothKeyboardManager(
     @SuppressLint("MissingPermission")
     fun pairDevice(device: BluetoothDevice): Unit = synchronized(connectionSelectionLock) {
         logHidEvent("request pair device=${device.address} bondState=${device.bondState}")
-        if (closed || incompatibleVerdictLatched) return
+        if (closed || radioBlocked || incompatibleVerdictLatched) return
         if (switchingGamepadDescriptor || sessionOperationJob?.isActive == true) return
         if (_hasPendingConnection.value && _connectionTargetAddress.value == device.address &&
             device.bondState == BluetoothDevice.BOND_BONDING) return
@@ -687,7 +725,7 @@ class BluetoothKeyboardManager(
     @SuppressLint("MissingPermission")
     fun connectDevice(device: BluetoothDevice, delayMs: Long = 0, automatic: Boolean = false): Unit = synchronized(connectionSelectionLock) {
         logHidEvent("request connect device=${device.address} delayMs=$delayMs automatic=$automatic")
-        if (closed || incompatibleVerdictLatched) return
+        if (closed || radioBlocked || incompatibleVerdictLatched) return
         if (switchingGamepadDescriptor) return // The switch owns the retained host and reconnect.
         if (sessionOperationJob?.isActive == true) {
             _statusMessage.value = context.getString(R.string.ui_bluetooth_recovery_is_in_progress_connect_when_it_finishes)
@@ -863,6 +901,7 @@ class BluetoothKeyboardManager(
             return
         }
         synchronized(serviceStateLock) {
+            if (radioBlocked) return
             registrationCommandAccepted = false
             appRegistrationState.value = false
             incompatibleVerdictMessage = message
@@ -887,6 +926,8 @@ class BluetoothKeyboardManager(
     }
 
     private fun publishServiceState(state: BluetoothState): Boolean = synchronized(serviceStateLock) {
+        if (radioBlocked && state != BluetoothState.PermissionRequired && state != BluetoothState.Unsupported)
+            return@synchronized false
         val blocked = shouldBlockServiceStatePublication(
             incompatibleVerdictLatched = incompatibleVerdictLatched,
             publishingIncompatibleVerdict = state is BluetoothState.ProfileNotSupported,
@@ -912,6 +953,7 @@ class BluetoothKeyboardManager(
     }
 
     fun retryBluetoothCapabilities() {
+        if (closed || radioMissing()) return
         registrationCommandAccepted = false
         appRegistrationState.value = false
         clearIncompatibleVerdict()
@@ -928,7 +970,7 @@ class BluetoothKeyboardManager(
 
     private fun launchCapabilityCheck(replaceRunning: Boolean = false) {
         logHidEvent("capability check requested replaceRunning=$replaceRunning previouslyRegistered=$previouslyRegistered")
-        if (closed || incompatibleVerdictLatched || !appInForeground || sessionOperationJob?.isActive == true) return
+        if (closed || radioBlocked || incompatibleVerdictLatched || !appInForeground || sessionOperationJob?.isActive == true) return
         val jobToStart = synchronized(capabilityCheckLock) {
             val running = capabilityCheckJob
             if (running?.isActive == true && !replaceRunning) return
@@ -1036,7 +1078,7 @@ class BluetoothKeyboardManager(
         override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) {
             logHidEvent("callback proxy connected profile=$profile proxy=${System.identityHashCode(proxy)}")
             if (profile == BluetoothProfile.HID_DEVICE) {
-                if (closed || this !== profileListener || bluetoothAdapter?.isEnabled != true) {
+                if (closed || this !== profileListener || radioMissing()) {
                     runCatching { bluetoothAdapter?.closeProfileProxy(profile, proxy) }
                     return
                 }
@@ -1082,7 +1124,7 @@ class BluetoothKeyboardManager(
 
         override fun onServiceDisconnected(profile: Int) {
             logHidEvent("callback proxy disconnected profile=$profile")
-            if (closed || this !== profileListener) return
+            if (closed || this !== profileListener || radioMissing()) return
             if (profile == BluetoothProfile.HID_DEVICE) {
                 profileListener = newProfileListener()
                 gamepadDescriptorSwitchJob?.cancel()
@@ -1240,7 +1282,7 @@ class BluetoothKeyboardManager(
             }
             logHidEvent("callback registration registered=$registered device=${pluggedDevice?.address} commandAccepted=$registrationCommandAccepted")
             if (closed) return
-            if (bluetoothAdapter?.isEnabled != true) return
+            if (radioMissing()) return
             
             DeveloperLogManager.log("BluetoothKeyboard", "onAppStatusChanged: registered=$registered, device=${pluggedDevice?.address}")
 
@@ -1278,7 +1320,7 @@ class BluetoothKeyboardManager(
             super.onConnectionStateChanged(device, state)
             if (activeRegistrationAttempt !== attempt) return
             logHidEvent("callback connection device=${device.address} state=$state reason=not-provided-by-public-api")
-            if (closed) return
+            if (closed || radioMissing()) return
             val linkState = when (state) {
                 BluetoothProfile.STATE_CONNECTED -> HostLinkState.CONNECTED
                 BluetoothProfile.STATE_CONNECTING -> HostLinkState.CONNECTING
@@ -1641,6 +1683,7 @@ class BluetoothKeyboardManager(
 
     @SuppressLint("MissingPermission")
     fun restartHidService(): Unit = synchronized(connectionSelectionLock) {
+        if (closed || radioMissing()) return
         logHidEvent("request restartHidService")
         proxyLossCount = 0
         if (closed || incompatibleVerdictLatched) return

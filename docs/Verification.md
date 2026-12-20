@@ -31,13 +31,15 @@ Use an empty note and synthetic text. Record Android build, host OS, keyboard la
 
 ## Local verification on this branch
 
-The local suite covers 379 JVM tests, including rendering tests, and a separate comparison against 185 reference images. The modifier pages cover Spanish, Portuguese and English in light, dark and full dark. The color picker test checks that a second pointer cannot steal a drag and a gray selection preserves the hue. The shortcut editor tests cover key replacement, navigation remapping, row editing, 1,024 seeded layout round trips, and selected and locked keys at the edges in both themes. A 320 dp preview at 160% font size checks the last shortcut stays visible. A migration test covers the former six navigation slots, including six full custom rows. The default now has two rows of seven.
+The local suite covers 382 JVM tests, including rendering tests, and a separate comparison against 185 reference images. The modifier pages cover Spanish, Portuguese and English in light, dark and full dark. The color picker test checks that a second pointer cannot steal a drag and a gray selection preserves the hue. The shortcut editor tests cover key replacement, navigation remapping, row editing, 1,024 seeded layout round trips, and selected and locked keys at the edges in both themes. A 320 dp preview at 160% font size checks the last shortcut stays visible. A migration test covers the former six navigation slots, including six full custom rows. The default now has two rows of seven.
 
 The Multimedia regression moves two contacts on both axes, rotates the gesture layer into portrait and returns to landscape. It checks coordinates at the gesture layer. Physical pointer acceleration and system gesture interception still require a host.
 
 The Android controller test compares all 4,096 combinations of twelve buttons with all sixteen direction masks against the button positions used by the Android 16 emulator’s Generic.kl. This covers report encoding. It does not establish how a particular TV, browser or game interprets a composite Bluetooth device.
 
 Phone previews use 393 × 852 dp and 412 × 915 dp. Expanded windows cover 673 × 841 dp and 1280 × 800 dp. Book and tabletop tests inject hinge bounds. The inset tests cover a tall docked keyboard, short landscape viewport, floating keyboard with zero bottom inset and hidden keyboard. The blank region below the controls represents the reserved inset.
+
+Pass `-e inspectSettings true -e palettes true` to the settings recreation journey for a palette gallery. The phone typing journey accepts `-e inspectIme true -e palettes true` with a visible software keyboard. Both use the original preferences again after capture.
 
 The eight Android journeys cover navigation, recreation, keyboard preferences, shortcut remapping, settings search, in-place language changes, sound preview isolation and switching between Live and Draft during a simulated disconnect and retry. The search journey checks an empty result, opening Caps Lock, returning to the query and clearing it. On the disposable Android 16 emulator, pass `-e inspectIme true` to PhoneTypingJourneyTest with Gboard enabled to capture Live, Draft, return and offline screens using synthetic text. This is an optional local check. It does not verify dictation, physical folding hardware or a Bluetooth host.
 

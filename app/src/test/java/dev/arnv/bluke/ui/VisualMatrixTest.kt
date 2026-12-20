@@ -94,7 +94,10 @@ class VisualMatrixTest {
                     val styles = listOf("Tonal Spot", "Vibrant", "Expressive", "Rainbow", "Fruit Salad",
                         "Fidelity", "Content", "Neutral", "Monochrome")
                     for (seed in AccentColors) for (style in styles) {
-                        with(withAccents(seed, style, night)) {
+                        with(palette(seed, style, night, contrast)) {
+                            check(ratio(onPrimary, primary) >= 4.5) { "$seed $style primary" }
+                            check(ratio(primary, surfaceContainer) >= 4.5) { "$seed $style surface" }
+                            check(ratio(onPrimaryContainer, primaryContainer) >= 4.5) { "$seed $style container" }
                             check(ratio(onSecondary, secondary) >= 4.5) { style }
                             check(ratio(onSecondaryContainer, secondaryContainer) >= 4.5) { style }
                             check(ratio(onTertiary, tertiary) >= 4.5) { style }
@@ -206,7 +209,7 @@ class VisualMatrixTest {
 
     @Test fun allAccentsAllowWhiteButtonText() {
         for (accent in AccentColors) {
-            val ink = accessibleAccent(accent).luminance() + 0.05f
+            val ink = palette(accent, "Tonal Spot", false, false).primary.luminance() + 0.05f
             check(1.05f / ink >= 4.5f)
             check((androidx.compose.material3.lightColorScheme().surfaceContainer.luminance() + 0.05f) / ink >= 4.5f)
         }
@@ -533,13 +536,20 @@ class VisualMatrixTest {
                 MyApplicationTheme {
                     PhoneKeyboardView(true, prefs, sound, 5, {}, {}, { 1L }, { _, _, _ -> true }, {},
                         keyboardVisible = true, keyboardInsets = WindowInsets(bottom = 320.dp), touchpad = {
-                            TouchGestureLayer(manager, 1.5f, 1f, TrackpadButtonMode.CLICKPAD, {}, false)
+                            CombinedPad(manager, prefs, embedded = true) {}
                         })
                 }
             }
             ui.onNodeWithTag("live_pad_toggle").activate()
             ui.onNodeWithTag("live_touchpad").assertIsDisplayed().performTouchInput { swipeLeft() }
             capture("phone-touchpad")
+            ui.onNodeWithTag("pad_settings").activate()
+            ui.onNodeWithTag("pad_speed").assertIsDisplayed().activate()
+            ui.onNodeWithTag("pad_scroll").assertIsDisplayed().activate()
+            check(prefs.getFloat("touchpad_sensitivity", -1f) == 2f)
+            check(prefs.getFloat("touchpad_scroll_sensitivity", -1f) == 1.5f)
+            ui.onNodeWithTag("pad_settings").activate()
+            ui.onNodeWithTag("pad_speed").assertDoesNotExist()
             ui.onNodeWithText("Draft").activate()
             ui.onNodeWithTag("live_touchpad").assertDoesNotExist()
             ui.onNodeWithText("Live").activate()
@@ -570,9 +580,11 @@ class VisualMatrixTest {
                 ui.runOnIdle { hinge = fold }
                 capture("deck-$name")
                 if (fold == null) {
+                    ui.onNodeWithTag("pad_settings").activate()
                     for (control in listOf("pad_speed", "pad_scroll", "pad_click_layout", "pad_vibration"))
                         ui.onNodeWithTag(control).assertIsDisplayed().activate()
                     ui.runOnIdle { check(prefs.clickLayout() == TrackpadButtonMode.TWO_BUTTONS) }
+                    ui.onNode(isPopup()).performKeyInput { pressKey(androidx.compose.ui.input.key.Key.Back) }
                     capture("deck-configured")
                 }
                 val keys = ui.onNodeWithTag("desk_keys").fetchSemanticsNode().boundsInRoot

@@ -622,4 +622,7 @@
     <string name="sound_preview_failed">Could not play this sound</string>
     <string name="preview_in">Enlarge keyboard</string>
     <string name="preview_out">Fit keyboard</string>
+    <string name="pad_settings">Touchpad settings</string>
+    <string name="pack_help">Using sound packs</string>
+    <string name="pack_instructions">Download a Mechvibes ZIP, then choose Import pack. Leave the ZIP unopened.\n\nTap Play to listen or tap a name to use it. Check the sounds you want in the toolbar.</string>
 </resources>

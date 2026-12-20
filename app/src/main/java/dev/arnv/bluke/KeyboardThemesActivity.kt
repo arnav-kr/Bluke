@@ -2,6 +2,9 @@
 
 package dev.arnv.bluke
 
+import dev.arnv.bluke.ui.MenuChevron
+import dev.arnv.bluke.ui.SettingsMenu
+
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
@@ -38,7 +41,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.ZoomIn
 import androidx.compose.material.icons.filled.ZoomOut
 import androidx.compose.material.icons.Icons
@@ -53,7 +55,6 @@ import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -404,7 +405,7 @@ private fun KeyboardThemeCard(
                     IconButton(onClick = { menuExpanded = true }) {
                         Icon(Icons.Default.MoreVert, contentDescription = uiResources.getString(R.string.ui_more_options_for_s, theme.name))
                     }
-                    DropdownMenu(
+                    SettingsMenu(
                         expanded = menuExpanded,
                         onDismissRequest = { menuExpanded = false },
                     ) {
@@ -723,9 +724,9 @@ private fun <T> EditorMenu(items: List<T>, selected: T, label: @Composable (T) -
     Box {
         FilledTonalButton(onClick = { focus.clearFocus(); open = true }) {
             Text(label(selected), Modifier.weight(1f, fill = false))
-            Icon(Icons.Default.ArrowDropDown, null)
+            MenuChevron(open)
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        SettingsMenu(expanded = open, onDismissRequest = { open = false }) {
             items.forEach { option ->
                 DropdownMenuItem(
                     text = { Text(label(option)) },

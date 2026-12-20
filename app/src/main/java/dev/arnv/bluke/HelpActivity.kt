@@ -1,5 +1,7 @@
 package dev.arnv.bluke
 
+import dev.arnv.bluke.ui.MenuChevron
+
 import androidx.compose.ui.res.stringResource
 import android.os.Bundle
 import androidx.activity.compose.setContent
@@ -244,7 +246,7 @@ internal fun HelpContent(state: HomeUiState, access: Boolean, onBack: () -> Unit
                             Icon(Icons.Default.Devices, null, Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
                             Text(host.label.ifEmpty { stringResource(R.string.assist_pick) })
-                            Icon(Icons.Default.ArrowDropDown, null)
+                            MenuChevron(picking)
                         }
                     }
                     Text(stringResource(plan.steps[index]), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },

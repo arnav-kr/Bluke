@@ -64,6 +64,14 @@ class LicensesActivity : BlukeActivity() {
                             githubUrl = "https://github.com/tplai/kbsim"
                         ),
                         LibraryData(
+                            name = "MaterialKolor",
+                            author = "Jordon de Hoog",
+                            version = "4.0.5",
+                            license = "MIT",
+                            artifactId = "com.materialkolor:material-kolor:4.0.5",
+                            githubUrl = "https://github.com/jordond/MaterialKolor"
+                        ),
+                        LibraryData(
                             name = "AboutLibraries Core Android",
                             author = "Mike Penz",
                             version = "14.2.0",
@@ -331,6 +339,7 @@ class LicensesActivity : BlukeActivity() {
                                                             "https://raw.githubusercontent.com/tplai/kbsim/master/LICENSE.md"
                                                         } else {
                                                             when (lib.license) {
+                                                                "MIT" -> "https://github.com/jordond/MaterialKolor/blob/4.0.5/LICENSE"
                                                                 "AGPL-3.0" -> "https://raw.githubusercontent.com/arnav-kr/Bluke/main/LICENSE"
                                                                 else -> "https://www.apache.org/licenses/LICENSE-2.0.txt"
                                                             }

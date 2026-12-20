@@ -36,15 +36,11 @@ class SettingsActivity : BlukeActivity() {
             MyApplicationTheme {
                 val prefs = getSharedPreferences("app_prefs", MODE_PRIVATE)
                 var developer by remember { mutableStateOf(prefs.getBoolean("is_developer_mode", false)) }
-                val supportsDynamic = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-                fun usesDynamicColors() = supportsDynamic && prefs.getBoolean("dynamic_color", true)
-                var dynamic by remember { mutableStateOf(usesDynamicColors()) }
                 LifecycleResumeEffect(Unit) {
-                    dynamic = usesDynamicColors()
                     developer = prefs.getBoolean("is_developer_mode", false)
                     onPauseOrDispose {}
                 }
-                SettingsHome(developer, ::finish, dynamic) { entry ->
+                SettingsHome(developer, ::finish) { entry ->
                     startActivity(Intent(this, entry.destination).apply {
                         if (entry.phone) putExtra("phone_keyboard", true)
                         entry.page?.let { putExtra("keyboard_page", it.name) }
@@ -90,7 +86,7 @@ private fun settingsSections(developer: Boolean) = listOf(
     },
 )
 
-private fun searchableChildren(developer: Boolean, dynamic: Boolean) = buildList {
+private fun searchableChildren(developer: Boolean) = buildList {
     fun addTo(parent: Int, icon: ImageVector, screen: Class<out BlukeActivity>, vararg titles: Int) {
         titles.forEach { add(SettingLink(it, parent, icon, screen)) }
     }
@@ -101,9 +97,7 @@ private fun searchableChildren(developer: Boolean, dynamic: Boolean) = buildList
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         addTo(R.string.ui_look_feel, Icons.Outlined.Palette, LookAndFeelActivity::class.java, R.string.ui_dynamic_colors)
     }
-    if (!dynamic) {
-        addTo(R.string.ui_look_feel, Icons.Outlined.Palette, LookAndFeelActivity::class.java, R.string.ui_palette_style)
-    }
+    addTo(R.string.ui_look_feel, Icons.Outlined.Palette, LookAndFeelActivity::class.java, R.string.ui_palette_style)
     addTo(R.string.ui_behavior, Icons.Outlined.Bluetooth, BehaviorActivity::class.java,
         R.string.ui_reconnect_on_launch, R.string.ui_hide_unnamed_devices, R.string.ui_hide_unlikely_hosts,
         R.string.ui_show_mac_addresses, R.string.ui_keep_audio_on_this_phone, R.string.ui_volume_buttons_control_host_volume)
@@ -147,7 +141,7 @@ private fun String.searchKey() = java.text.Normalizer.normalize(lowercase(), jav
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun SettingsHome(developer: Boolean, back: () -> Unit, dynamic: Boolean = false, open: (SettingLink) -> Unit) {
+internal fun SettingsHome(developer: Boolean, back: () -> Unit, open: (SettingLink) -> Unit) {
     val resources = LocalResources.current
     val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales.toLanguageTags()
     val language = LanguagePreferences.get().nativeName
@@ -211,8 +205,8 @@ internal fun SettingsHome(developer: Boolean, back: () -> Unit, dynamic: Boolean
         }
     }
     ExpandedFullScreenSearchBar(state = search, inputField = input) {
-        val entries = remember(resources, locale, sections, developer, dynamic, open) {
-            (sections.flatMap { it.second } + searchableChildren(developer, dynamic)).map { link ->
+        val entries = remember(resources, locale, sections, developer, open) {
+            (sections.flatMap { it.second } + searchableChildren(developer)).map { link ->
                 val title = resources.getString(link.title)
                 val subtitle = resources.getString(link.summary)
                 val aliases = when (link.title) {
@@ -221,7 +215,6 @@ internal fun SettingsHome(developer: Boolean, back: () -> Unit, dynamic: Boolean
                     R.string.ui_phone_keyboard -> resources.getString(R.string.assist_voice)
                     R.string.ui_controller -> resources.getString(R.string.ui_controller_compatibility) +
                         " " + resources.getString(R.string.help_mixed_gamepad)
-                    R.string.ui_dynamic_colors -> if (dynamic) resources.getString(R.string.ui_palette_style) else ""
                     R.string.ui_high_contrast_dark_mode -> resources.getString(R.string.ui_pitch_black_dark_theme_for_devices_with_oled_display)
                     else -> ""
                 }

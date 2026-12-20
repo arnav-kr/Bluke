@@ -627,4 +627,7 @@
     <string name="sound_preview_failed">Não foi possível reproduzir o som</string>
     <string name="preview_in">Ampliar teclado</string>
     <string name="preview_out">Ajustar teclado</string>
+    <string name="pad_settings">Configurações do touchpad</string>
+    <string name="pack_help">Como usar os sons</string>
+    <string name="pack_instructions">Baixe um ZIP do Mechvibes e importe sem descompactar.\n\nToque em reproduzir para ouvir ou no nome para usar. Marque os sons que deseja na barra.</string>
 </resources>

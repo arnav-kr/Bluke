@@ -111,8 +111,17 @@ class BlukeJourneyTest {
         try {
             if (inspect) prefs.edit().putBoolean("high_contrast_mode",
                 InstrumentationRegistry.getArguments().getString("fullDark") == "true").apply()
+            if (inspect && InstrumentationRegistry.getArguments().getString("palettes") == "true") {
+                capturePalettes(prefs)
+                return
+            }
             inspectScreens()
             if (inspect) {
+                ActivityScenario.launch(LookAndFeelActivity::class.java).use {
+                    await(text(R.string.ui_palette_style)).performScrollTo().performClick()
+                    await(text(R.string.ui_vibrant))
+                    captureSettings("PaletteActivity")
+                }
                 ActivityScenario.launch(KeyboardThemesActivity::class.java).use {
                     await(hasText(app.getString(R.string.ui_create_from_s, "").trim(), substring = true)).performClick()
                     await(text(R.string.ui_theme_name))
@@ -133,6 +142,13 @@ class BlukeJourneyTest {
             }
         } finally {
             if (inspect) prefs.edit().putBoolean("high_contrast_mode", previous).apply()
+        }
+    }
+
+    private fun capturePalettes(prefs: android.content.SharedPreferences) {
+        ActivityScenario.launch(SettingsActivity::class.java).use {
+            await(text(R.string.ui_language))
+            visitPalettes(prefs) { name -> captureSettings(name) }
         }
     }
 
@@ -192,6 +208,10 @@ class BlukeJourneyTest {
             val play = hasContentDescription(app.getString(R.string.sound_preview, sample))
             val stop = hasContentDescription(app.getString(R.string.stop_sound_preview, sample))
             await(play)
+            await(hasContentDescription(app.getString(R.string.pack_help))).performClick()
+            await(text(R.string.pack_instructions))
+            captureSettings("SoundInfoActivity")
+            await(text(R.string.ui_got_it)).performClick()
             val initial = prefs.all.toMap()
             await(play).performClick()
             await(stop).performClick()
@@ -206,11 +226,8 @@ class BlukeJourneyTest {
             val input = await(hasSetTextAction() and isFocused())
             input.performTextInput("no-such-setting-431")
             await(text(R.string.no_settings_found))
-            val prefs = app.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
-            val dynamic = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && prefs.getBoolean("dynamic_color", true)
             input.performTextReplacement(app.getString(R.string.ui_palette_style))
-            await(text(if (dynamic) R.string.ui_dynamic_colors else R.string.ui_palette_style))
-            if (dynamic) ui.onNode(text(R.string.ui_palette_style) and hasClickAction() and !hasSetTextAction()).assertDoesNotExist()
+            await(text(R.string.ui_palette_style) and hasClickAction() and !hasSetTextAction())
             input.performTextReplacement("caps")
             await(text(R.string.ui_caps_lock)).performClick()
             await(text(R.string.ui_host_controlled))

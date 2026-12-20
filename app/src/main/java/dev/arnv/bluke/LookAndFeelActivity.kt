@@ -21,6 +21,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -71,8 +72,12 @@ class LookAndFeelActivity : BlukeActivity() {
                 var chooseStyle by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
                 val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
                 val pageScroll = rememberScrollState()
-                dev.arnv.bluke.ui.SettingsPages(chooseStyle && manual, false) { page ->
+                dev.arnv.bluke.ui.SettingsPages(chooseStyle, false) { page ->
                     if (page) {
+                        val seed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && dynamicColor) {
+                            androidx.compose.ui.res.colorResource(android.R.color.system_accent1_500)
+                        } else AccentColors.getOrElse(accentColorIndex) { AccentColors.first() }
+                        val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
                         ChoiceScreen(stringResource(R.string.ui_palette_style), "",
                             styles.map { stringResource(it.second) },
                             styles.indexOfFirst { it.first == paletteStyleState }.coerceAtLeast(0),
@@ -80,7 +85,17 @@ class LookAndFeelActivity : BlukeActivity() {
                                 paletteStyleState = styles[it].first
                                 sharedPrefs.edit { putString("palette_style", paletteStyleState) }
                                 chooseStyle = false
-                            }, onDismiss = { chooseStyle = false })
+                            }, onDismiss = { chooseStyle = false },
+                            leading = { index ->
+                                val colors = remember(seed, index, dark) {
+                                    dev.arnv.bluke.ui.theme.palette(seed, styles[index].first, dark, false)
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy((-5).dp)) {
+                                    for (color in listOf(colors.primary, colors.secondary, colors.tertiary)) {
+                                        Box(Modifier.size(20.dp).background(color, CircleShape))
+                                    }
+                                }
+                            })
                         return@SettingsPages
                     }
                     val themeMode by themeModeState
@@ -234,12 +249,12 @@ class LookAndFeelActivity : BlukeActivity() {
                                             sharedPrefs.edit { putBoolean("dynamic_color", it) }
                                         }
                                     ),
-                                    if (manual) SettingsItemData(
+                                    SettingsItemData(
                                         title = stringResource(R.string.ui_palette_style),
                                         subtitle = stringResource((styles.firstOrNull { it.first == paletteStyleState } ?: styles.first()).second),
                                         onClick = { chooseStyle = true }
-                                    ) else null
-                                ).filterNotNull()
+                                    )
+                                )
                             )
 
                             SettingsCardGroup(

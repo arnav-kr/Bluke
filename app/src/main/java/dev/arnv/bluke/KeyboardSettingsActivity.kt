@@ -2,6 +2,9 @@
 
 package dev.arnv.bluke
 
+import dev.arnv.bluke.ui.MenuChevron
+import dev.arnv.bluke.ui.SettingsMenu
+
 import androidx.compose.ui.res.stringResource
 import android.content.Intent
 import android.os.Bundle
@@ -16,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.GraphicEq
@@ -327,6 +329,7 @@ internal fun ChoiceScreen(
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
     onDismiss: () -> Unit,
+    leading: (@Composable (Int) -> Unit)? = null,
 ) {
     androidx.activity.compose.BackHandler(onBack = onDismiss)
     val behavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -347,6 +350,7 @@ internal fun ChoiceScreen(
             SettingsCardGroup(items = choices.mapIndexed { index, choice ->
                 SettingsItemData(
                     selected = index == selectedIndex,
+                    icon = leading?.let { draw -> { draw(index) } },
                     title = choice.substringBefore(" · "),
                     subtitle = choice.substringAfter(" · ", "").ifEmpty { null },
                     action = { RadioButton(selected = index == selectedIndex, onClick = null) },
@@ -373,8 +377,8 @@ private fun compactChoice(
         onClick = { expanded = true },
         action = {
             androidx.compose.foundation.layout.Box {
-                Icon(Icons.Default.ArrowDropDown, null)
-                androidx.compose.material3.DropdownMenu(
+                MenuChevron(expanded)
+                SettingsMenu(
                     expanded = expanded,
                     onDismissRequest = { expanded = false },
                 ) {

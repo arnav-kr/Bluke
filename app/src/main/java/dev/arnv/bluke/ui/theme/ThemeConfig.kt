@@ -7,26 +7,26 @@ import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 
 val AccentColors = listOf(
-    Color(0xFF0A3D91), // Bluke Blue
-    Color(0xFFD32F2F), // Red
-    Color(0xFFC2185B), // Pink
-    Color(0xFF7B1FA2), // Purple
-    Color(0xFF512DA8), // Deep Purple
-    Color(0xFF303F9F), // Indigo
-    Color(0xFF1976D2), // Blue
-    Color(0xFF0288D1), // Light Blue
-    Color(0xFF0097A7), // Cyan
-    Color(0xFF00796B), // Teal
-    Color(0xFF388E3C), // Green
-    Color(0xFF689F38), // Light Green
-    Color(0xFFAFB42B), // Lime
-    Color(0xFFFBC02D), // Yellow
-    Color(0xFFFFA000), // Amber
-    Color(0xFFF57C00), // Orange
-    Color(0xFFE64A19), // Deep Orange
-    Color(0xFF5D4037), // Brown
-    Color(0xFF616161), // Grey
-    Color(0xFF455A64)  // Blue Grey
+    Color(0xFF335FA8), // Bluke Blue
+    Color(0xFFB3261E), // Red
+    Color(0xFFBA1A64), // Pink
+    Color(0xFF9046A7), // Purple
+    Color(0xFF6750A4), // Deep Purple
+    Color(0xFF4F56A9), // Indigo
+    Color(0xFF0061A4), // Blue
+    Color(0xFF00779A), // Light Blue
+    Color(0xFF006A6A), // Cyan
+    Color(0xFF006B58), // Teal
+    Color(0xFF386A20), // Green
+    Color(0xFF536600), // Light Green
+    Color(0xFF696000), // Lime
+    Color(0xFFE9B500), // Yellow
+    Color(0xFFC77D00), // Amber
+    Color(0xFFB85B00), // Orange
+    Color(0xFFB64E2E), // Deep Orange
+    Color(0xFF855343), // Brown
+    Color(0xFF62615F), // Grey
+    Color(0xFF48616E)  // Blue Grey
 )
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)

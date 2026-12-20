@@ -714,9 +714,9 @@ fun HomeScreen(
                                         sendKey = btManager::sendQueuedKey,
                                         releaseAll = btManager::releaseAllInputs,
                                         touchpad = {
-                                            TouchGestureLayer(btManager, sharedPrefs.getFloat("touchpad_sensitivity", 1.5f),
-                                                sharedPrefs.getFloat("touchpad_scroll_sensitivity", 1f), sharedPrefs.clickLayout(),
-                                                { if (isHapticsEnabled) view.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP) }, false)
+                                            CombinedPad(btManager, sharedPrefs, embedded = true) {
+                                                if (isHapticsEnabled) view.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+                                            }
                                         },
                                     )
                                 }

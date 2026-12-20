@@ -19,6 +19,7 @@ robolectric = "4.18.1"
 roborazzi = "1.82.0"
 
 [libraries]
+materialkolor = { module = "com.materialkolor:material-kolor", version = "4.0.5" }
 androidx-window = { module = "androidx.window:window", version = "1.5.1" }
 androidx-appcompat = { module = "androidx.appcompat:appcompat", version = "1.8.0" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }

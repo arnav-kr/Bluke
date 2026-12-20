@@ -157,9 +157,9 @@ fun ShortcutScreen(
                                 Box {
                                     TextButton(onClick = { expanded = true }) {
                                         Text(stringResource(R.string.keys_row, row + 1))
-                                        Icon(Icons.Default.ArrowDropDown, null)
+                                        MenuChevron(expanded)
                                     }
-                                    DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
+                                    SettingsMenu(expanded, onDismissRequest = { expanded = false }) {
                                         for (delta in listOf(-1, 1)) {
                                             val title = if (delta < 0) R.string.keys_move_up else R.string.keys_move_down
                                             DropdownMenuItem(text = { Text(stringResource(title)) },

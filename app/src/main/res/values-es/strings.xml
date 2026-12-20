@@ -627,4 +627,7 @@
     <string name="sound_preview_failed">No se pudo reproducir el sonido</string>
     <string name="preview_in">Ampliar teclado</string>
     <string name="preview_out">Ajustar teclado</string>
+    <string name="pad_settings">Ajustes del panel táctil</string>
+    <string name="pack_help">Cómo usar los sonidos</string>
+    <string name="pack_instructions">Descarga un ZIP de Mechvibes e impórtalo sin descomprimirlo.\n\nPulsa el botón de reproducción para escuchar o el nombre para usarlo. Marca los sonidos que quieras en la barra.</string>
 </resources>

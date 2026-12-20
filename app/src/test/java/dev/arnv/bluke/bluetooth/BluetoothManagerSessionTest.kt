@@ -146,6 +146,59 @@ class BluetoothManagerSessionTest {
 
     @After fun tearDown() = closeAndDrain()
 
+    @Test fun radioOffWinsOverProfileLossAndRegistrationLoss() {
+        shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(*dev.arnv.bluke.requiredBluetoothPermissions())
+        val listener = ReflectionHelpers.getField<BluetoothProfile.ServiceListener>(manager, "profileListener")
+        val callback = checkNotNull(HidShadow.callback)
+        shadowOf(adapter).setState(BluetoothAdapter.STATE_TURNING_OFF)
+        listener.onServiceDisconnected(BluetoothProfile.HID_DEVICE)
+        assertEquals(BluetoothState.BluetoothOff, manager.serviceState.value)
+        callback.onAppStatusChanged(null, false)
+        manager.restartHidService()
+        shadowOf(adapter).setState(BluetoothAdapter.STATE_OFF)
+        manager.checkBluetoothCapabilities()
+        callback.onConnectionStateChanged(device, BluetoothProfile.STATE_CONNECTED)
+        listener.onServiceDisconnected(BluetoothProfile.HID_DEVICE)
+        clock.advanceUntilIdle()
+        assertEquals(BluetoothState.BluetoothOff, manager.serviceState.value)
+        assertEquals(HidLifecycleState.Idle, manager.lifecycleState.value)
+        assertEquals(null, manager.inputEpoch())
+        assertEquals(false, manager.isScanning.value)
+        shadowOf(adapter).setState(BluetoothAdapter.STATE_ON)
+        manager.checkBluetoothCapabilities()
+        listener.onServiceDisconnected(BluetoothProfile.HID_DEVICE)
+        check(manager.serviceState.value != BluetoothState.BluetoothOff)
+        check(manager.lifecycleState.value !is HidLifecycleState.Error)
+    }
+
+    @Test fun registrationLossBeforeBroadcastStopsInputImmediately() {
+        shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(*dev.arnv.bluke.requiredBluetoothPermissions())
+        val listener = ReflectionHelpers.getField<BluetoothProfile.ServiceListener>(manager, "profileListener")
+        shadowOf(adapter).setState(BluetoothAdapter.STATE_OFF)
+        HidShadow.callback!!.onAppStatusChanged(null, false)
+        assertEquals(BluetoothState.BluetoothOff, manager.serviceState.value)
+        assertEquals(null, manager.inputEpoch())
+        listener.onServiceDisconnected(BluetoothProfile.HID_DEVICE)
+        manager.connectDevice(device)
+        clock.advanceUntilIdle()
+        assertEquals(false, manager.hasPendingConnection.value)
+        assertEquals(HidLifecycleState.Idle, manager.lifecycleState.value)
+    }
+
+    @Test fun adapterBroadcastRetiresProxyBeforeLateDisconnectEvenWithCachedRadioState() {
+        val listener = ReflectionHelpers.getField<BluetoothProfile.ServiceListener>(manager, "profileListener")
+        val receiver = ReflectionHelpers.getField<android.content.BroadcastReceiver>(manager, "bondStateReceiver")
+        receiver.onReceive(RuntimeEnvironment.getApplication(),
+            android.content.Intent(BluetoothAdapter.ACTION_STATE_CHANGED)
+                .putExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.STATE_TURNING_OFF))
+        listener.onServiceDisconnected(BluetoothProfile.HID_DEVICE)
+        HidShadow.callback!!.onAppStatusChanged(null, false)
+        manager.retryBluetoothCapabilities()
+        assertEquals(BluetoothState.BluetoothOff, manager.serviceState.value)
+        assertEquals(HidLifecycleState.Idle, manager.lifecycleState.value)
+        assertEquals(null, manager.inputEpoch())
+    }
+
     @Test fun closeSendsNeutralReportsBeforeUnregistrationAndIsIdempotent() {
         HidShadow.events.clear()
         closeAndDrain()
