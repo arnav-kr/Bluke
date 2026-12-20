@@ -95,7 +95,7 @@ private const val SHOW_PROGRESS_STROKES = 100
  * Live uses [PhoneKeyboardBridge] for direct input. Draft keeps edits local until an
  * explicit send and hands complete batches to the same paced, session-bound queue.
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun PhoneKeyboardView(
     isConnected: Boolean,
@@ -109,7 +109,8 @@ fun PhoneKeyboardView(
     /** Lets go of every key and modifier on the host. */
     releaseAll: () -> Unit,
     draft: PhoneDraft = remember { PhoneDraft() },
-    keyboardVisible: Boolean = WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0,
+    keyboardVisible: Boolean = WindowInsets.isImeVisible,
+    keyboardInsets: WindowInsets = WindowInsets.ime,
 ) {
     val uiResources = androidx.compose.ui.platform.LocalResources.current
     val context = LocalContext.current
@@ -361,7 +362,7 @@ fun PhoneKeyboardView(
             .background(PhoneKeyboardCanvasColor)
             .windowInsetsPadding(WindowInsets.safeDrawing)
             // Keeps the key bar directly above the soft keyboard.
-            .imePadding()
+            .windowInsetsPadding(keyboardInsets)
             .testTag("phone_keyboard_view_root"),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -407,7 +408,7 @@ fun PhoneKeyboardView(
                     sendClipboard()
                     feedback()
                 }) {
-                    Icon(Icons.Default.ContentPaste, stringResource(R.string.ui_type_the_clipboard_on_the_host),
+                    Icon(Icons.Default.ContentPasteGo, stringResource(R.string.ui_type_the_clipboard_on_the_host),
                         tint = Color.White, modifier = Modifier.size(16.dp).testTag("phone_keyboard_paste"))
                 }
                 ToolbarPill(onClick = {
@@ -441,7 +442,7 @@ fun PhoneKeyboardView(
                 }
             }
         }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp).testTag("phone_modes"),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.weight(1f).selectableGroup().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
@@ -452,17 +453,17 @@ fun PhoneKeyboardView(
                             else ButtonGroupDefaults.connectedLeadingButtonShapes(),
                         modifier = Modifier.semantics { role = Role.RadioButton },
                         onCheckedChange = {
-                        if (!selected) {
-                            inputView.discardComposition()
-                            latch.clear()
-                            latchRevision++
-                            echo.clear()
-                            composing = ""
-                            statusNotice = null
-                            droppedNotice = null
-                            draft.editing = editing
-                        } else if (!editing) inputView.showKeyboard()
-                    }) {
+                            if (!selected) {
+                                inputView.discardComposition()
+                                latch.clear()
+                                latchRevision++
+                                echo.clear()
+                                composing = ""
+                                statusNotice = null
+                                droppedNotice = null
+                                draft.editing = editing
+                            } else if (!editing) inputView.showKeyboard()
+                        }) {
                         Icon(if (editing) Icons.Default.Edit else Icons.Default.Keyboard, null,
                             Modifier.size(ToggleButtonDefaults.IconSize))
                         Spacer(Modifier.width(ToggleButtonDefaults.IconSpacing))
@@ -496,7 +497,8 @@ fun PhoneKeyboardView(
             OutlinedTextField(
                 value = draft.text,
                 onValueChange = { draft.text = it; statusNotice = null; draft.interrupted = false },
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp).fillMaxWidth().weight(1f)
+                modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 12.dp)
+                    .fillMaxWidth().weight(1f)
                     .focusRequester(focus).testTag("phone_draft"),
                 readOnly = isSending,
                 placeholder = { Text(stringResource(R.string.ime_hint)) },
@@ -817,7 +819,7 @@ private fun KeyBarKey(
         }
         val symbol = when (testTagSuffix) {
             "home" -> Icons.Default.FirstPage to label
-            "end" -> Icons.Default.LastPage to label
+            "end" -> Icons.AutoMirrored.Filled.LastPage to label
             "copy" -> Icons.Default.ContentCopy to label
             "paste" -> Icons.Default.ContentPaste to label
             "up" -> Icons.Default.KeyboardArrowUp to stringResource(R.string.ui_up)

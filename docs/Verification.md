@@ -31,7 +31,7 @@ Use an empty note and synthetic text. Record Android build, host OS, keyboard la
 
 ## Local verification on this branch
 
-The Help and Phone Keyboard revision passed 351 JVM tests, including the rendering tests, plus a separate visual comparison against 150 reference images. Phone previews use 393 × 852 dp and 412 × 915 dp. Additional 673 × 841 dp and 1280 × 800 dp previews cover expanded widths. Blank space below the app represents space reserved for the keyboard. These tests do not emulate an actual hinge, dictate speech or inspect third-party keyboard recommendations.
+The Help and Phone Keyboard revision passed 355 JVM tests, including the rendering tests, plus a separate visual comparison against 158 reference images. Phone previews use 393 × 852 dp and 412 × 915 dp. Additional 673 × 841 dp and 1280 × 800 dp previews cover expanded widths. The inset tests cover a tall docked keyboard, short landscape viewport, visible floating keyboard with zero bottom inset, and hidden keyboard. They verify button alignment, editor bounds and the visibility of Show keyboard. The blank region below the controls represents the reserved inset. These tests do not emulate an actual hinge, dictate speech or inspect third-party keyboard recommendations.
 
 
 The previous debug suite passed 341 tests without skips, including three new host protocol tests. Roborazzi separately verified 128 unchanged images. Android lint reported zero errors and one version notice for the Compose compiler plugin. Kotlin 2.2.10 stays aligned with the bundled Kotlin Gradle plugin. Gradle also reported a deprecated Configuration.setVisible call. Check plugin compatibility before moving to a new major Gradle version.

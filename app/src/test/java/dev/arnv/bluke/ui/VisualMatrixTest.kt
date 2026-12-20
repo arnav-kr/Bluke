@@ -120,23 +120,42 @@ class VisualMatrixTest {
     @Test @Config(qualifiers = "en-rUS-w1280dp-h800dp-land-mdpi")
     fun tablet() = phoneProfile("tablet", 300)
 
-    private fun phoneProfile(profile: String, keyboardHeight: Int) {
+    @Test @Config(qualifiers = "en-rUS-w852dp-h393dp-land-mdpi")
+    fun shortLandscape() = phoneProfile("short-landscape", 204)
+
+    @Test @Config(qualifiers = "en-rUS-w393dp-h852dp-port-mdpi")
+    fun tallKeyboard() = phoneProfile("tall-keyboard", 484)
+
+    @Test @Config(qualifiers = "en-rUS-w412dp-h915dp-port-mdpi")
+    fun floatingKeyboard() = phoneProfile("floating", 0)
+
+    @Test @Config(qualifiers = "en-rUS-w412dp-h915dp-port-mdpi")
+    fun noSoftwareKeyboard() = phoneProfile("hardware", 0, false)
+
+    private fun phoneProfile(profile: String, keyboardHeight: Int, visible: Boolean = true) {
         val sound = dev.arnv.bluke.sound.KeyboardSoundSynthesizer(app)
         try {
             ui.setContent {
                 MyApplicationTheme(darkTheme = true) {
-                    // Reserve the space below the app for a software keyboard without faking IME behavior.
-                    Box(Modifier.fillMaxWidth().padding(bottom = keyboardHeight.dp)) {
-                        PhoneKeyboardView(true, prefs, sound, InputMode.PHONE_KEYBOARD.id, {}, {},
-                            { 1L }, { _, _, _ -> true }, {}, keyboardVisible = true)
-                    }
+                    PhoneKeyboardView(true, prefs, sound, InputMode.PHONE_KEYBOARD.id, {}, {},
+                        { 1L }, { _, _, _ -> true }, {}, keyboardVisible = visible,
+                        keyboardInsets = WindowInsets(bottom = keyboardHeight.dp))
                 }
             }
             assertPhoneControls()
             ui.onNodeWithTag("phone_keyboard_key_mod_ctrl").activate()
+            if (visible) ui.onNodeWithText("Show keyboard").assertDoesNotExist()
+            else ui.onNodeWithText("Show keyboard").assertIsDisplayed()
             capture("$profile-live")
             ui.onNodeWithText("Draft").activate()
             ui.onNodeWithTag("phone_draft").performTextInput("Meet me at six")
+            val field = ui.onNodeWithTag("phone_draft").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            val modes = ui.onNodeWithTag("phone_modes").fetchSemanticsNode().boundsInRoot
+            val height = ui.onRoot().fetchSemanticsNode().boundsInRoot.height
+            check(field.top - modes.bottom == 8f && height - keyboardHeight - field.bottom == 12f) {
+                "Unexpected draft margins for $profile: $field / $modes / $height"
+            }
+            check(field.height >= 56f)
             capture("$profile-draft")
             ui.onNodeWithText("Live").performClick()
             ui.onNodeWithText("Draft").performClick()

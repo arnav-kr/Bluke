@@ -29,6 +29,7 @@
             android:foregroundServiceType="connectedDevice" />
         <activity
             android:name=".MainActivity"
+            android:windowSoftInputMode="adjustResize"
             android:exported="true"
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout"
             android:theme="@style/Theme.MyApplication">
