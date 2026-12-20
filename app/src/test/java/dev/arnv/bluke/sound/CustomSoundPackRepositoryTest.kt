@@ -18,6 +18,48 @@ import java.util.zip.ZipOutputStream
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class CustomSoundPackRepositoryTest {
+    @Test fun namedMultiKeepsSeparateFilesAndFractionalReleaseBoundaries() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val seen = mutableListOf<AudioSpriteSlice>()
+        val repo = CustomSoundPackRepository(context, AudioSpriteConverter { source, output, slices ->
+            output.mkdirs()
+            seen.addAll(slices)
+            slices.associate { clip ->
+                clip.key to output.resolve("same.wav").apply { writeBytes(source.readBytes()) }
+            }
+        })
+        val config = """{"id":"split","name":"Split","config_version":"2","definition_method":"multi",
+            "audio_file":"main.ogg","defs":{
+                "KeyA":{"timing":[[10,15.5],[15.5,30]]},"NumpadEnter":{"audio_file":"./other.wav"},
+                "KeyB":{"audio_file":"missing.wav"},"KeyC":{"timing":[[2,1]]},
+                "KeyD":{"timing":[[0,1],[1,2],[2,3]]},"MouseLeft":{"timing":[[0,1]]}
+            }}"""
+        val result = repo.importZip(zip("test/config.json" to config.toByteArray(),
+            "test/main.ogg" to byteArrayOf(3), "test/other.wav" to byteArrayOf(8)).inputStream())
+        val pack = (result as SoundPackImportResult.Success).pack
+        assertEquals(setOf(30, 3612), pack.pressFiles.keys)
+        assertEquals(setOf(30), pack.releaseFiles.keys)
+        assertEquals(5.5, seen.first { it.key == "30" }.durationMillis, 0.0)
+        assertEquals(15.5, seen.first { it.key == "30-up" }.startMillis, 0.0)
+        assertEquals(8, pack.pressFiles.getValue(3612).single().readBytes().first().toInt())
+        assertEquals(3, pack.pressFiles.getValue(30).single().readBytes().first().toInt())
+    }
+
+    @Test fun unsupportedAndBrokenDefinitionsLeaveSelectionAlone() {
+        val repo = CustomSoundPackRepository(ApplicationProvider.getApplicationContext())
+        val existing = repo.importZip(multiFileArchive("original", "Original").inputStream())
+        assertTrue(existing is SoundPackImportResult.Success)
+        for (config in listOf(
+            """{"definitions":{"MouseLeft":{"timing":[[0,1]]}}}""",
+            """{"config_version":3,"defs":{"KeyA":{"timing":[[0,1]]}}}""",
+            """{"definitions":{"Space":{"timing":[[-1,1]]}}}""",
+            """{"definitions":{"Space":{"timing":[[0,30]]}},"audio_file":"missing.wav"}""",
+        )) {
+            assertTrue(repo.importZip(zip("config.json" to config.toByteArray()).inputStream()) is SoundPackImportResult.Failure)
+            assertEquals("original", repo.selectedPackId())
+        }
+    }
+
     @Test fun unfinishedImportsAreNeverSelectable() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val directory = java.io.File(context.filesDir, "soundpacks/.import-1")

@@ -455,7 +455,7 @@
     <string name="ui_a_sound_pack_file_is_too_large">音效包中的某个文件过大。</string>
     <string name="ui_the_sound_pack_is_too_large">音效包过大。</string>
     <string name="ui_this_audio_sprite_pack_has_not_been_converted_for_low_latency_playback">此音频精灵包尚未转换为低延迟播放格式。</string>
-    <string name="ui_only_mechvibes_v2_multi_file_packs_are_supported">仅支持 Mechvibes V2 多文件音效包。</string>
+    <string name="keyboard_sound_pack_required">请选择 Mechvibes V1 或 V2 键盘音效包。</string>
     <string name="ui_the_pack_does_not_contain_any_playable_key_down_audio_files">音效包中没有可播放的按键按下音效。</string>
     <string name="ui_empty_path_in_sound_pack_archive">音效包压缩包中存在空路径。</string>
     <string name="ui_invalid_or_excessive_audio_file_range">音频文件范围无效或过大。</string>
@@ -619,4 +619,5 @@
     <string name="pad_settings">触控板设置</string>
     <string name="pack_help">使用音效包</string>
     <string name="pack_instructions">下载 Mechvibes 的 ZIP 文件，选择导入音效包，无需解压。\n\n点按播放按钮试听，点按名称使用。勾选要在工具栏中切换的音效。</string>
+    <string name="reset_theme_color">重置%1$s</string>
 </resources>

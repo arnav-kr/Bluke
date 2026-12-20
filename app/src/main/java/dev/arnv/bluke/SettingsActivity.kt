@@ -42,6 +42,7 @@ class SettingsActivity : BlukeActivity() {
                 }
                 SettingsHome(developer, ::finish) { entry ->
                     startActivity(Intent(this, entry.destination).apply {
+                        if (entry.title == R.string.ui_palette_style) putExtra("open_palette", true)
                         if (entry.phone) putExtra("phone_keyboard", true)
                         entry.page?.let { putExtra("keyboard_page", it.name) }
                     })
@@ -116,6 +117,7 @@ private fun searchableChildren(developer: Boolean) = buildList {
         KeyboardSettingsActivity::class.java, phone = true))
     for (page in KeyboardDialog.entries) {
         val title = when (page) {
+            KeyboardDialog.TOUCHPAD -> R.string.pad_settings
             KeyboardDialog.MODIFIERS -> R.string.mod_keys
             KeyboardDialog.CAPS_LOCK -> R.string.ui_caps_lock
             KeyboardDialog.SPACE -> R.string.space_shortcut
@@ -124,7 +126,7 @@ private fun searchableChildren(developer: Boolean) = buildList {
             KeyboardDialog.HOST_LAYOUT -> R.string.ui_host_keyboard_layout
             KeyboardDialog.UNICODE_ENTRY -> R.string.ui_unicode_entry_fallback
         }
-        val phone = page in setOf(KeyboardDialog.EXTRA_KEYS, KeyboardDialog.HOST_LAYOUT, KeyboardDialog.UNICODE_ENTRY)
+        val phone = page in setOf(KeyboardDialog.TOUCHPAD, KeyboardDialog.EXTRA_KEYS, KeyboardDialog.HOST_LAYOUT, KeyboardDialog.UNICODE_ENTRY)
         add(SettingLink(title, if (phone) R.string.ui_phone_keyboard else R.string.ui_keyboard,
             if (phone) Icons.Outlined.PhoneAndroid else Icons.Outlined.Keyboard,
             KeyboardSettingsActivity::class.java, phone, page))
@@ -210,6 +212,18 @@ internal fun SettingsHome(developer: Boolean, back: () -> Unit, open: (SettingLi
                 val title = resources.getString(link.title)
                 val subtitle = resources.getString(link.summary)
                 val aliases = when (link.title) {
+                    R.string.ui_palette_style -> listOf(R.string.ui_tonal_spot, R.string.ui_vibrant,
+                        R.string.ui_expressive, R.string.ui_rainbow, R.string.ui_fruit_salad, R.string.ui_fidelity,
+                        R.string.ui_content, R.string.ui_neutral, R.string.ui_monochrome).joinToString(" ") { resources.getString(it) }
+                    R.string.ui_key_sound_packs -> "Mechvibes ZIP " + resources.getString(R.string.ui_import_pack) +
+                        " " + resources.getString(R.string.sound_preview, "") + " " +
+                        dev.arnv.bluke.sound.SwitchType.entries.joinToString(" ") { it.displayName }
+                    R.string.ui_keyboard_themes -> listOf(R.string.ui_edit_keyboard_theme, R.string.ui_hex_color,
+                        R.string.ui_key_color, R.string.ui_key_text_color, R.string.ui_keyboard_background,
+                        R.string.ui_live_preview).joinToString(" ") { resources.getString(it) }
+                    R.string.pad_settings -> "trackpad mouse pointer speed " + listOf(R.string.ui_scroll_speed_title,
+                        R.string.ui_sensitivity, R.string.ui_button_mode, R.string.ui_clickpad, R.string.ui_haptics_label,
+                        R.string.ui_left_mouse_button).joinToString(" ") { resources.getString(it) }
                     R.string.mod_keys -> resources.getString(R.string.mod_hint)
                     R.string.ui_extra_keys -> resources.getString(R.string.keys_edit)
                     R.string.ui_phone_keyboard -> resources.getString(R.string.assist_voice)

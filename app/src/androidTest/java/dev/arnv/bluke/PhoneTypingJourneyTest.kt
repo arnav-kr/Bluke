@@ -75,9 +75,14 @@ class PhoneTypingJourneyTest {
                 } else inspect("live")
                 ui.onNodeWithTag("pad_settings").performClick()
                 ui.onNodeWithTag("pad_speed").assertIsDisplayed().performClick()
+                repeat(6) {
+                    for (tag in listOf("pad_scroll", "pad_click_layout", "pad_vibration", "pad_speed")) {
+                        ui.onNodeWithTag(tag).performScrollTo().performTouchInput { click() }
+                    }
+                }
                 inspect("pad-controls")
                 ui.onNodeWithText(app.getString(R.string.ui_show_keyboard)).assertDoesNotExist()
-                ui.onNodeWithTag("live_touchpad").performTouchInput { click(percentOffset(.08f, .25f)) }
+                ui.onNodeWithTag("live_touchpad").performTouchInput { click(percentOffset(.95f, .8f)) }
                 ui.onNodeWithTag("pad_speed").assertDoesNotExist()
                 ui.onNodeWithText(app.getString(R.string.ui_show_keyboard)).assertDoesNotExist()
                 return

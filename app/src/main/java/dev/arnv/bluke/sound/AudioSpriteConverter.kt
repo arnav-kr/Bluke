@@ -13,8 +13,8 @@ import java.nio.ByteOrder
 
 internal data class AudioSpriteSlice(
     val key: String,
-    val startMillis: Long,
-    val durationMillis: Long,
+    val startMillis: Double,
+    val durationMillis: Double,
 )
 
 internal fun interface AudioSpriteConverter {
@@ -38,21 +38,18 @@ internal class AndroidAudioSpriteConverter(private val context: android.content.
         outputDirectory.mkdirs()
         val bytesPerFrame = decoded.channelCount * 2
         val totalFrames = decoded.bytes.size / bytesPerFrame
-        val convertedByRange = mutableMapOf<Pair<Long, Long>, File>()
+        val convertedByRange = mutableMapOf<Pair<Double, Double>, File>()
 
         require(decoded.sampleRate > 0)
-        val endMillis = (totalFrames * 1000L + decoded.sampleRate - 1) / decoded.sampleRate
+        val endMillis = totalFrames * 1000.0 / decoded.sampleRate
         var generatedBytes = 0L
-        return slices.filter { it.startMillis in 0 until endMillis && it.durationMillis > 0 }.associate { slice ->
+        return slices.filter { it.startMillis >= 0 && it.startMillis < endMillis && it.durationMillis > 0 }.associate { slice ->
             val range = slice.startMillis to slice.durationMillis
             val file = convertedByRange.getOrPut(range) {
-                val startFrame = (slice.startMillis * decoded.sampleRate / 1_000L)
-                    .coerceIn(0, totalFrames.toLong())
-                    .toInt()
-                val requestedFrames = (slice.durationMillis.coerceAtMost(endMillis) * decoded.sampleRate / 1_000L)
-                    .coerceAtLeast(1)
-                    .toInt()
-                val frameCount = requestedFrames.coerceAtMost(totalFrames - startFrame)
+                // Round shared boundaries together so fractional press/release splits never overlap.
+                val startFrame = (slice.startMillis * decoded.sampleRate / 1000).toInt()
+                val endFrame = ((slice.startMillis + slice.durationMillis) * decoded.sampleRate / 1000).toInt()
+                val frameCount = endFrame.coerceIn(startFrame + 1, totalFrames) - startFrame
                 require(frameCount > 0) { "Audio-sprite range for key ${slice.key} is outside the source audio." }
                 generatedBytes += frameCount.toLong() * bytesPerFrame + 44
                 require(generatedBytes <= MAX_DECODED_BYTES) {

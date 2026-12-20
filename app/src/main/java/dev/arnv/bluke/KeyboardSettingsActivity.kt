@@ -3,7 +3,9 @@
 package dev.arnv.bluke
 
 import dev.arnv.bluke.ui.MenuChevron
-import dev.arnv.bluke.ui.SettingsMenu
+import dev.arnv.bluke.ui.touchpadSpeedSteps
+import dev.arnv.bluke.ui.TrackpadButtonMode
+import dev.arnv.bluke.ui.clickLayout
 
 import androidx.compose.ui.res.stringResource
 import android.content.Intent
@@ -219,6 +221,10 @@ class KeyboardSettingsActivity : BlukeActivity() {
                                             onClick = { dialog = KeyboardDialog.EXTRA_KEYS },
                                         ),
                                         SettingsItemData(
+                                            title = stringResource(R.string.pad_settings),
+                                            onClick = { dialog = KeyboardDialog.TOUCHPAD },
+                                        ),
+                                        SettingsItemData(
                                             title = uiResources.getString(R.string.ui_host_keyboard_layout),
                                             subtitle = if (hostLayout.verified) hostLayout.displayName else uiResources.getString(R.string.ime_experimental, hostLayout.displayName),
                                             onClick = { dialog = KeyboardDialog.HOST_LAYOUT },
@@ -310,6 +316,35 @@ class KeyboardSettingsActivity : BlukeActivity() {
                             },
                             onDismiss = ::closeEditor,
                         )
+                        KeyboardDialog.TOUCHPAD -> SettingsPage(stringResource(R.string.pad_settings), ::closeEditor) {
+                            var speed by remember { mutableFloatStateOf(preferences.getFloat("touchpad_sensitivity", 1.5f)) }
+                            var scroll by remember { mutableFloatStateOf(preferences.getFloat("touchpad_scroll_sensitivity", 1f)) }
+                            var mode by remember { mutableStateOf(preferences.clickLayout()) }
+                            var haptic by remember { mutableStateOf(preferences.getBoolean("touchpad_vibration_enabled", true)) }
+                            val labels = touchpadSpeedSteps.map { "${it}×" }
+                            SettingsCardGroup(items = listOf(
+                                compactChoice(stringResource(R.string.ui_sensitivity), labels,
+                                    touchpadSpeedSteps.indexOf(speed), { index ->
+                                        speed = touchpadSpeedSteps[index]
+                                        preferences.edit { putFloat("touchpad_sensitivity", speed) }
+                                    }),
+                                compactChoice(stringResource(R.string.ui_scroll_speed_title), labels,
+                                    touchpadSpeedSteps.indexOf(scroll), { index ->
+                                        scroll = touchpadSpeedSteps[index]
+                                        preferences.edit { putFloat("touchpad_scroll_sensitivity", scroll) }
+                                    }),
+                                compactChoice(stringResource(R.string.ui_button_mode),
+                                    TrackpadButtonMode.entries.map { stringResource(it.displayName) }, mode.ordinal, { index ->
+                                        mode = TrackpadButtonMode.entries[index]
+                                        preferences.edit { putInt("touchpad_click_layout", index) }
+                                    }),
+                                SettingsItemData(stringResource(R.string.ui_haptics_label), checked = haptic,
+                                    onCheckedChange = {
+                                        haptic = it
+                                        preferences.edit { putBoolean("touchpad_vibration_enabled", it) }
+                                    }),
+                            ))
+                        }
                         KeyboardDialog.EXTRA_KEYS, null -> Unit
                     }
                 }
@@ -318,7 +353,7 @@ class KeyboardSettingsActivity : BlukeActivity() {
     }
 }
 
-internal enum class KeyboardDialog { MODIFIERS, SPACE, TYPING_LAYOUT, CAPS_LOCK, HOST_LAYOUT, UNICODE_ENTRY, EXTRA_KEYS }
+internal enum class KeyboardDialog { MODIFIERS, SPACE, TYPING_LAYOUT, CAPS_LOCK, HOST_LAYOUT, UNICODE_ENTRY, EXTRA_KEYS, TOUCHPAD }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -331,6 +366,24 @@ internal fun ChoiceScreen(
     onDismiss: () -> Unit,
     leading: (@Composable (Int) -> Unit)? = null,
 ) {
+    SettingsPage(title, onDismiss) {
+        if (explanation.isNotEmpty()) Text(explanation, Modifier.padding(horizontal = 24.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        SettingsCardGroup(items = choices.mapIndexed { index, choice ->
+            SettingsItemData(
+                selected = index == selectedIndex,
+                icon = leading?.let { draw -> { draw(index) } },
+                title = choice.substringBefore(" · "),
+                subtitle = choice.substringAfter(" · ", "").ifEmpty { null },
+                action = { RadioButton(selected = index == selectedIndex, onClick = null) },
+                onClick = { onSelect(index) },
+            )
+        })
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SettingsPage(title: String, onDismiss: () -> Unit, body: @Composable () -> Unit) {
     androidx.activity.compose.BackHandler(onBack = onDismiss)
     val behavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(modifier = Modifier.nestedScroll(behavior.nestedScrollConnection), topBar = {
@@ -346,17 +399,7 @@ internal fun ChoiceScreen(
     }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            if (explanation.isNotEmpty()) Text(explanation, Modifier.padding(horizontal = 24.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            SettingsCardGroup(items = choices.mapIndexed { index, choice ->
-                SettingsItemData(
-                    selected = index == selectedIndex,
-                    icon = leading?.let { draw -> { draw(index) } },
-                    title = choice.substringBefore(" · "),
-                    subtitle = choice.substringAfter(" · ", "").ifEmpty { null },
-                    action = { RadioButton(selected = index == selectedIndex, onClick = null) },
-                    onClick = { onSelect(index) },
-                )
-            })
+            body()
         }
     }
 }
@@ -378,18 +421,7 @@ private fun compactChoice(
         action = {
             androidx.compose.foundation.layout.Box {
                 MenuChevron(expanded)
-                SettingsMenu(
-                    expanded = expanded,
-                    onDismissRequest = { expanded = false },
-                ) {
-                    options.forEachIndexed { index, value ->
-                        androidx.compose.material3.DropdownMenuItem(
-                            text = { Text(value) },
-                            trailingIcon = if (selected == index) ({ Icon(Icons.Default.Check, null) }) else null,
-                            onClick = { expanded = false; choose(index) },
-                        )
-                    }
-                }
+                dev.arnv.bluke.ui.ChoiceMenu(expanded, { expanded = false }, options, selected, choose)
             }
         },
     )

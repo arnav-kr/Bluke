@@ -120,6 +120,7 @@ class KeyboardLayoutsActivity : BlukeActivity() {
                                 action = {
                                     val include = stringResource(R.string.ui_include_in_toolbar_cycle) + ", " + stringResource(layout.labelRes)
                                     Checkbox(
+                                        colors = dev.arnv.bluke.ui.cycleColors(active),
                                         modifier = Modifier.semantics { contentDescription = include },
                                         checked = layout.name in cycleSelection,
                                         enabled = layout.name !in cycleSelection || cycleSelection.size > 1,

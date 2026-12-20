@@ -152,7 +152,7 @@ class LicensesActivity : BlukeActivity() {
                                     .fillMaxWidth()
                                     .padding(horizontal = 16.dp),
                                 shape = RoundedCornerShape(24.dp),
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f))
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
                             ) {
                                 Column(modifier = Modifier.padding(24.dp)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -171,9 +171,9 @@ class LicensesActivity : BlukeActivity() {
                                                 text = "Bluke",
                                                 fontWeight = FontWeight.Bold,
                                                 style = MaterialTheme.typography.titleLarge,
-                                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                                                color = MaterialTheme.colorScheme.onSurface
                                             )
-                                            Text(stringResource(R.string.ui_this_application), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f))
+                                            Text(stringResource(R.string.ui_this_application), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
                                     }
                                     
@@ -191,7 +191,7 @@ class LicensesActivity : BlukeActivity() {
                                     Text(
                                         text = uiResources.getString(R.string.ui_this_is_free_software_you_can_redistribute_it_and_or_modify_it_under_the),
                                         style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                                        color = MaterialTheme.colorScheme.onSurface
                                     )
                                     
                                     Spacer(modifier = Modifier.height(24.dp))

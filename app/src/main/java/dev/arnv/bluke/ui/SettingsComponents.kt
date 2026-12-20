@@ -32,6 +32,35 @@ data class SettingsItemData(
     val onClick: (() -> Unit)? = null
 )
 
+@Composable
+internal fun SettingsSwitch(checked: Boolean, enabled: Boolean = true) {
+    val colors = MaterialTheme.colorScheme
+    Switch(
+        checked = checked, enabled = enabled, onCheckedChange = null,
+        colors = SwitchDefaults.colors(
+            checkedTrackColor = colors.primary,
+            checkedThumbColor = colors.onPrimary,
+            checkedIconColor = colors.primary,
+            uncheckedThumbColor = colors.onSurfaceVariant,
+            uncheckedIconColor = colors.surface,
+        ),
+        thumbContent = {
+            Icon(if (checked) Icons.Default.Check else Icons.Default.Close,
+                null, Modifier.size(SwitchDefaults.IconSize))
+        },
+    )
+}
+
+@Composable
+internal fun cycleColors(selected: Boolean): CheckboxColors {
+    val colors = MaterialTheme.colorScheme
+    return if (selected) CheckboxDefaults.colors(
+        checkedColor = colors.onSecondaryContainer,
+        uncheckedColor = colors.onSecondaryContainer,
+        checkmarkColor = colors.secondaryContainer,
+    ) else CheckboxDefaults.colors()
+}
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SettingsCardGroup(
@@ -70,6 +99,11 @@ internal fun SettingsSegment(item: SettingsItemData, index: Int, count: Int) {
         disabledContainerColor = scheme.surfaceContainer,
     ) else ListItemDefaults.segmentedColors(
         containerColor = if (item.navigation) scheme.surfaceContainerLow else scheme.surfaceContainer,
+        selectedContainerColor = scheme.secondaryContainer,
+        selectedContentColor = scheme.onSecondaryContainer,
+        selectedSupportingContentColor = scheme.onSecondaryContainer,
+        selectedLeadingContentColor = scheme.onSecondaryContainer,
+        selectedTrailingContentColor = scheme.onSecondaryContainer,
         leadingContentColor = scheme.onSurfaceVariant,
         trailingContentColor = scheme.onSurfaceVariant,
     )
@@ -106,15 +140,7 @@ internal fun SettingsSegment(item: SettingsItemData, index: Int, count: Int) {
             modifier = row.semantics { role = if (item.action == null) Role.Switch else Role.Checkbox },
             leadingContent = leading, supportingContent = supporting,
             trailingContent = item.action ?: {
-                Switch(
-                    checked = item.checked,
-                    enabled = item.enabled,
-                    onCheckedChange = null,
-                    thumbContent = {
-                        Icon(if (item.checked) Icons.Default.Check else Icons.Default.Close,
-                            null, Modifier.size(SwitchDefaults.IconSize))
-                    },
-                )
+                SettingsSwitch(item.checked, item.enabled)
             },
             content = label,
         )

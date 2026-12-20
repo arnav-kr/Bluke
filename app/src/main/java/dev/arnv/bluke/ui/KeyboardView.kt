@@ -77,7 +77,7 @@ fun KeyboardView(
                 .background(Color(theme.plateArgb), RoundedCornerShape(10.dp))
                 .border(1.5.dp, Color.White.copy(alpha = 0.15f), RoundedCornerShape(10.dp))
                 .padding(platePadding)
-                .pointerInput(baseUnitWidth, allKeys, onKeySelected) {
+                .pointerInput(baseUnitWidth, allKeys, keySensitivity, onKeySelected) {
                     if (onKeySelected != null) {
                         // Only select on release. A drag belongs to the preview scroller.
                         detectTapGestures { pos ->
@@ -90,62 +90,35 @@ fun KeyboardView(
                         return@pointerInput
                     }
                         awaitPointerEventScope {
-                            // Map of PointerId to List of KeyCodes currently being pressed by that pointer
-                            val currentPointers = mutableMapOf<Long, List<Int>>()
-                            
+                            // Compare the union of all fingers. Keep one key down until its last
+                            // finger lifts, without allocating maps and lists for every motion event.
+                            var previous = linkedSetOf<Int>()
+                            var next = linkedSetOf<Int>()
+                            val unit = baseUnitWidth.toPx()
+                            val radius = keySensitivity.dp.toPx()
                             try {
-                            while (true) {
-                                val event = awaitPointerEvent()
-                                val eventChanges = event.changes
-                                
-                                val newPointerStates = mutableMapOf<Long, List<Int>>()
-                                
-                                eventChanges.forEach { change ->
-                                    if (change.pressed) {
+                                while (true) {
+                                    next.clear()
+                                    for (change in awaitPointerEvent().changes) {
+                                        if (!change.pressed) continue
                                         val pos = change.position
-                                        val touchRadius = keySensitivity.dp.toPx()
-                                        
-                                        // Find all keys that intersect the touch radius
-                                        val intersectedKeys = allKeys.filter { key ->
-                                            val keyLeft = baseUnitWidth.toPx() * key.x
-                                            val keyRight = keyLeft + baseUnitWidth.toPx() * key.widthRatio
-                                            val keyTop = baseUnitWidth.toPx() * key.y
-                                            val keyBottom = keyTop + baseUnitWidth.toPx() * key.heightRatio
-                                            
-                                            // Closest point on the rectangle to the touch center
-                                            val closestX = pos.x.coerceIn(keyLeft, keyRight)
-                                            val closestY = pos.y.coerceIn(keyTop, keyBottom)
-                                            
-                                            val dx = pos.x - closestX
-                                            val dy = pos.y - closestY
-                                            
-                                            (dx * dx + dy * dy) <= (touchRadius * touchRadius)
-                                        }.map { it.keyCode }
-                                        
-                                        newPointerStates[change.id.value] = intersectedKeys
+                                        for (key in allKeys) {
+                                            val left = unit * key.x
+                                            val top = unit * key.y
+                                            val dx = pos.x - pos.x.coerceIn(left, left + unit * key.widthRatio)
+                                            val dy = pos.y - pos.y.coerceIn(top, top + unit * key.heightRatio)
+                                            if (dx * dx + dy * dy <= radius * radius) next.add(key.keyCode)
+                                        }
                                         change.consume()
                                     }
+                                    for (code in previous) if (code !in next) dispatch.value(code, false)
+                                    for (code in next) if (code !in previous) dispatch.value(code, true)
+                                    val spare = previous
+                                    previous = next
+                                    next = spare
                                 }
-                                
-                                // Synthesize differences to send onKeyPressChange
-                                val oldAllPressed = currentPointers.values.flatten().toSet()
-                                val newAllPressed = newPointerStates.values.flatten().toSet()
-                                
-                                val newlyPressed = newAllPressed - oldAllPressed
-                                val newlyReleased = oldAllPressed - newAllPressed
-                                
-                                newlyReleased.forEach { keyCode ->
-                                    dispatch.value(keyCode, false)
-                                }
-                                newlyPressed.forEach { keyCode ->
-                                    dispatch.value(keyCode, true)
-                                }
-                                
-                                currentPointers.clear()
-                                currentPointers.putAll(newPointerStates)
-                            }
                             } finally {
-                                currentPointers.values.flatten().toSet().forEach { dispatch.value(it, false) }
+                                previous.forEach { dispatch.value(it, false) }
                             }
                         }
                     }

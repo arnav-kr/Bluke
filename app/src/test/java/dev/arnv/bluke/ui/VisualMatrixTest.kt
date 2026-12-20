@@ -95,6 +95,9 @@ class VisualMatrixTest {
                         "Fidelity", "Content", "Neutral", "Monochrome")
                     for (seed in AccentColors) for (style in styles) {
                         with(palette(seed, style, night, contrast)) {
+                            check(ratio(onSurfaceVariant, surface) >= 4.5) { "$seed $style unchecked" }
+                            check(ratio(onSurface, surface) >= 4.5) { "$seed $style device" }
+                            check(ratio(onErrorContainer, errorContainer) >= 4.5) { "$seed $style error" }
                             check(ratio(onPrimary, primary) >= 4.5) { "$seed $style primary" }
                             check(ratio(primary, surfaceContainer) >= 4.5) { "$seed $style surface" }
                             check(ratio(onPrimaryContainer, primaryContainer) >= 4.5) { "$seed $style container" }
@@ -106,6 +109,53 @@ class VisualMatrixTest {
                     }
                 }
             }
+        }
+    }
+
+    @Test @Config(qualifiers = "en-rUS-w393dp-h852dp-port-mdpi")
+    fun switchesAcrossPalettes() {
+        var mode by mutableIntStateOf(0)
+        ui.setContent {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                for (style in com.materialkolor.PaletteStyle.entries) {
+                    val scheme = palette(AccentColors.first(), style.name, mode > 0, mode == 2)
+                    androidx.compose.material3.MaterialTheme(colorScheme = scheme) {
+                        SettingsSegment(SettingsItemData(style.name, selected = true, onClick = {}, action = {
+                            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                SettingsSwitch(true)
+                                SettingsSwitch(false)
+                                androidx.compose.material3.Checkbox(true, null, colors = cycleColors(true))
+                                androidx.compose.material3.RadioButton(true, null)
+                            }
+                        }), 0, 1)
+                    }
+                }
+            }
+        }
+        for (index in 0..2) {
+            ui.runOnIdle { mode = index }
+            capture("switches-$index")
+        }
+    }
+
+    @Test @Config(qualifiers = "en-rUS-w393dp-h852dp-port-mdpi")
+    fun selectedDevicesAcrossPalettes() {
+        var mode by mutableIntStateOf(0)
+        ui.setContent {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                for (style in com.materialkolor.PaletteStyle.entries) {
+                    val scheme = palette(AccentColors.first(), style.name, mode > 0, mode == 2)
+                    androidx.compose.material3.MaterialTheme(colorScheme = scheme) {
+                        DeviceRow("Laptop · ${style.name}", "00:11:22:33:44:55",
+                            isConnected = true, bondState = android.bluetooth.BluetoothDevice.BOND_BONDED) {}
+                    }
+                }
+            }
+        }
+        for (index in 0..2) {
+            ui.runOnIdle { mode = index }
+            capture("selected-laptop-$index")
         }
     }
 
@@ -527,6 +577,50 @@ class VisualMatrixTest {
     }
 
     @Test @Config(qualifiers = "en-rUS-w412dp-h915dp-port-mdpi")
+    fun mouseButtonsFollowTheirBounds() {
+        val manager = BluetoothKeyboardManager(app)
+        var mode by mutableStateOf(TrackpadButtonMode.THREE_BUTTONS)
+        val reports = mutableListOf<Int>()
+        try {
+            ui.setContent {
+                MyApplicationTheme {
+                    Surface(Modifier.fillMaxSize()) {
+                        TouchGestureLayer(manager, 1f, 1f, mode, {}, false) { mask, _, _, _ ->
+                            reports.add(mask.toInt())
+                        }
+                    }
+                }
+            }
+            capture("mouse-three")
+            for (mask in listOf(1, 4, 2)) {
+                ui.runOnIdle { reports.clear() }
+                ui.onNodeWithTag("mouse_$mask").assertHeightIsEqualTo(52.dp).performTouchInput { click() }
+                ui.runOnIdle { check(reports == listOf(mask, 0)) { reports } }
+            }
+            ui.runOnIdle { reports.clear() }
+            ui.onRoot().performTouchInput {
+                down(0, percentOffset(.16f, .96f))
+                down(1, center)
+                moveTo(1, percentOffset(.65f, .5f))
+                up(1)
+                up(0)
+            }
+            ui.runOnIdle { check(reports.size >= 3 && reports.dropLast(1).all { it == 1 } && reports.last() == 0) { reports } }
+            ui.onNodeWithTag("mouse_1").performTouchInput { down(center) }
+            ui.runOnIdle { check(reports.last() == 1); mode = TrackpadButtonMode.TWO_BUTTONS }
+            ui.onNodeWithTag("mouse_4").assertDoesNotExist()
+            ui.runOnIdle { check(reports.last() == 0) }
+            ui.onRoot().performTouchInput { up() }
+            capture("mouse-two")
+            ui.runOnIdle { mode = TrackpadButtonMode.CLICKPAD }
+            ui.onNodeWithTag("mouse_1").assertDoesNotExist()
+            ui.runOnIdle { reports.clear() }
+            ui.onRoot().performTouchInput { swipe(percentOffset(.1f, .95f), percentOffset(.9f, .95f)) }
+            ui.runOnIdle { check(reports.isNotEmpty() && reports.all { it == 0 }) { reports } }
+        } finally { manager.close() }
+    }
+
+    @Test @Config(qualifiers = "en-rUS-w412dp-h915dp-port-mdpi")
     fun livePad() {
         val manager = BluetoothKeyboardManager(app)
         val sound = dev.arnv.bluke.sound.KeyboardSoundSynthesizer(app)
@@ -584,7 +678,8 @@ class VisualMatrixTest {
                     for (control in listOf("pad_speed", "pad_scroll", "pad_click_layout", "pad_vibration"))
                         ui.onNodeWithTag(control).assertIsDisplayed().activate()
                     ui.runOnIdle { check(prefs.clickLayout() == TrackpadButtonMode.TWO_BUTTONS) }
-                    ui.onNode(isPopup()).performKeyInput { pressKey(androidx.compose.ui.input.key.Key.Back) }
+                    capture("deck-panel")
+                    ui.onNodeWithTag("pad_settings").activate()
                     capture("deck-configured")
                 }
                 val keys = ui.onNodeWithTag("desk_keys").fetchSemanticsNode().boundsInRoot

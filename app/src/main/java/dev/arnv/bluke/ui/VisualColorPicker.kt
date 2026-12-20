@@ -45,6 +45,7 @@ import dev.arnv.bluke.ui.theme.parseOpaqueHexColor
 fun VisualColorPicker(
     label: String,
     color: Int,
+    onValidityChange: (Boolean) -> Unit = {},
     onColorChange: (Int) -> Unit,
 ) {
     val uiResources = androidx.compose.ui.platform.LocalResources.current
@@ -70,7 +71,10 @@ fun VisualColorPicker(
         hsv[0] = hue
         hsv[1] = saturation
         hsv[2] = brightness
-        currentChange(android.graphics.Color.HSVToColor(hsv))
+        val next = android.graphics.Color.HSVToColor(hsv)
+        hexText = formatOpaqueHexColor(next)
+        onValidityChange(true)
+        currentChange(next)
     }
 
     Row(
@@ -144,7 +148,11 @@ fun VisualColorPicker(
         drawMarker(Offset((hue / 360f) * size.width, size.height / 2f))
     }
 
-    TextButton(onClick = { showPreciseInput = !showPreciseInput }) {
+    TextButton(onClick = {
+        showPreciseInput = !showPreciseInput
+        hexText = formatOpaqueHexColor(color)
+        onValidityChange(true)
+    }) {
         Text(if (showPreciseInput) uiResources.getString(R.string.ui_hide_precise_value) else uiResources.getString(R.string.ui_enter_a_precise_hex_value))
     }
     androidx.compose.animation.AnimatedVisibility(showPreciseInput) {
@@ -155,7 +163,9 @@ fun VisualColorPicker(
                     character.isDigit() || character in 'A'..'F' || (index == 0 && character == '#')
                 }.let { filtered -> if (filtered.startsWith('#')) filtered.take(7) else filtered.take(6) }
                 hexText = normalized
-                parseOpaqueHexColor(normalized)?.let(onColorChange)
+                val parsed = parseOpaqueHexColor(normalized)
+                onValidityChange(parsed != null)
+                parsed?.let(onColorChange)
             },
             label = { Text(stringResource(R.string.ui_hex_color)) },
             singleLine = true,

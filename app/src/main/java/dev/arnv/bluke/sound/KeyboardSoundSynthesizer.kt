@@ -15,7 +15,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import kotlin.math.sin
 import kotlin.math.exp
-import kotlin.random.Random
+import java.util.concurrent.atomic.AtomicLong
 
 
 enum class SwitchType(val displayName: String) {
@@ -48,48 +48,30 @@ fun selectedBuiltInSound(preferences: android.content.SharedPreferences): Switch
         ?: SwitchType.CHERRY_MX_BROWN
 
 class KeyboardSoundSynthesizer(private val context: Context) {
-    private data class CustomSoundBank(
-        val packId: String,
-        val packName: String,
-        val pressIds: Map<Int, List<Int>>,
-        val releaseIds: Map<Int, List<Int>>,
-        val defaultPressIds: List<Int>,
-        val defaultReleaseIds: List<Int>,
+    private class Bank(
+        val profile: String, val name: String,
+        val presses: Array<IntArray>, val releases: Array<IntArray>, val samples: Set<Int>,
     )
 
-    private data class BuiltInSoundBank(
-        val generatedPressIds: Map<Int, Int> = emptyMap(),
-        val generatedReleaseIds: Map<Int, Int> = emptyMap(),
-        val loadedPressIds: Map<String, Int> = emptyMap(),
-        val loadedReleaseIds: Map<String, Int> = emptyMap(),
-    ) {
-        fun allSampleIds(): List<Int> =
-            (generatedPressIds.values + generatedReleaseIds.values +
-                loadedPressIds.values + loadedReleaseIds.values).distinct()
-    }
-
-    private var soundPool: SoundPool? = null
+    @Volatile private var bank: Bank? = null
+    @Volatile private var soundPool: SoundPool? = null
+    private val revision = AtomicLong()
+    @Volatile private var requested: String? = null
     private val soundLoader = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "BlukeSoundLoader")
     }
     private val customSoundPacks = CustomSoundPackRepository(context)
     private val preferences = context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
-    @Volatile private var customSoundBank: CustomSoundBank? = null
-    @Volatile private var builtInSoundBank = BuiltInSoundBank()
     private val completedLoadStatuses = ConcurrentHashMap<Int, Int>()
     private val loadWaiters = ConcurrentHashMap<Int, CompletableFuture<Boolean>>()
     @Volatile private var trackLoadStatuses = false
     
-    private var isMuted = false
+    @Volatile private var isMuted = false
     @Volatile private var currentSwitchType = selectedBuiltInSound(preferences)
     private val sampleRate = 44100
-    private val variationsCount = 3 // 3 different press variants to avoid repetitiveness
-    
     init {
         createSoundPool()
-        val selectedPack = customSoundPacks.selectedPack()
-        if (selectedPack == null) recompileSounds(currentSwitchType)
-        else loadCustomSoundPack(selectedPack)
+        reloadSelectedSoundPack()
     }
 
     @Suppress("DEPRECATION")
@@ -111,7 +93,6 @@ class KeyboardSoundSynthesizer(private val context: Context) {
                 completedLoadStatuses[sampleId] = status
                 loadWaiters.remove(sampleId)?.complete(status == 0)
             }
-            Log.d("KeyboardSoundSynth", "Sample loaded: id=$sampleId, status=$status")
         }
 
         soundPool = pool
@@ -122,17 +103,17 @@ class KeyboardSoundSynthesizer(private val context: Context) {
     }
 
     fun changeSwitchType(switchType: SwitchType) {
-        if (currentSwitchType == switchType && customSoundBank == null && customSoundPacks.selectedPackId() == null) return
+        if (currentSwitchType == switchType && customSoundPacks.selectedPackId() == null) return
         customSoundPacks.select(null)
         currentSwitchType = switchType
         preferences.edit { putString(SELECTED_BUILT_IN_SOUND_PREFERENCE, switchType.name) }
-        recompileSounds(switchType)
+        reloadSelectedSoundPack()
     }
 
     fun getCurrentSwitch(): SwitchType = currentSwitchType
 
     fun getCurrentSoundProfileName(): String =
-        customSoundBank?.packName ?: currentSwitchType.displayName
+        bank?.name ?: currentSwitchType.displayName
 
     fun getSelectedSoundProfileName(): String =
         customSoundPacks.selectedPack()?.name ?: currentSwitchType.displayName
@@ -160,21 +141,52 @@ class KeyboardSoundSynthesizer(private val context: Context) {
                 val packId = profileId.removePrefix(CUSTOM_PROFILE_PREFIX)
                 val pack = customSoundPacks.listPacks().firstOrNull { it.id == packId } ?: return
                 customSoundPacks.select(pack.id)
-                loadCustomSoundPack(pack)
+                reloadSelectedSoundPack()
             }
         }
     }
 
+    @Synchronized
     fun reloadSelectedSoundPack() {
-        val preferredBuiltIn = selectedBuiltInSound(preferences)
-        val selectedPack = customSoundPacks.selectedPack()
-        if (selectedPack == null) {
-            if (customSoundBank != null || currentSwitchType != preferredBuiltIn) {
-                currentSwitchType = preferredBuiltIn
-                recompileSounds(currentSwitchType)
+        val pool = soundPool ?: return
+        currentSwitchType = selectedBuiltInSound(preferences)
+        val type = currentSwitchType
+        val packId = customSoundPacks.selectedPackId()
+        val profile = packId?.let(::customSoundProfileId) ?: builtInSoundProfileId(type)
+        if (profile == requested) return
+        requested = profile
+        val ticket = revision.incrementAndGet()
+        if (profile == bank?.profile) return
+        soundLoader.execute {
+            if (revision.get() != ticket) return@execute
+            val pending = mutableSetOf<Int>()
+            try {
+                trackLoadStatuses = true
+                val next = if (packId == null) prepareBuiltIn(type, profile, pending)
+                    else prepareCustom(checkNotNull(customSoundPacks.findPack(packId)), profile, pool, pending)
+                synchronized(this) {
+                    if (revision.get() != ticket) return@execute
+                    val previous = bank
+                    bank = next
+                    pending.removeAll(next.samples)
+                    previous?.samples?.let { pending.addAll(it) }
+                }
+            } catch (error: Exception) {
+                synchronized(this) {
+                    if (revision.get() != ticket) return@execute
+                    requested = null
+                    Log.w("KeyboardSoundSynth", "Unable to prepare selected sound", error)
+                    if (packId != null && customSoundPacks.selectedPackId() == packId) {
+                        customSoundPacks.select(null)
+                        reloadSelectedSoundPack()
+                    }
+                }
+            } finally {
+                trackLoadStatuses = false
+                pending.forEach { if (it > 0) pool.unload(it) }
+                completedLoadStatuses.clear()
+                loadWaiters.clear()
             }
-        } else if (customSoundBank?.packId != selectedPack.id) {
-            loadCustomSoundPack(selectedPack)
         }
     }
 
@@ -189,192 +201,77 @@ class KeyboardSoundSynthesizer(private val context: Context) {
 
     private fun loadAssetsForSwitch(switchType: SwitchType): Pair<Map<String, Int>, Map<String, Int>> {
         val folder = switchType.toFolderName()
-        val pressIds = mutableMapOf<String, Int>()
-        val releaseIds = mutableMapOf<String, Int>()
-        
-        // Load press files
-        val pressKeys = listOf("SPACE", "ENTER", "BACKSPACE")
-        pressKeys.forEach { key ->
-            try {
-                val path = "audio/$folder/press/$key.mp3"
-                context.assets.openFd(path).use { fd ->
-                    soundPool?.let { pool ->
-                        val id = pool.load(fd, 1)
-                        pressIds[key] = id
-                    }
-                }
-            } catch (e: Exception) {
-                Log.w("KeyboardSoundSynth", "Missing press asset for key $key in folder $folder: ${e.message}")
+        val pool = checkNotNull(soundPool)
+        fun samples(action: String): Map<String, Int> {
+            val directory = "audio/$folder/$action"
+            return context.assets.list(directory).orEmpty().filter { it.endsWith(".wav") }.associate { name ->
+                val id = context.assets.openFd("$directory/$name").use { pool.load(it, 1) }
+                name.removeSuffix(".wav") to id
             }
         }
-        
-        // Load press generics
-        for (i in 0 until 5) {
-            try {
-                val path = "audio/$folder/press/GENERIC_R$i.mp3"
-                context.assets.openFd(path).use { fd ->
-                    soundPool?.let { pool ->
-                        val id = pool.load(fd, 1)
-                    pressIds["GENERIC_R$i"] = id
-                    }
-                }
-            } catch (e: Exception) {
-                Log.w("KeyboardSoundSynth", "Missing generic press variation $i in folder $folder: ${e.message}")
-            }
-        }
-        
-        // Load release files
-        val releaseKeys = listOf("SPACE", "ENTER", "BACKSPACE")
-        releaseKeys.forEach { key ->
-            try {
-                val path = "audio/$folder/release/$key.mp3"
-                context.assets.openFd(path).use { fd ->
-                    soundPool?.let { pool ->
-                        val id = pool.load(fd, 1)
-                        releaseIds[key] = id
-                    }
-                }
-            } catch (e: Exception) {
-                Log.w("KeyboardSoundSynth", "Missing release asset for key $key in folder $folder: ${e.message}")
-            }
-        }
-        
-        // Load release generic
-        try {
-            val path = "audio/$folder/release/GENERIC.mp3"
-            context.assets.openFd(path).use { fd ->
-                soundPool?.let { pool ->
-                    val id = pool.load(fd, 1)
-                    releaseIds["GENERIC"] = id
-                }
-            }
-        } catch (e: Exception) {
-            Log.w("KeyboardSoundSynth", "Missing generic release in folder $folder: ${e.message}")
-        }
-        return pressIds to releaseIds
+        return samples("press") to samples("release")
     }
 
-    /**
-     * Synthesizes and loads keyboard sounds into SoundPool in a background thread
-     */
-    private fun recompileSounds(switchType: SwitchType) {
-        soundLoader.execute {
+    // Prepare lookup tables away from input dispatch. Keep the current bank playable
+    // until Android confirms that its replacement has actually decoded.
+    private fun prepareBuiltIn(type: SwitchType, profile: String, pending: MutableSet<Int>): Bank {
+        val (down, up) = loadAssetsForSwitch(type)
+        pending.addAll(down.values)
+        pending.addAll(up.values)
+        val ready = awaitSuccessfulSamples(pending.filter { it > 0 }.toSet()).toMutableSet()
+        fun fallback(press: Boolean): IntArray {
+            val file = File.createTempFile("switch", ".wav", context.cacheDir)
             try {
-                val previousBank = builtInSoundBank
-                soundPool?.let { pool ->
-                    previousBank.allSampleIds().forEach(pool::unload)
-                    customSoundBank?.let { bank ->
-                        (bank.pressIds.values.flatten() + bank.releaseIds.values.flatten() +
-                            bank.defaultPressIds + bank.defaultReleaseIds)
-                            .distinct()
-                            .forEach(pool::unload)
-                    }
-                }
-                customSoundBank = null
-                builtInSoundBank = BuiltInSoundBank()
-                
-                // Load assets first
-                val (loadedPressIds, loadedReleaseIds) = loadAssetsForSwitch(switchType)
-                val generatedPressIds = mutableMapOf<Int, Int>()
-                val generatedReleaseIds = mutableMapOf<Int, Int>()
-                
-                // Create temp files in cache for synthesized sounds or as stand-bys
-                val cacheDir = context.cacheDir
-                
-                // Compile multiple press variations
-                for (varIndex in 0 until variationsCount) {
-                    val pressFile = File(cacheDir, "pb_press_${switchType.name}_$varIndex.wav")
-                    val pressSamples = synthesizeKeystroke(switchType, isPress = true, variation = varIndex)
-                    writeWavFile(pressFile, pressSamples)
-                    
-                    soundPool?.let { pool ->
-                        val id = pool.load(pressFile.absolutePath, 1)
-                        generatedPressIds[varIndex] = id
-                    }
-                }
-                
-                // Compile single release sound
-                val releaseFile = File(cacheDir, "pb_release_${switchType.name}.wav")
-                val releaseSamples = synthesizeKeystroke(switchType, isPress = false)
-                writeWavFile(releaseFile, releaseSamples)
-                
-                soundPool?.let { pool ->
-                    val id = pool.load(releaseFile.absolutePath, 1)
-                    generatedReleaseIds[0] = id
-                }
-
-                builtInSoundBank = BuiltInSoundBank(
-                    generatedPressIds = generatedPressIds,
-                    generatedReleaseIds = generatedReleaseIds,
-                    loadedPressIds = loadedPressIds,
-                    loadedReleaseIds = loadedReleaseIds,
-                )
-                
-                Log.d("KeyboardSoundSynth", "Successfully recompiled switch sounds for: ${switchType.displayName}")
-            } catch (e: Exception) {
-                Log.e("KeyboardSoundSynth", "Failed to compile switch wav files", e)
-            }
+                writeWavFile(file, synthesizeKeystroke(type, press))
+                val id = checkNotNull(soundPool).load(file.absolutePath, 1)
+                pending.add(id)
+                check(id > 0 && id in awaitSuccessfulSamples(setOf(id)))
+                ready.add(id)
+                return intArrayOf(id)
+            } finally { file.delete() }
         }
+        val generic = (0..4).mapNotNull { down["GENERIC_R$it"] }.filter { it in ready }
+        val presses = if (generic.isEmpty()) fallback(true) else generic.toIntArray()
+        val releases = up["GENERIC"]?.takeIf { it in ready }?.let { intArrayOf(it) } ?: fallback(false)
+        fun table(ids: Map<String, Int>, default: IntArray) = Array(257) { code ->
+            val id = ids[getSoundKey(code)]
+            if (id != null && id in ready) intArrayOf(id) else default
+        }
+        return Bank(profile, type.displayName, table(down, presses), table(up, releases), ready)
     }
 
-    private fun loadCustomSoundPack(pack: CustomSoundPack) {
-        soundLoader.execute {
-            try {
-                val pool = soundPool ?: return@execute
-                builtInSoundBank.allSampleIds().forEach(pool::unload)
-                customSoundBank?.let { bank ->
-                    (bank.pressIds.values.flatten() + bank.releaseIds.values.flatten() +
-                        bank.defaultPressIds + bank.defaultReleaseIds)
-                        .distinct()
-                        .forEach(pool::unload)
-                }
-                builtInSoundBank = BuiltInSoundBank()
-
-                val loadedFiles = mutableMapOf<String, Int>()
-                trackLoadStatuses = true
-                fun load(files: List<File>): List<Int> = files.mapNotNull { file ->
-                    val id = loadedFiles.getOrPut(file.absolutePath) {
-                        pool.load(file.absolutePath, 1)
-                    }
-                    id.takeIf { it > 0 }
-                }
-                val rawPressIds = pack.pressFiles.mapValues { (_, files) -> load(files) }
-                val rawReleaseIds = pack.releaseFiles.mapValues { (_, files) -> load(files) }
-                val rawDefaultPressIds = load(pack.defaultPressFiles)
-                val rawDefaultReleaseIds = load(pack.defaultReleaseFiles)
-                val allIds = loadedFiles.values.toSet()
-                val successfulIds = awaitSuccessfulSamples(allIds)
-                trackLoadStatuses = false
-                check(successfulIds.isNotEmpty()) { "Android could not decode any audio in ${pack.name}." }
-                fun successful(ids: List<Int>): List<Int> = ids.filter(successfulIds::contains)
-                val bank = CustomSoundBank(
-                    packId = pack.id,
-                    packName = pack.name,
-                    pressIds = rawPressIds.mapValues { (_, ids) -> successful(ids) },
-                    releaseIds = rawReleaseIds.mapValues { (_, ids) -> successful(ids) },
-                    defaultPressIds = successful(rawDefaultPressIds),
-                    defaultReleaseIds = successful(rawDefaultReleaseIds),
-                )
-                check(bank.defaultPressIds.isNotEmpty() || bank.pressIds.values.any { it.isNotEmpty() }) {
-                    "The custom pack has no decodable key-down sounds."
-                }
-                customSoundBank = bank
-                Log.d("KeyboardSoundSynth", "Loaded custom sound pack: ${pack.name}")
-            } catch (error: Exception) {
-                trackLoadStatuses = false
-                completedLoadStatuses.clear()
-                loadWaiters.clear()
-                customSoundBank = null
-                customSoundPacks.select(null)
-                Log.e("KeyboardSoundSynth", "Failed to load custom sound pack", error)
-                recompileSounds(currentSwitchType)
+    private fun prepareCustom(pack: CustomSoundPack, profile: String, pool: SoundPool, pending: MutableSet<Int>): Bank {
+        val ids = mutableMapOf<File, Int>()
+        fun load(files: List<File>) = files.map { file ->
+            ids.getOrPut(file) { pool.load(file.absolutePath, 1).also { pending.add(it) } }
+        }
+        val presses = pack.pressFiles.mapValues { load(it.value) }
+        val releases = pack.releaseFiles.mapValues { load(it.value) }
+        val defaultDown = load(pack.defaultPressFiles)
+        val defaultUp = load(pack.defaultReleaseFiles)
+        val ready = awaitSuccessfulSamples(pending.filter { it > 0 }.toSet())
+        fun table(mapping: Map<Int, List<Int>>, fallback: List<Int>): Array<IntArray> {
+            val default = fallback.filter { it in ready }.toIntArray()
+            val valid = mapping.mapValues { it.value.filter { id -> id in ready }.toIntArray() }
+            // The phone IME emits generic feedback without a physical key code.
+            val generic = default.takeIf { it.isNotEmpty() } ?: valid[30]?.takeIf { it.isNotEmpty() }
+                ?: valid.toSortedMap().values.firstOrNull { it.isNotEmpty() } ?: default
+            return Array(257) { code ->
+                if (code == 0) generic else valid[mechvibesKeyCodeForHid(code)]?.takeIf { it.isNotEmpty() } ?: default
             }
         }
+        val down = table(presses, defaultDown)
+        check(down[0].isNotEmpty())
+        return Bank(profile, pack.name, down, table(releases, defaultUp), ready)
     }
 
     private fun awaitSuccessfulSamples(sampleIds: Set<Int>): Set<Int> {
-        val deadlineNanos = System.nanoTime() + TimeUnit.SECONDS.toNanos(3)
+        // A sprite can contain over 200 clips. Give large banks time to decode
+        // while keeping the current profile active and the UI thread free.
+        val budgetMs = (sampleIds.size * 100L).coerceIn(3000L, 30000L)
+        val deadlineNanos = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(budgetMs)
         return sampleIds.filterTo(mutableSetOf()) { id ->
+            if (soundPool == null) return@filterTo false
             completedLoadStatuses[id]?.let { status ->
                 completedLoadStatuses.remove(id)
                 return@filterTo status == 0
@@ -397,88 +294,30 @@ class KeyboardSoundSynthesizer(private val context: Context) {
         }
     }
 
-    fun playPress(keyCode: Int = 0) {
-        if (isMuted) return
+    fun playPress(keyCode: Int = 0) { playEdge(keyCode, true) }
 
-        customSoundBank?.let { bank ->
-            val ids = mechvibesKeyCodeForHid(keyCode)?.let(bank.pressIds::get)
-                .orEmpty()
-                .ifEmpty { bank.defaultPressIds }
-            ids.randomOrNull()?.let { id -> soundPool?.play(id, 0.8f, 0.8f, 1, 0, 1.0f) }
-            return
-        }
-        val builtInBank = builtInSoundBank
-        
-        val key = getSoundKey(keyCode)
-        val soundId = if (key == "GENERIC") {
-            val varIdx = Random.nextInt(5)
-            builtInBank.loadedPressIds["GENERIC_R$varIdx"] ?: builtInBank.loadedPressIds["GENERIC_R0"]
-        } else {
-            builtInBank.loadedPressIds[key] ?: builtInBank.loadedPressIds["GENERIC_R0"]
-        }
-        
-        val volume = if (key == "SPACE") 1.0f else 0.8f // Slightly boost space bar volume as it's bigger
-        val pitch = 1.0f
-        
-        soundId?.let { id ->
-            if (id > 0) {
-                val streamId = soundPool?.play(id, volume, volume, 1, 0, pitch) ?: 0
-                if (streamId == 0) {
-                    val fallbackId = builtInBank.loadedPressIds["GENERIC_R0"] ?: builtInBank.generatedPressIds[0]
-                    fallbackId?.let { fid -> soundPool?.play(fid, volume, volume, 1, 0, pitch) }
-                }
-            } else {
-                val fallbackId = builtInBank.generatedPressIds[0]
-                fallbackId?.let { fid -> soundPool?.play(fid, volume, volume, 1, 0, pitch) }
-            }
-        } ?: run {
-            // Fallback to compiled synthesizer sound
-            val randomVarIdx = Random.nextInt(variationsCount)
-            val fallbackId = builtInBank.generatedPressIds[randomVarIdx] ?: builtInBank.generatedPressIds[0]
-            fallbackId?.let { id -> soundPool?.play(id, volume, volume, 1, 0, pitch) }
-        }
+    internal fun playEdge(keyCode: Int, down: Boolean): Boolean {
+        if (isMuted) return false
+        val active = bank ?: return false
+        val choices = (if (down) active.presses else active.releases).getOrNull(keyCode) ?: return false
+        if (choices.isEmpty()) return false
+        val id = if (choices.size == 1) choices[0] else choices.random()
+        val volume = if (keyCode != 0x2c) .8f else if (down) 1f else .9f
+        return (soundPool?.play(id, volume, volume, 1, 0, 1f) ?: 0) != 0
     }
 
-    fun playRelease(keyCode: Int = 0) {
-        if (isMuted) return
+    internal fun readyProfile() = bank?.profile
+    internal fun readySampleCount() = bank?.samples?.size ?: 0
 
-        customSoundBank?.let { bank ->
-            val ids = mechvibesKeyCodeForHid(keyCode)?.let(bank.releaseIds::get)
-                .orEmpty()
-                .ifEmpty { bank.defaultReleaseIds }
-            ids.randomOrNull()?.let { id -> soundPool?.play(id, 0.8f, 0.8f, 1, 0, 1.0f) }
-            return
-        }
-        val builtInBank = builtInSoundBank
-        
-        val key = getSoundKey(keyCode)
-        val soundId = builtInBank.loadedReleaseIds[key] ?: builtInBank.loadedReleaseIds["GENERIC"]
-        
-        val volume = if (key == "SPACE") 0.9f else 0.8f
-        val pitch = 1.0f
-        
-        soundId?.let { id ->
-            if (id > 0) {
-                val streamId = soundPool?.play(id, volume, volume, 1, 0, pitch) ?: 0
-                if (streamId == 0) {
-                    val fallbackId = builtInBank.loadedReleaseIds["GENERIC"] ?: builtInBank.generatedReleaseIds[0]
-                    fallbackId?.let { fid -> soundPool?.play(fid, volume, volume, 1, 0, pitch) }
-                }
-            } else {
-                val fallbackId = builtInBank.generatedReleaseIds[0]
-                fallbackId?.let { fid -> soundPool?.play(fid, volume, volume, 1, 0, pitch) }
-            }
-        } ?: run {
-            // Fallback to compiled synthesizer sound
-            val fallbackId = builtInBank.generatedReleaseIds[0]
-            fallbackId?.let { id -> soundPool?.play(id, volume, volume, 1, 0, pitch) }
-        }
-    }
-
+    @Synchronized
     fun release() {
-        soundLoader.shutdownNow()
-        soundPool?.release()
+        val pool = soundPool ?: return
+        revision.incrementAndGet()
         soundPool = null
+        bank = null
+        loadWaiters.values.forEach { it.complete(false) }
+        soundLoader.execute { pool.release() }
+        soundLoader.shutdown()
     }
 
     /**

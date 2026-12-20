@@ -490,6 +490,8 @@ fun HomeScreen(
 
     // Process local screen-press inputs
     fun handleLocalKeyPress(keyCode: Int, down: Boolean) {
+        // Sound follows the finger, even when a modifier stays latched on the host.
+        soundSynth.playEdge(keyCode, down)
         val isPress = modifierMode.transition(keyCode, down, activePressedKeys) ?: return
         fun consumeModifiers() {
             if (keyCode in 0xe0..0xe7) return
@@ -521,7 +523,6 @@ fun HomeScreen(
                 }
                 layoutCycleSpaceActive = true
                 activePressedKeys.add(keyCode)
-                soundSynth.playPress(keyCode)
                 pendingCharacterLayout = (pendingCharacterLayout ?: characterLayout).next()
                 showLayoutSwitcher = true
                 layoutSwitcherRevision++
@@ -530,7 +531,6 @@ fun HomeScreen(
             if (!isPress && layoutCycleSpaceActive) {
                 layoutCycleSpaceActive = false
                 activePressedKeys.remove(keyCode)
-                soundSynth.playRelease(keyCode)
                 consumeModifiers()
                 applyPendingCharacterLayoutIfReleased()
                 return
@@ -544,11 +544,9 @@ fun HomeScreen(
                 }
                 isFnActive = true
                 activePressedKeys.add(keyCode)
-                soundSynth.playPress(keyCode)
             } else if (!isPress && isFnActive) {
                 isFnActive = false
                 activePressedKeys.remove(keyCode)
-                soundSynth.playRelease(keyCode)
                 if (activeConsumerKey != null) {
                     btManager.sendConsumerControl(null)
                     activeConsumerKey = null
@@ -564,7 +562,6 @@ fun HomeScreen(
             }
             if (fnConsumedKeys.add(keyCode)) {
                 activePressedKeys.add(keyCode)
-                soundSynth.playPress(keyCode)
                 activeConsumerKey = keyCode
                 btManager.sendConsumerControl(fnControl)
             }
@@ -573,7 +570,6 @@ fun HomeScreen(
 
         if (!isPress && fnConsumedKeys.remove(keyCode)) {
             activePressedKeys.remove(keyCode)
-            soundSynth.playRelease(keyCode)
             consumeModifiers()
             if (activeConsumerKey == keyCode) {
                 btManager.sendConsumerControl(null)
@@ -588,7 +584,6 @@ fun HomeScreen(
             }
             if (!activePressedKeys.contains(keyCode)) {
                 activePressedKeys.add(keyCode)
-                soundSynth.playPress(keyCode)
                 btManager.sendKey(keyCode, true)
 
                 // Only toggle status indicators locally if we are disconnected OR in device-controlled mode.
@@ -603,7 +598,6 @@ fun HomeScreen(
             }
         } else {
             activePressedKeys.remove(keyCode)
-            soundSynth.playRelease(keyCode)
             btManager.sendKey(keyCode, false)
             consumeModifiers()
             applyPendingCharacterLayoutIfReleased()

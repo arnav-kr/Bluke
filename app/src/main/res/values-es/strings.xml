@@ -442,7 +442,7 @@
     <string name="ui_a_sound_pack_file_is_too_large">Un archivo de sonido es demasiado grande.</string>
     <string name="ui_the_sound_pack_is_too_large">El paquete es demasiado grande.</string>
     <string name="ui_this_audio_sprite_pack_has_not_been_converted_for_low_latency_playback">Falta convertir el paquete para reproducción de baja latencia.</string>
-    <string name="ui_only_mechvibes_v2_multi_file_packs_are_supported">Solo se admiten paquetes Mechvibes V2 de varios archivos.</string>
+    <string name="keyboard_sound_pack_required">Elige un paquete de teclado Mechvibes V1 o V2.</string>
     <string name="ui_the_pack_does_not_contain_any_playable_key_down_audio_files">No hay sonidos reproducibles de pulsación de tecla.</string>
     <string name="ui_empty_path_in_sound_pack_archive">Ruta vacía en el paquete.</string>
     <string name="ui_invalid_or_excessive_audio_file_range">Intervalo de audio no válido o demasiado largo.</string>
@@ -630,4 +630,5 @@
     <string name="pad_settings">Ajustes del panel táctil</string>
     <string name="pack_help">Cómo usar los sonidos</string>
     <string name="pack_instructions">Descarga un ZIP de Mechvibes e impórtalo sin descomprimirlo.\n\nPulsa el botón de reproducción para escuchar o el nombre para usarlo. Marca los sonidos que quieras en la barra.</string>
+    <string name="reset_theme_color">Restablecer %1$s</string>
 </resources>

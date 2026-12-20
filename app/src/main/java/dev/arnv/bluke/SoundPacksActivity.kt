@@ -402,6 +402,7 @@ private fun SoundProfileChoice(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val include = stringResource(R.string.ui_include_in_toolbar_cycle) + ", " + title
                 Checkbox(
+                    colors = dev.arnv.bluke.ui.cycleColors(selected),
                     modifier = Modifier.semantics { contentDescription = include },
                     checked = includedInCycle,
                     enabled = canRemoveFromCycle,
@@ -428,7 +429,7 @@ private suspend fun SoundPacksActivity.previewSound(choice: SoundChoice) {
         pool.setOnLoadCompleteListener { _, _, status -> ready.complete(status == 0) }
         val id = withContext(Dispatchers.IO) {
             when (choice) {
-                is SoundChoice.BuiltIn -> assets.openFd("audio/${choice.switchType.toFolderName()}/press/GENERIC_R0.mp3")
+                is SoundChoice.BuiltIn -> assets.openFd("audio/${choice.switchType.toFolderName()}/press/GENERIC_R0.wav")
                     .use { pool.load(it, 1) }
                 is SoundChoice.Imported -> {
                     val file = choice.pack.defaultPressFiles.firstOrNull()

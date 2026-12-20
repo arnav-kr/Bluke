@@ -42,6 +42,9 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material.icons.filled.ZoomIn
+import androidx.compose.material.icons.filled.Restore
+import androidx.compose.ui.platform.testTag
+import dev.arnv.bluke.ui.theme.formatOpaqueHexColor
 import androidx.compose.material.icons.filled.ZoomOut
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -396,6 +399,7 @@ private fun KeyboardThemeCard(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val include = stringResource(R.string.ui_include_in_toolbar_cycle) + ", " + theme.name
                 Checkbox(
+                    colors = dev.arnv.bluke.ui.cycleColors(selected),
                     modifier = Modifier.semantics { contentDescription = include },
                     checked = includedInCycle,
                     enabled = canRemoveFromCycle,
@@ -581,8 +585,26 @@ private fun KeyboardThemeEditor(
                     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().animateContentSize()) {
                         val width = if (enlarged) maxOf(maxWidth, 780.dp) else maxWidth
                         val height = if (enlarged) 300.dp else 154.dp
+                        val density = androidx.compose.ui.platform.LocalDensity.current
+                        val viewport = maxWidth
                         val scroll = rememberScrollState()
-                        Box(Modifier.horizontalScroll(scroll).width(width).height(height)) {
+                        LaunchedEffect(enlarged, previewGeometry, viewport) {
+                            val key = selectedKey?.takeIf { enlarged && target == ThemeEditTarget.KEY }
+                            if (key == null || width <= viewport) {
+                                scroll.scrollTo(0)
+                            } else {
+                                val keys = dev.arnv.bluke.ui.KeyboardLayouts.getLayout(
+                                    previewGeometry, KeyboardCharacterLayout.US_QWERTY).flatten()
+                                val columns = keys.maxOf { it.x + it.widthRatio }
+                                val rows = keys.maxOf { it.y + it.heightRatio }
+                                val unit = minOf((width - 24.dp) / columns, (height - 24.dp) / rows)
+                                val offset = (width - viewport) / 2 + unit * (key.x + key.widthRatio / 2 - columns / 2)
+                                scroll.scrollTo(with(density) { offset.coerceIn(0.dp, width - viewport).roundToPx() })
+                            }
+                        }
+                        Box(Modifier.testTag("theme_preview").horizontalScroll(scroll,
+                            reverseScrolling = androidx.compose.ui.platform.LocalLayoutDirection.current ==
+                                androidx.compose.ui.unit.LayoutDirection.Rtl).width(width).height(height)) {
                             KeyboardView(
                                 geometry = previewGeometry,
                                 theme = previewTheme,
@@ -625,7 +647,7 @@ private fun KeyboardThemeEditor(
 
                 androidx.compose.runtime.key(target, selectedKey?.styleId) {
                     if (target == ThemeEditTarget.CASE) {
-                        VisualColorPicker(uiResources.getString(R.string.ui_keyboard_case), caseArgb) { caseArgb = it }
+                        ThemeColorRow(stringResource(R.string.ui_keyboard_case), caseArgb, initialTheme.caseArgb) { caseArgb = it }
                         FilterChip(
                             border = null,
                             colors = chipColors,
@@ -634,14 +656,28 @@ private fun KeyboardThemeEditor(
                             label = { Text(stringResource(R.string.ui_metallic_finish)) },
                         )
                     } else if (target == ThemeEditTarget.PLATE) {
-                        VisualColorPicker(uiResources.getString(R.string.ui_keyboard_background), plateArgb) { plateArgb = it }
+                        ThemeColorRow(stringResource(R.string.ui_keyboard_background), plateArgb, initialTheme.plateArgb) { plateArgb = it }
                     } else if (selectedStyle != null) {
-                        VisualColorPicker(uiResources.getString(R.string.ui_key_color), selectedStyle.backgroundArgb) { color ->
-                            updateTargetStyle { it.copy(backgroundArgb = color) }
+                        val original = when (target) {
+                            ThemeEditTarget.KEY -> selectedKey?.let { initialTheme.keyOverrides[it.styleId] ?: groupStyleFor(it) }
+                            ThemeEditTarget.ALPHA -> initialTheme.alphaStyle
+                            ThemeEditTarget.MODIFIER -> initialTheme.modifierStyle
+                            ThemeEditTarget.ACCENT -> initialTheme.accentStyle
+                            else -> null
+                        } ?: selectedStyle
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            ThemeColorRow(stringResource(R.string.ui_key_color), selectedStyle.backgroundArgb,
+                                original.backgroundArgb, 0, 2) { color -> updateTargetStyle { it.copy(backgroundArgb = color) } }
+                            ThemeColorRow(stringResource(R.string.ui_key_text_color), selectedStyle.legendArgb,
+                                original.legendArgb, 1, 2) { color -> updateTargetStyle { it.copy(legendArgb = color) } }
                         }
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        VisualColorPicker(uiResources.getString(R.string.ui_key_text_color), selectedStyle.legendArgb) { color ->
-                            updateTargetStyle { it.copy(legendArgb = color) }
+                        if (target == ThemeEditTarget.KEY) {
+                            FilledTonalButton(
+                                onClick = { selectedKey?.let { overrides.remove(it.styleId) } },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(stringResource(R.string.ui_reset_this_key_to_its_group))
+                            }
                         }
                         Text(
                             uiResources.getString(R.string.ui_text_size_d, (selectedStyle.legendScale * 100).roundToInt()),
@@ -653,14 +689,6 @@ private fun KeyboardThemeEditor(
                             state = slider,
                             onValueChange = { scale -> updateTargetStyle { it.copy(legendScale = scale) } },
                         )
-                        if (target == ThemeEditTarget.KEY) {
-                            FilledTonalButton(
-                                onClick = { selectedKey?.let { overrides.remove(it.styleId) } },
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Text(stringResource(R.string.ui_reset_this_key_to_its_group))
-                            }
-                        }
                     }
                 }
             }
@@ -726,14 +754,44 @@ private fun <T> EditorMenu(items: List<T>, selected: T, label: @Composable (T) -
             Text(label(selected), Modifier.weight(1f, fill = false))
             MenuChevron(open)
         }
-        SettingsMenu(expanded = open, onDismissRequest = { open = false }) {
-            items.forEach { option ->
-                DropdownMenuItem(
-                    text = { Text(label(option)) },
-                    trailingIcon = if (option == selected) ({ Icon(Icons.Default.Check, null) }) else null,
-                    onClick = { open = false; choose(option) },
-                )
-            }
+        dev.arnv.bluke.ui.ChoiceMenu(open, { open = false }, items.map { label(it) }, items.indexOf(selected)) {
+            choose(items[it])
         }
+    }
+}
+
+@Composable
+private fun ThemeColorRow(
+    label: String, value: Int, original: Int, index: Int = 0, count: Int = 1, change: (Int) -> Unit,
+) {
+    var editing by remember { mutableStateOf(false) }
+    SettingsSegment(SettingsItemData(
+        title = label, subtitle = formatOpaqueHexColor(value),
+        icon = { Box(Modifier.size(32.dp).background(Color(value), CircleShape)) },
+        action = {
+            IconButton(enabled = value != original, onClick = { change(original) }) {
+                Icon(Icons.Default.Restore, stringResource(R.string.reset_theme_color, label))
+            }
+        },
+        onClick = { editing = true },
+    ), index, count)
+    if (editing) {
+        var draft by remember { mutableIntStateOf(value) }
+        var valid by remember { mutableStateOf(true) }
+        AlertDialog(
+            onDismissRequest = { editing = false },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    VisualColorPicker(label, draft, onValidityChange = { valid = it }) { draft = it }
+                }
+            },
+            confirmButton = {
+                Button(enabled = valid, onClick = {
+                    if (draft != value) change(draft)
+                    editing = false
+                }) { Text(stringResource(R.string.ui_done)) }
+            },
+            dismissButton = { TextButton(onClick = { editing = false }) { Text(stringResource(R.string.ui_cancel)) } },
+        )
     }
 }

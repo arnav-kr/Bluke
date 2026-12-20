@@ -21,7 +21,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -33,6 +32,7 @@ import dev.arnv.bluke.ui.SettingsCardGroup
 import dev.arnv.bluke.ui.SettingsItemData
 import dev.arnv.bluke.ui.theme.MyApplicationTheme
 import dev.arnv.bluke.ui.theme.AccentColors
+import dev.arnv.bluke.ui.theme.DefaultPaletteStyle
 import dev.arnv.bluke.ui.theme.getCookieShape
 import kotlinx.coroutines.launch
 
@@ -54,7 +54,7 @@ class LookAndFeelActivity : BlukeActivity() {
             MyApplicationTheme {
                 var dynamicColor by remember { mutableStateOf(sharedPrefs.getBoolean("dynamic_color", isDynamicColorDefault)) }
                 var accentColorIndex by remember { mutableIntStateOf(sharedPrefs.getInt("accent_color_index", 0)) }
-                var paletteStyleState by remember { mutableStateOf(sharedPrefs.getString("palette_style", "Tonal Spot") ?: "Tonal Spot") }
+                var paletteStyleState by remember { mutableStateOf(sharedPrefs.getString("palette_style", DefaultPaletteStyle) ?: DefaultPaletteStyle) }
 
                 var hapticsEnabled by remember { mutableStateOf(sharedPrefs.getBoolean("haptics_enabled", true)) }
                 var keySoundEnabled by remember { mutableStateOf(sharedPrefs.getBoolean("key_sound_enabled", true)) }
@@ -69,233 +69,225 @@ class LookAndFeelActivity : BlukeActivity() {
                     "Content" to R.string.ui_content,
                     "Neutral" to R.string.ui_neutral,
                     "Monochrome" to R.string.ui_monochrome)
-                var chooseStyle by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+                var chooseStyle by androidx.compose.runtime.saveable.rememberSaveable {
+                    mutableStateOf(intent.getBooleanExtra("open_palette", false))
+                }
                 val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
                 val pageScroll = rememberScrollState()
-                dev.arnv.bluke.ui.SettingsPages(chooseStyle, false) { page ->
-                    if (page) {
-                        val seed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && dynamicColor) {
-                            androidx.compose.ui.res.colorResource(android.R.color.system_accent1_500)
-                        } else AccentColors.getOrElse(accentColorIndex) { AccentColors.first() }
-                        val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-                        ChoiceScreen(stringResource(R.string.ui_palette_style), "",
-                            styles.map { stringResource(it.second) },
-                            styles.indexOfFirst { it.first == paletteStyleState }.coerceAtLeast(0),
-                            onSelect = {
-                                paletteStyleState = styles[it].first
-                                sharedPrefs.edit { putString("palette_style", paletteStyleState) }
-                                chooseStyle = false
-                            }, onDismiss = { chooseStyle = false },
-                            leading = { index ->
-                                val colors = remember(seed, index, dark) {
-                                    dev.arnv.bluke.ui.theme.palette(seed, styles[index].first, dark, false)
+                val selectedStyle = styles.indexOfFirst { it.first == paletteStyleState }
+                    .takeIf { it >= 0 } ?: styles.indexOfFirst { it.first == DefaultPaletteStyle }
+                val themeMode by themeModeState
+
+
+                Scaffold(
+                    modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+                    topBar = {
+                        androidx.compose.material3.LargeFlexibleTopAppBar(
+                            title = { Text(stringResource(R.string.ui_look_feel)) },
+                            navigationIcon = {
+                                IconButton(onClick = { finish() }) {
+                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = uiResources.getString(R.string.ui_back))
                                 }
-                                Row(horizontalArrangement = Arrangement.spacedBy((-5).dp)) {
-                                    for (color in listOf(colors.primary, colors.secondary, colors.tertiary)) {
-                                        Box(Modifier.size(20.dp).background(color, CircleShape))
-                                    }
-                                }
-                            })
-                        return@SettingsPages
+                            },
+                            colors = TopAppBarDefaults.topAppBarColors(
+                                containerColor = MaterialTheme.colorScheme.surface,
+                                titleContentColor = MaterialTheme.colorScheme.onSurface
+                            ),
+                            scrollBehavior = scrollBehavior
+                        )
                     }
-                    val themeMode by themeModeState
+                ) { innerPadding ->
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(innerPadding)
+                            .verticalScroll(pageScroll),
+                        verticalArrangement = Arrangement.spacedBy(24.dp)
+                    ) {
+                        Spacer(Modifier.height(8.dp))
 
+                        androidx.compose.animation.AnimatedVisibility(
+                        visible = manual && paletteStyleState != "Monochrome",
+                        enter = androidx.compose.animation.expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) +
+                            androidx.compose.animation.fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()),
+                        exit = androidx.compose.animation.shrinkVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) +
+                            androidx.compose.animation.fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
+                    ) {
+                            val pageCount = (AccentColors.size + 3) / 4
+                            val pagerState = androidx.compose.foundation.pager.rememberPagerState(
+                                initialPage = accentColorIndex.coerceIn(AccentColors.indices) / 4, pageCount = { pageCount })
 
-                    Scaffold(
-                        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-                        topBar = {
-                            androidx.compose.material3.LargeFlexibleTopAppBar(
-                                title = { Text(stringResource(R.string.ui_look_feel)) },
-                                navigationIcon = {
-                                    IconButton(onClick = { finish() }) {
-                                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = uiResources.getString(R.string.ui_back))
-                                    }
-                                },
-                                colors = TopAppBarDefaults.topAppBarColors(
-                                    containerColor = MaterialTheme.colorScheme.surface,
-                                    titleContentColor = MaterialTheme.colorScheme.onSurface
-                                ),
-                                scrollBehavior = scrollBehavior
-                            )
-                        }
-                    ) { innerPadding ->
-                        Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(innerPadding)
-                                .verticalScroll(pageScroll),
-                            verticalArrangement = Arrangement.spacedBy(24.dp)
-                        ) {
-                            Spacer(Modifier.height(8.dp))
-
-                            androidx.compose.animation.AnimatedVisibility(
-                            visible = manual && paletteStyleState != "Monochrome",
-                            enter = androidx.compose.animation.expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) +
-                                androidx.compose.animation.fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()),
-                            exit = androidx.compose.animation.shrinkVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) +
-                                androidx.compose.animation.fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
-                        ) {
-                                val pageCount = (AccentColors.size + 3) / 4
-                                val pagerState = androidx.compose.foundation.pager.rememberPagerState(
-                                    initialPage = accentColorIndex.coerceIn(AccentColors.indices) / 4, pageCount = { pageCount })
-
-                                Column(
-                                    modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally
-                                ) {
-                                    androidx.compose.foundation.pager.HorizontalPager(
-                                        state = pagerState,
-                                        contentPadding = PaddingValues(horizontal = 24.dp),
-                                        pageSpacing = 16.dp
-                                    ) { page ->
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceEvenly
-                                        ) {
-                                            val startIndex = page * 4
-                                            for (i in 0 until 4) {
-                                                val index = startIndex + i
-                                                if (index < AccentColors.size) {
-                                                    val color = AccentColors[index]
-                                                    val isSelected = accentColorIndex == index
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .size(64.dp)
-                                                            .semantics {
-                                                                selected = isSelected
-                                                                contentDescription = uiResources.getString(R.string.ui_hex_color) + " " +
-                                                                    dev.arnv.bluke.ui.theme.formatOpaqueHexColor(color.toArgb())
-                                                            }
-                                                            .clip(CircleShape)
-                                                            .background(color)
-                                                            .clickable {
-                                                                accentColorIndex = index
-                                                                sharedPrefs.edit {
-                                                                    putInt("accent_color_index", index)
-                                                                }
-                                                            },
-                                                        contentAlignment = Alignment.Center
-                                                    ) {
-                                                        if (isSelected) {
-                                                            Surface(
-                                                                shape = CircleShape,
-                                                                color = MaterialTheme.colorScheme.surface,
-                                                                modifier = Modifier.size(32.dp)
-                                                            ) {
-                                                                Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.padding(6.dp), tint = MaterialTheme.colorScheme.onSurface)
-                                                            }
-                                                        }
-                                                    }
-                                                } else {
-                                                    Spacer(modifier = Modifier.size(64.dp))
-                                                }
-                                            }
-                                        }
-                                    }
-
-                                    Spacer(modifier = Modifier.height(16.dp))
-
-                                    val cookieShape7 = getCookieShape(7)
-                                    val pebbleShape = androidx.compose.foundation.shape.RoundedCornerShape(percent = 35)
-                                    val archShapeRound = androidx.compose.foundation.shape.RoundedCornerShape(
-                                        topStart = 16.dp, topEnd = 16.dp, bottomStart = 4.dp, bottomEnd = 4.dp
-                                    )
-                                    val cookieShape5 = getCookieShape(5)
-
-                                    val paginationShapes = listOf(cookieShape7, pebbleShape, archShapeRound, cookieShape5)
-                                    val coroutineScope = rememberCoroutineScope()
-
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                androidx.compose.foundation.pager.HorizontalPager(
+                                    state = pagerState,
+                                    contentPadding = PaddingValues(horizontal = 24.dp),
+                                    pageSpacing = 16.dp
+                                ) { page ->
                                     Row(
-                                        horizontalArrangement = Arrangement.Center,
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier.fillMaxWidth()
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceEvenly
                                     ) {
-                                        repeat(pageCount) { iteration ->
-                                            val isSelected = pagerState.currentPage == iteration
-                                            val color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
-                                            val shape = if (isSelected) {
-                                                paginationShapes.getOrElse(iteration) { cookieShape7 }
-                                            } else {
-                                                CircleShape
-                                            }
-                                            val size = if (isSelected) 14.dp else 10.dp
-                                            Box(
-                                                modifier = Modifier
-                                                    .padding(6.dp)
-                                                    .size(size)
-                                                    .clip(shape)
-                                                    .background(color)
-                                                    .clickable {
-                                                        coroutineScope.launch {
-                                                            pagerState.animateScrollToPage(iteration)
+                                        val startIndex = page * 4
+                                        for (i in 0 until 4) {
+                                            val index = startIndex + i
+                                            if (index < AccentColors.size) {
+                                                val color = AccentColors[index]
+                                                val isSelected = accentColorIndex == index
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(64.dp)
+                                                        .semantics {
+                                                            selected = isSelected
+                                                            contentDescription = uiResources.getString(R.string.ui_hex_color) + " " +
+                                                                dev.arnv.bluke.ui.theme.formatOpaqueHexColor(color.toArgb())
+                                                        }
+                                                        .clip(CircleShape)
+                                                        .background(color)
+                                                        .clickable {
+                                                            accentColorIndex = index
+                                                            sharedPrefs.edit {
+                                                                putInt("accent_color_index", index)
+                                                            }
+                                                        },
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    if (isSelected) {
+                                                        Surface(
+                                                            shape = CircleShape,
+                                                            color = MaterialTheme.colorScheme.surface,
+                                                            modifier = Modifier.size(32.dp)
+                                                        ) {
+                                                            Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.padding(6.dp), tint = MaterialTheme.colorScheme.onSurface)
                                                         }
                                                     }
-                                            )
+                                                }
+                                            } else {
+                                                Spacer(modifier = Modifier.size(64.dp))
+                                            }
                                         }
+                                    }
+                                }
+
+                                Spacer(modifier = Modifier.height(16.dp))
+
+                                val cookieShape7 = getCookieShape(7)
+                                val pebbleShape = androidx.compose.foundation.shape.RoundedCornerShape(percent = 35)
+                                val archShapeRound = androidx.compose.foundation.shape.RoundedCornerShape(
+                                    topStart = 16.dp, topEnd = 16.dp, bottomStart = 4.dp, bottomEnd = 4.dp
+                                )
+                                val cookieShape5 = getCookieShape(5)
+
+                                val paginationShapes = listOf(cookieShape7, pebbleShape, archShapeRound, cookieShape5)
+                                val coroutineScope = rememberCoroutineScope()
+
+                                Row(
+                                    horizontalArrangement = Arrangement.Center,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    repeat(pageCount) { iteration ->
+                                        val isSelected = pagerState.currentPage == iteration
+                                        val color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
+                                        val shape = if (isSelected) {
+                                            paginationShapes.getOrElse(iteration) { cookieShape7 }
+                                        } else {
+                                            CircleShape
+                                        }
+                                        val size = if (isSelected) 14.dp else 10.dp
+                                        Box(
+                                            modifier = Modifier
+                                                .padding(6.dp)
+                                                .size(size)
+                                                .clip(shape)
+                                                .background(color)
+                                                .clickable {
+                                                    coroutineScope.launch {
+                                                        pagerState.animateScrollToPage(iteration)
+                                                    }
+                                                }
+                                        )
                                     }
                                 }
                             }
+                        }
 
-                            SettingsCardGroup(
-                                title = uiResources.getString(R.string.ui_color_palette),
-                                items = listOf(
-                                    SettingsItemData(
-                                        title = uiResources.getString(R.string.ui_dynamic_colors),
-                                        subtitle = uiResources.getString(R.string.ui_automatically_set_the_app_theme_according_to_the_device_wallpaper),
-                                        checked = dynamicColor,
-                                        enabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
-                                        onCheckedChange = {
-                                            dynamicColor = it
-                                            sharedPrefs.edit { putBoolean("dynamic_color", it) }
-                                        }
-                                    ),
-                                    SettingsItemData(
-                                        title = stringResource(R.string.ui_palette_style),
-                                        subtitle = stringResource((styles.firstOrNull { it.first == paletteStyleState } ?: styles.first()).second),
-                                        onClick = { chooseStyle = true }
-                                    )
-                                )
-                            )
-
-                            SettingsCardGroup(
-                                title = uiResources.getString(R.string.ui_additional_settings),
-                                items = listOf(
-                                    SettingsItemData(
-                                        title = uiResources.getString(R.string.ui_dark_theme),
-                                        subtitle = when(themeMode) {
-                                            0 -> uiResources.getString(R.string.ui_system)
-                                            1 -> uiResources.getString(R.string.ui_off)
-                                            else -> uiResources.getString(R.string.ui_on)
-                                        },
-                                        onClick = {
-                                            startActivity(Intent(this@LookAndFeelActivity, DarkThemeActivity::class.java))
-                                        }
-                                    ),
-                                    SettingsItemData(
-                                        title = uiResources.getString(R.string.ui_haptics_and_vibration),
-                                        subtitle = uiResources.getString(R.string.ui_interactive_haptics_for_touch_feedback),
-                                        checked = hapticsEnabled,
-                                        onCheckedChange = {
-                                            hapticsEnabled = it
-                                            sharedPrefs.edit { putBoolean("haptics_enabled", it) }
-                                        }
-                                    ),
-                                    SettingsItemData(
-                                        title = uiResources.getString(R.string.ui_enable_sounds),
-                                        subtitle = uiResources.getString(R.string.ui_play_sound_effect_on_key_press),
-                                        checked = keySoundEnabled,
-                                        onCheckedChange = {
-                                            keySoundEnabled = it
-                                            sharedPrefs.edit {
-                                                putBoolean("key_sound_enabled", it)
-                                                putBoolean("sound_toggle", it)
+                        SettingsCardGroup(
+                            title = uiResources.getString(R.string.ui_color_palette),
+                            items = listOf(
+                                SettingsItemData(
+                                    title = uiResources.getString(R.string.ui_dynamic_colors),
+                                    subtitle = uiResources.getString(R.string.ui_automatically_set_the_app_theme_according_to_the_device_wallpaper),
+                                    checked = dynamicColor,
+                                    enabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
+                                    onCheckedChange = {
+                                        dynamicColor = it
+                                        sharedPrefs.edit { putBoolean("dynamic_color", it) }
+                                    }
+                                ),
+                                SettingsItemData(
+                                    title = stringResource(R.string.ui_palette_style),
+                                    action = {
+                                        Box {
+                                            Row(verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                Text(stringResource(styles[selectedStyle].second),
+                                                    color = MaterialTheme.colorScheme.primary,
+                                                    style = MaterialTheme.typography.labelLarge)
+                                                dev.arnv.bluke.ui.MenuChevron(chooseStyle)
+                                            }
+                                            dev.arnv.bluke.ui.ChoiceMenu(chooseStyle, { chooseStyle = false },
+                                                styles.map { stringResource(it.second) }, selectedStyle) {
+                                                paletteStyleState = styles[it].first
+                                                sharedPrefs.edit { putString("palette_style", paletteStyleState) }
                                             }
                                         }
-                                    )
+                                    },
+                                    onClick = { chooseStyle = true }
                                 )
                             )
-                            Spacer(Modifier.height(32.dp))
-                        }
+                        )
+
+                        SettingsCardGroup(
+                            title = uiResources.getString(R.string.ui_additional_settings),
+                            items = listOf(
+                                SettingsItemData(
+                                    title = uiResources.getString(R.string.ui_dark_theme),
+                                    subtitle = when(themeMode) {
+                                        0 -> uiResources.getString(R.string.ui_system)
+                                        1 -> uiResources.getString(R.string.ui_off)
+                                        else -> uiResources.getString(R.string.ui_on)
+                                    },
+                                    onClick = {
+                                        startActivity(Intent(this@LookAndFeelActivity, DarkThemeActivity::class.java))
+                                    }
+                                ),
+                                SettingsItemData(
+                                    title = uiResources.getString(R.string.ui_haptics_and_vibration),
+                                    subtitle = uiResources.getString(R.string.ui_interactive_haptics_for_touch_feedback),
+                                    checked = hapticsEnabled,
+                                    onCheckedChange = {
+                                        hapticsEnabled = it
+                                        sharedPrefs.edit { putBoolean("haptics_enabled", it) }
+                                    }
+                                ),
+                                SettingsItemData(
+                                    title = uiResources.getString(R.string.ui_enable_sounds),
+                                    subtitle = uiResources.getString(R.string.ui_play_sound_effect_on_key_press),
+                                    checked = keySoundEnabled,
+                                    onCheckedChange = {
+                                        keySoundEnabled = it
+                                        sharedPrefs.edit {
+                                            putBoolean("key_sound_enabled", it)
+                                            putBoolean("sound_toggle", it)
+                                        }
+                                    }
+                                )
+                            )
+                        )
+                        Spacer(Modifier.height(32.dp))
                     }
                 }
             }

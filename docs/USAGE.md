@@ -60,6 +60,7 @@ A smooth pointer surface with multi-touch gestures and optional modifier keys.
   - Two-finger drag: scroll vertically or horizontally.
   - Two-finger tap: right-click.
   - Three-finger tap: middle-click.
+- **Mouse buttons** — Choose Clickpad for the entire surface, or show two or three buttons. Hold a button and move a second finger on the pad to drag.
 - **Modifier Key Strips:** Add a strip of modifier keys (Ctrl, Alt, Shift, Meta) to the **Left**, **Right**, or turn it **Off** from the toolbar. This gives you easy access to shortcuts without covering the touchpad surface.
 - **Pointer & Scroll Speeds:** Adjust pointer and scrolling sensitivity from fine control (0.25x, 0.5x) to high speed (1.5x, 2.0x) from the toolbar.
 
@@ -112,7 +113,7 @@ In **Settings > Keyboard > Modifier keys**, choose to hold Ctrl, Alt, Shift and 
 
 ### Keyboard and touchpad on larger screens
 
-On tablets the keyboard and touchpad share a screen. Use the Touchpad button on the keyboard toolbar to hide or restore the pad. Tap the sliders at the top right of the pad to change pointer speed, scrolling, mouse buttons and vibration. The same menu is available in Phone Keyboard when the pad is visible. They share the standalone touchpad settings.
+On tablets the keyboard and touchpad share a screen. Use the Touchpad button on the keyboard toolbar to hide or restore the pad. Tap the sliders at the top right of the pad to change pointer speed, scrolling, mouse buttons and vibration. The same menu is available in Phone Keyboard when the pad is visible. You can also open **Settings → Keyboard → Phone Keyboard → Touchpad settings**. These controls share the standalone touchpad preferences.
 
 When Android reports a separating fold, Bluke puts the keyboard and pad on opposite sides. A vertical fold places them side by side. A horizontal fold puts the keyboard above the pad. If the device does not report a fold, the layout uses the available window size.
 
@@ -143,20 +144,20 @@ Open the phone icon and choose how to type.
 
 Hover over toolbar buttons for a label. On touchscreens, hold a single-action icon for a hint. Holding a mode, layout, theme or sound selector opens its settings.
 
-Use **Search settings** to find a control by name. Try **Caps Lock** or **Extra keys**. Open a result, then go back to return to the same search. Clear the query to browse all available results.
+Use **Search settings** to find a control by name. Try **Caps Lock**, **pointer speed**, **Mechvibes**, **hex** or a palette name such as **Fidelity**. Open a result, then go back to return to the same search. Clear the query to browse all available results.
 
 ### Personalization
 * **Keyboard Theme Studio:**
   * Use the layout menu to preview another keyboard. Tap the magnifier to enlarge the keys, drag to pan and tap a key to edit it. The preview keeps your active layout unchanged.
   * Choose from built-in theme presets: *Olivia, Dracula, Model M, Mizu, Oblivion, Cafe, Laser, HHKB, 9009, 8008*.
-  * Create custom themes using the visual color picker.
+  * Select a key in the preview, then zoom in to center it. Tap a color to pick a shade or enter a hex value. **Done** applies the color to the preview. Use the reset arrow beside a color to undo that change. **Save** keeps the theme.
   * Customize case color, matte or metallic finish, plate accents, keycap groups, and individual keys.
 * **Key Sound Packs & Mechvibes Import:**
   * Tap Play to hear a sample through media audio. Tap the sound name to select it. The checkbox controls whether it appears in the toolbar cycle.
   * Choose from 12 built-in switch sounds: *Cherry MX Brown, Holy Panda, Alpaca, Turquoise Tealios, Gateron Black Ink, Cherry MX Black, Cherry MX Blue, Kailh Box Navy, Buckling Spring, SKCM Blue Alps, Topre 45g, NovelKeys Cream*.
-  * **Import Mechvibes Packs:** Tap Import to load any standard Mechvibes ZIP sound pack (including audio sprite packs) from your phone's files.
+  * **Import Mechvibes Packs:** Choose a Mechvibes keyboard ZIP. Bluke supports legacy numbered keys and V2 named keys, with one recording or separate files. Mouse-only packs are unsupported. Use one pack per ZIP, up to 16 MiB per file and 64 MiB unpacked.
   * Delete imported packs anytime (built-in switch sounds are permanently available).
-* **Look & Feel:** Choose a palette style using the swatch previews. With dynamic colors on, styles use the system accent. Turn dynamic colors off to pick your own color. High contrast dark mode uses a black background.
+* **Look & Feel:** Content is the default palette. Tap Palette style to choose a different one. With dynamic colors on, styles use the system accent. Turn dynamic colors off to pick your own color. High contrast dark mode uses a black background.
 
 ### Controls & Connection
 * **Quick-Cycle Choices:** Pick which layouts, themes, sounds, and controller modes appear when tapping toolbar buttons.

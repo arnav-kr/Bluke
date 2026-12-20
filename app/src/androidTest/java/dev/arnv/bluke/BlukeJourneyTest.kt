@@ -201,7 +201,107 @@ class BlukeJourneyTest {
         }
     }
 
+    @Test fun editColorAndZoom() {
+        ActivityScenario.launch(KeyboardThemesActivity::class.java).use {
+            await(hasText(app.getString(R.string.ui_create_from_s, "").trim(), substring = true)).performClick()
+            await(text(R.string.ui_theme_name))
+            val key = hasContentDescription("P", ignoreCase = true)
+            await(key).performClick()
+            await(hasContentDescription(app.getString(R.string.preview_in))).performClick()
+            val selected = await(key).assertIsSelected().fetchSemanticsNode().boundsInRoot
+            val viewport = ui.onNodeWithTag("theme_preview").fetchSemanticsNode().boundsInRoot
+            check(viewport.contains(selected.center))
+            captureSettings("SelectedZoomActivity")
+            await(hasContentDescription(app.getString(R.string.preview_out))).performClick()
+            val label = app.getString(R.string.ui_key_color)
+            val color = ui.onNodeWithText(label)
+            val reset = ui.onNodeWithContentDescription(app.getString(R.string.reset_theme_color, label))
+            color.performScrollTo()
+            reset.assertIsNotEnabled()
+            ui.onNodeWithText(app.getString(R.string.ui_key_text_color)).performScrollTo()
+            captureSettings("ColorRowsActivity")
+            color.performClick()
+            await(hasTestTag("color_plane_$label")).performTouchInput { click(center) }
+            captureSettings("PickColorActivity")
+            ui.onNode(hasText(app.getString(R.string.ui_cancel)) and hasAnyAncestor(isDialog())).performClick()
+            reset.assertIsNotEnabled()
+            color.performClick()
+            await(text(R.string.ui_enter_a_precise_hex_value)).performClick()
+            val field = ui.onNode(hasSetTextAction() and hasAnyAncestor(isDialog()))
+            field.performTextReplacement("#032")
+            await(text(R.string.ui_done)).assertIsNotEnabled()
+            field.performTextReplacement("#123456")
+            await(text(R.string.ui_done)).assertIsEnabled().performClick()
+            await(hasText("#123456", ignoreCase = true))
+            reset.assertIsEnabled().performClick()
+            reset.assertIsNotEnabled()
+        }
+    }
+
+    // Optional real pack fixtures are placed in the disposable emulator's cache.
+    private fun checkSoundFixtures() {
+        val dir = java.io.File(app.cacheDir, "pack-fixtures")
+        val archives = checkNotNull(dir.listFiles()).filter { it.extension == "zip" }
+        check(archives.isNotEmpty())
+        val repo = dev.arnv.bluke.sound.CustomSoundPackRepository(app)
+        val original = repo.selectedPackId()
+        try {
+            for (archive in archives.sortedBy { it.name }) {
+                val result = archive.inputStream().use(repo::importZip)
+                check(result is dev.arnv.bluke.sound.SoundPackImportResult.Success) { "${archive.name}: $result" }
+                val pack = result.pack
+                try {
+                    val expected = java.util.zip.ZipFile(archive).use { zip ->
+                        org.json.JSONObject(zip.getInputStream(zip.getEntry("config.json")).bufferedReader().readText())
+                            .getJSONObject("definitions")
+                    }
+                    check(pack.pressFiles.size == expected.length()) { "${archive.name} ${pack.pressFiles.size}" }
+                    val ups = expected.keys().asSequence().count { expected.getJSONObject(it).getJSONArray("timing").length() == 2 }
+                    check(pack.releaseFiles.size == ups)
+                    check((pack.pressFiles.values + pack.releaseFiles.values).flatten().all { it.length() > 44 })
+                    val engine = dev.arnv.bluke.sound.KeyboardSoundSynthesizer(app)
+                    try {
+                        ui.waitUntil(35_000) { engine.readyProfile() == dev.arnv.bluke.sound.customSoundProfileId(pack.id) }
+                        val unique = (pack.pressFiles.values + pack.releaseFiles.values).flatten().distinct().size
+                        check(engine.readySampleCount() == unique) { "${archive.name} loaded ${engine.readySampleCount()} of $unique" }
+                        check(engine.playEdge(0, true))
+                        check(engine.playEdge(4, true))
+                        check(engine.playEdge(4, false) == pack.releaseFiles.containsKey(30)) { archive.name }
+                    } finally { engine.release() }
+                    android.util.Log.i("BlukePackQA", "${archive.name}: ${pack.pressFiles.size} down, $ups up")
+                } finally { repo.deletePack(pack.id) }
+            }
+        } finally { repo.select(original) }
+    }
+
+    private fun measureKeySounds() {
+        val engine = dev.arnv.bluke.sound.KeyboardSoundSynthesizer(app)
+        val original = engine.getCurrentSwitch()
+        val times = mutableListOf<Long>()
+        try {
+            for (type in dev.arnv.bluke.sound.SwitchType.entries) {
+                engine.changeSwitchType(type)
+                ui.waitUntil(10_000) { engine.readyProfile() == dev.arnv.bluke.sound.builtInSoundProfileId(type) }
+                for (code in listOf(4, 0x28, 0x2a, 0x2c, 0xe1, 7, 13, 24)) {
+                    for (down in listOf(true, false)) {
+                        val before = System.nanoTime()
+                        check(engine.playEdge(code, down)) { "$type $code $down" }
+                        times.add(System.nanoTime() - before)
+                        android.os.SystemClock.sleep(20)
+                    }
+                }
+            }
+            times.sort()
+            android.util.Log.i("BlukePackQA", "Dispatch in ns for ${times.size} edges: median ${times[times.size / 2]}, p95 ${times[times.size * 95 / 100]}, max ${times.last()}")
+        } finally {
+            engine.changeSwitchType(original)
+            engine.release()
+        }
+    }
+
     @Test fun previewWithoutSelectingSound() {
+        if (InstrumentationRegistry.getArguments().getString("measureSounds") == "true") return measureKeySounds()
+        if (InstrumentationRegistry.getArguments().getString("checkPacks") == "true") return checkSoundFixtures()
         val prefs = app.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
         ActivityScenario.launch(SoundPacksActivity::class.java).use {
             val sample = dev.arnv.bluke.sound.SwitchType.entries[1].displayName
@@ -228,6 +328,23 @@ class BlukeJourneyTest {
             await(text(R.string.no_settings_found))
             input.performTextReplacement(app.getString(R.string.ui_palette_style))
             await(text(R.string.ui_palette_style) and hasClickAction() and !hasSetTextAction())
+            for ((query, title, destination) in listOf(
+                Triple("Mechvibes", R.string.ui_key_sound_packs, R.string.ui_import_pack),
+                Triple("pointer speed", R.string.pad_settings, R.string.ui_button_mode),
+                Triple(app.getString(R.string.ui_hex_color), R.string.ui_keyboard_themes, R.string.ui_built_in_themes),
+            )) {
+                input.performTextReplacement(query)
+                await(text(title) and hasClickAction() and !hasSetTextAction()).performClick()
+                await(text(destination))
+                await(hasContentDescription(app.getString(R.string.ui_back))).performClick()
+                await(hasSetTextAction() and hasText(query))
+            }
+            input.performTextReplacement(app.getString(R.string.ui_fidelity))
+            await(text(R.string.ui_palette_style) and hasClickAction()).performClick()
+            await(text(R.string.ui_monochrome))
+            androidx.test.espresso.Espresso.pressBack()
+            await(hasContentDescription(app.getString(R.string.ui_back))).performClick()
+            await(hasSetTextAction() and hasText(app.getString(R.string.ui_fidelity)))
             input.performTextReplacement("caps")
             await(text(R.string.ui_caps_lock)).performClick()
             await(text(R.string.ui_host_controlled))

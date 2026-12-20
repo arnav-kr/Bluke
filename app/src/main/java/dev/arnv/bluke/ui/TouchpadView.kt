@@ -36,6 +36,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.*
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
@@ -464,7 +467,7 @@ fun TouchpadView(
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .fillMaxHeight(if (buttonMode != TrackpadButtonMode.CLICKPAD) 0.82f else 1f)
+                                    .fillMaxHeight()
                                     .padding(12.dp)
                             ) {
                                 NumpadLedGrid(onKeyPress = simulateKeyPress, layout = HostLayouts.byId(sharedPrefs.getString(HOST_LAYOUT_PREFERENCE, null)))
@@ -697,6 +700,7 @@ fun TouchGestureLayer(
     buttonMode: TrackpadButtonMode,
     triggerVibration: (Long) -> Unit,
     showNumpadLed: Boolean,
+    sendMouse: (Byte, Byte, Byte, Byte) -> Unit = btManager::sendMouseReport,
 ) {
     // Tracking points and states for reliable swipe gesture translation
     var lastActivePointerId by remember { mutableStateOf<PointerId?>(null) }
@@ -718,7 +722,7 @@ fun TouchGestureLayer(
     val currentVibration by rememberUpdatedState(triggerVibration)
     val tapDrag = remember(btManager, sensitivity, scrollSensitivity, buttonMode, showNumpadLed) {
         TouchpadTapDragGesture(gestureScope,
-            sendButton = { btManager.sendMouseReport(it, 0, 0, 0) },
+            sendButton = { sendMouse(it, 0, 0, 0) },
             vibrate = { currentVibration(it) })
     }
 
@@ -730,12 +734,21 @@ fun TouchGestureLayer(
     var activeTouchPoints by remember { mutableStateOf<List<Offset>>(emptyList()) }
     var touchCount by remember { mutableIntStateOf(0) }
     var activeMouseButton by remember { mutableStateOf<Byte>(0) }
+    val buttons = remember(buttonMode, showNumpadLed) {
+        when {
+            showNumpadLed || buttonMode == TrackpadButtonMode.CLICKPAD -> emptyList()
+            buttonMode == TrackpadButtonMode.TWO_BUTTONS -> listOf(1, 2)
+            else -> listOf(1, 4, 2)
+        }
+    }
+    val hitBoxes = remember(buttons) { mutableMapOf<Int, androidx.compose.ui.geometry.Rect>() }
+    val origin = remember { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
 
     DisposableEffect(btManager, tapDrag) {
         onDispose {
             tapDrag.cancel()
             // Pointer cancellation (mode change, rotation, backgrounding) must never strand a host button down.
-            btManager.sendMouseReport(0, 0, 0, 0)
+            sendMouse(0, 0, 0, 0)
         }
     }
 
@@ -753,13 +766,13 @@ fun TouchGestureLayer(
     val uiResources = androidx.compose.ui.platform.LocalResources.current
     fun clickButton(mask: Byte): Boolean {
         if (isTouchActive || btManager.inputEpoch() == null) return false
-        btManager.sendMouseReport(mask, 0, 0, 0)
-        btManager.sendMouseReport(0, 0, 0, 0)
+        sendMouse(mask, 0, 0, 0)
+        sendMouse(0, 0, 0, 0)
         return true
     }
     fun moveAction(label: Int, dx: Byte, dy: Byte) = CustomAccessibilityAction(uiResources.getString(label)) {
         if (isTouchActive || btManager.inputEpoch() == null) false else {
-            btManager.sendMouseReport(0, dx, dy, 0)
+            sendMouse(0, dx, dy, 0)
             true
         }
     }
@@ -775,13 +788,37 @@ fun TouchGestureLayer(
                     moveAction(R.string.ui_up, 0, -16), moveAction(R.string.ui_down, 0, 16),
                 )
             })
+            .onGloballyPositioned { origin.value = it }
             .pointerInput(sensitivity, scrollSensitivity, buttonMode, showNumpadLed) {
+                val held = mutableMapOf<PointerId, Int>()
                 val tapSlopPx = TouchpadGesturePolicy.TAP_SLOP_DP.dp.toPx()
                 try {
                 awaitPointerEventScope {
                     while (true) {
-                        val event = awaitPointerEvent()
-                        val changes = event.changes
+                        // Read physical presses before Button's tap recognizer. Accessibility and
+                        // keyboard activation still use onClick. A held pointer owns its button
+                        // until lift even if it slides away or a second finger moves the cursor.
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        val changes = if (buttons.isEmpty()) event.changes else event.changes.filterNot { change ->
+                            if (change.changedToDown()) {
+                                val point = change.position + (origin.value?.positionInRoot() ?: Offset.Zero)
+                                hitBoxes.entries.firstOrNull { point in it.value }?.let {
+                                    tapDrag.cancel()
+                                    held[change.id] = it.key
+                                    buttonGesture = true
+                                }
+                            }
+                            if (change.id !in held) return@filterNot false
+                            change.consume()
+                            if (!change.pressed) held.remove(change.id)
+                            val mask = held.values.fold(0) { bits, bit -> bits or bit }.toByte()
+                            if (mask != activeMouseButton) {
+                                activeMouseButton = mask
+                                sendMouse(mask, 0, 0, 0)
+                                currentVibration(if (change.pressed) 25 else 15)
+                            }
+                            true
+                        }
 
                         if (showNumpadLed) {
                             isTouchActive = false
@@ -804,7 +841,7 @@ fun TouchGestureLayer(
                             if (change.pressed && !change.previousPressed) {
                                 pointerDownInfo[change.id] = change.uptimeMillis to change.position
                                 
-                                if (pointerDownInfo.size == 1) {
+                                if (pointerDownInfo.size == 1 && !buttonGesture) {
                                     tapDrag.down(change.uptimeMillis, change.position.x, change.position.y)
                                 } else {
                                     tapDrag.cancel()
@@ -812,15 +849,10 @@ fun TouchGestureLayer(
                             }
                         }
 
-                        // A finger holding the button strip owns the button. A second
-                        // finger moves the pointer independently during that drag.
-                        val dragPointer = if (downCount == 2 && activeMouseButton.toInt() != 0)
-                            pressedChanges.firstOrNull { (pointerDownInfo[it.id]?.second?.y ?: size.height.toFloat()) <= size.height * 0.82f }
-                        else null
-                        if (downCount == 1 || dragPointer != null) {
+                        if (downCount == 1) {
                             isTwoFingerActive = false
                             accumulatedScrollY = 0f
-                            val pointer = dragPointer ?: pressedChanges.first()
+                            val pointer = pressedChanges.first()
                             
                             if (lastActivePointerId != pointer.id || !pointer.previousPressed) {
                                 lastActivePointerId = pointer.id
@@ -839,9 +871,9 @@ fun TouchGestureLayer(
 
                                     if (sendX != 0 || sendY != 0) {
                                         if (tapDrag.move()) {
-                                            btManager.sendMouseReport(1, sendX.toByte(), sendY.toByte(), 0)
+                                            sendMouse(1, sendX.toByte(), sendY.toByte(), 0)
                                         } else {
-                                            btManager.sendMouseReport(activeMouseButton, sendX.toByte(), sendY.toByte(), 0)
+                                            sendMouse(activeMouseButton, sendX.toByte(), sendY.toByte(), 0)
                                         }
                                         accumulatedX -= sendX
                                         accumulatedY -= sendY
@@ -851,33 +883,6 @@ fun TouchGestureLayer(
 
                                 lastPointX = pointer.position.x
                                 lastPointY = pointer.position.y
-                            }
-
-                            if (!pointer.previousPressed && dragPointer == null) {
-                                val touchYVal = pointer.position.y
-                                val touchXVal = pointer.position.x
-                                val height = size.height
-                                val width = size.width
-
-                                if (touchYVal > height * 0.82f && !tapDrag.isArmed) {
-                                    triggerVibration(25)
-                                    val btnMask = when (buttonMode) {
-                                        TrackpadButtonMode.TWO_BUTTONS -> {
-                                            if (touchXVal < width / 2f) 1 else 2
-                                        }
-                                        TrackpadButtonMode.THREE_BUTTONS -> {
-                                            when {
-                                                touchXVal < width * 0.35f -> 1
-                                                touchXVal < width * 0.65f -> 4
-                                                else -> 2
-                                            }
-                                        }
-                                        TrackpadButtonMode.CLICKPAD -> 1
-                                    }
-                                    buttonGesture = true
-                                    activeMouseButton = btnMask.toByte()
-                                    btManager.sendMouseReport(btnMask.toByte(), 0, 0, 0)
-                                }
                             }
 
                         } else if (downCount == 2) {
@@ -894,7 +899,7 @@ fun TouchGestureLayer(
                                     if (now - lastReportTime >= 10L) {
                                         val sendScroll = accumulatedScrollY.roundToInt().coerceIn(-127, 127)
                                         if (sendScroll != 0) {
-                                            btManager.sendMouseReport(activeMouseButton, 0, 0, sendScroll.toByte())
+                                            sendMouse(activeMouseButton, 0, 0, sendScroll.toByte())
                                             accumulatedScrollY -= sendScroll
                                             lastReportTime = now
                                         }
@@ -911,14 +916,14 @@ fun TouchGestureLayer(
                             if (sendX != 0 || sendY != 0) {
                                 // Flushing a sub-frame remainder on lift cannot start a drag.
                                 if (tapDrag.dragging) {
-                                    btManager.sendMouseReport(1, sendX.toByte(), sendY.toByte(), 0)
+                                    sendMouse(1, sendX.toByte(), sendY.toByte(), 0)
                                 } else {
-                                    btManager.sendMouseReport(activeMouseButton, sendX.toByte(), sendY.toByte(), 0)
+                                    sendMouse(activeMouseButton, sendX.toByte(), sendY.toByte(), 0)
                                 }
                             }
                             val sendScroll = accumulatedScrollY.roundToInt().coerceIn(-127, 127)
                             if (sendScroll != 0) {
-                                btManager.sendMouseReport(activeMouseButton, 0, 0, sendScroll.toByte())
+                                sendMouse(activeMouseButton, 0, 0, sendScroll.toByte())
                             }
                             accumulatedX = 0f
                             accumulatedY = 0f
@@ -932,38 +937,29 @@ fun TouchGestureLayer(
                                 if (tapDrag.release()) {
                                     activeMouseButton = 0
                                 } else if (downInfo != null) {
-                                    val height = size.height
-                                    val touchYStart = downInfo.second.y
-                                    if (touchYStart > height * 0.82f) {
-                                        // Started in button partition, release button
-                                        activeMouseButton = 0
-                                        btManager.sendMouseReport(0, 0, 0, 0)
-                                        triggerVibration(15)
-                                    } else {
-                                        val duration = change.uptimeMillis - downInfo.first
-                                        val dx = change.position.x - downInfo.second.x
-                                        val dy = change.position.y - downInfo.second.y
-                                        val distanceSq = dx * dx + dy * dy
-                                        
-                                        if (TouchpadGesturePolicy.isTap(
-                                            durationMillis = duration,
-                                            distanceSquaredPx = distanceSq,
-                                            tapSlopPx = tapSlopPx,
-                                        )) {
-                                            if (downCount == 0 && !buttonGesture) {
-                                                triggerVibration(20)
-                                                
-                                                val clickButton = if (maxPointersInTap >= 3) 4 else if (maxPointersInTap == 2) 2 else 1
-                                                
-                                                if (clickButton == 1) {
-                                                    // Match main: defer the click so tap-then-drag holds a
-                                                    // single press instead of starting with a double-click.
-                                                    tapDrag.queueClick(change.uptimeMillis, change.position.x, change.position.y)
-                                                } else {
-                                                    // Multi-finger click (Right/Middle click): send immediately
-                                                    btManager.sendMouseReport(clickButton.toByte(), 0, 0, 0)
-                                                    btManager.sendMouseReport(0, 0, 0, 0)
-                                                }
+                                    val duration = change.uptimeMillis - downInfo.first
+                                    val dx = change.position.x - downInfo.second.x
+                                    val dy = change.position.y - downInfo.second.y
+                                    val distanceSq = dx * dx + dy * dy
+
+                                    if (TouchpadGesturePolicy.isTap(
+                                        durationMillis = duration,
+                                        distanceSquaredPx = distanceSq,
+                                        tapSlopPx = tapSlopPx,
+                                    )) {
+                                        if (downCount == 0 && !buttonGesture) {
+                                            triggerVibration(20)
+
+                                            val clickButton = if (maxPointersInTap >= 3) 4 else if (maxPointersInTap == 2) 2 else 1
+
+                                            if (clickButton == 1) {
+                                                // Match main: defer the click so tap-then-drag holds a
+                                                // single press instead of starting with a double-click.
+                                                tapDrag.queueClick(change.uptimeMillis, change.position.x, change.position.y)
+                                            } else {
+                                                // Multi-finger click (Right/Middle click): send immediately
+                                                sendMouse(clickButton.toByte(), 0, 0, 0)
+                                                sendMouse(0, 0, 0, 0)
                                             }
                                         }
                                     }
@@ -971,7 +967,7 @@ fun TouchGestureLayer(
                             }
                         }
 
-                        if (downCount == 0) {
+                        if (downCount == 0 && held.isEmpty()) {
                             maxPointersInTap = 0
                             buttonGesture = false
                         }
@@ -981,7 +977,7 @@ fun TouchGestureLayer(
                     // A cancelled pointer handler may remain composed (for example after
                     // changing sensitivity). Never leave a delayed click or held button behind.
                     tapDrag.cancel()
-                    btManager.sendMouseReport(0, 0, 0, 0)
+                    sendMouse(0, 0, 0, 0)
                     activeMouseButton = 0
                     pointerDownInfo.clear()
                     lastActivePointerId = null
@@ -997,75 +993,31 @@ fun TouchGestureLayer(
                 }
             }
     ) {
-        // Draw the bottom boundaries as subtle hints for clicking
-        Box(
-            modifier = Modifier.fillMaxSize()
-        ) {
-            if (buttonMode != TrackpadButtonMode.CLICKPAD) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .fillMaxHeight(0.18f)
-                        .align(Alignment.BottomCenter)
-                ) {
-                    when (buttonMode) {
-                        TrackpadButtonMode.TWO_BUTTONS -> {
-                            Row(modifier = Modifier.fillMaxSize()) {
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .fillMaxHeight(),
-                                    contentAlignment = Alignment.Center
-                                ) {}
-                                Box(
-                                    modifier = Modifier
-                                        .width(1.dp)
-                                        .fillMaxHeight()
-                                        .background(Color.White.copy(alpha = 0.15f))
-                                )
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .fillMaxHeight(),
-                                    contentAlignment = Alignment.Center
-                                ) {}
-                            }
-                        }
-                        TrackpadButtonMode.THREE_BUTTONS -> {
-                            Row(modifier = Modifier.fillMaxSize()) {
-                                Box(
-                                    modifier = Modifier
-                                        .weight(0.35f)
-                                        .fillMaxHeight(),
-                                    contentAlignment = Alignment.Center
-                                ) {}
-                                Box(
-                                    modifier = Modifier
-                                        .width(1.dp)
-                                        .fillMaxHeight()
-                                        .background(Color.White.copy(alpha = 0.15f))
-                                )
-                                Box(
-                                    modifier = Modifier
-                                        .weight(0.3f)
-                                        .fillMaxHeight(),
-                                    contentAlignment = Alignment.Center
-                                ) {}
-                                Box(
-                                    modifier = Modifier
-                                        .width(1.dp)
-                                        .fillMaxHeight()
-                                        .background(Color.White.copy(alpha = 0.15f))
-                                )
-                                Box(
-                                    modifier = Modifier
-                                        .weight(0.35f)
-                                        .fillMaxHeight(),
-                                    contentAlignment = Alignment.Center
-                                ) {}
-                            }
-                        }
-                        else -> {}
+        if (buttons.isNotEmpty()) {
+            Row(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 8.dp).height(52.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                for (mask in buttons) {
+                    val label = uiResources.getString(when (mask) {
+                        1 -> R.string.ui_left_mouse_button
+                        2 -> R.string.ui_right_mouse_button
+                        else -> R.string.ui_middle_mouse_button
+                    })
+                    val pressed = activeMouseButton.toInt() and mask != 0
+                    FilledTonalButton(
+                        onClick = { clickButton(mask.toByte()) },
+                        modifier = Modifier.weight(1f).fillMaxHeight().testTag("mouse_$mask")
+                            .onGloballyPositioned { hitBoxes[mask] = it.boundsInRoot() }
+                            .semantics { contentDescription = label },
+                        contentPadding = PaddingValues(4.dp),
+                        shape = MaterialTheme.shapes.large,
+                        colors = if (pressed) ButtonDefaults.buttonColors() else ButtonDefaults.filledTonalButtonColors(),
+                    ) {
+                        if (mask == 4) Icon(Icons.Default.Mouse, null)
+                        else Text(uiResources.getString(if (mask == 1) R.string.ui_left else R.string.ui_right),
+                            maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     }
                 }
             }

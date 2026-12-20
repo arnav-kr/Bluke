@@ -13,9 +13,11 @@ import androidx.compose.ui.platform.LocalContext
 import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamicColorScheme
 
+internal const val DefaultPaletteStyle = "Content"
+
 internal fun palette(seed: Color, style: String, dark: Boolean, black: Boolean): androidx.compose.material3.ColorScheme {
     val name = style.replace(" ", "")
-    val variant = PaletteStyle.entries.firstOrNull { it.name == name } ?: PaletteStyle.TonalSpot
+    val variant = PaletteStyle.entries.firstOrNull { it.name == name } ?: PaletteStyle.Content
     val scheme = dynamicColorScheme(seedColor = seed, isDark = dark, style = variant)
     return if (dark && black) scheme.copy(surface = Color.Black, background = Color.Black) else scheme
 }
@@ -44,7 +46,7 @@ fun MyApplicationTheme(
       androidx.compose.runtime.mutableStateOf(sharedPrefs.getBoolean("high_contrast_mode", false))
   }
   var paletteStyle by androidx.compose.runtime.remember {
-      androidx.compose.runtime.mutableStateOf(sharedPrefs.getString("palette_style", "Tonal Spot") ?: "Tonal Spot")
+      androidx.compose.runtime.mutableStateOf(sharedPrefs.getString("palette_style", DefaultPaletteStyle) ?: DefaultPaletteStyle)
   }
   
   // Listen for changes
@@ -55,7 +57,7 @@ fun MyApplicationTheme(
               "accent_color_index" -> accentColorIndex = prefs.getInt("accent_color_index", 0)
               "theme_mode" -> themeMode = prefs.getInt("theme_mode", 0)
               "high_contrast_mode" -> highContrastMode = prefs.getBoolean("high_contrast_mode", false)
-              "palette_style" -> paletteStyle = prefs.getString("palette_style", "Tonal Spot") ?: "Tonal Spot"
+              "palette_style" -> paletteStyle = prefs.getString("palette_style", DefaultPaletteStyle) ?: DefaultPaletteStyle
           }
       }
       sharedPrefs.registerOnSharedPreferenceChangeListener(listener)

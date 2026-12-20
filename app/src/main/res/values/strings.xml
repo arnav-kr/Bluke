@@ -458,7 +458,7 @@
     <string name="ui_a_sound_pack_file_is_too_large">A sound pack file is too large.</string>
     <string name="ui_the_sound_pack_is_too_large">The sound pack is too large.</string>
     <string name="ui_this_audio_sprite_pack_has_not_been_converted_for_low_latency_playback">This audio-sprite pack has not been converted for low-latency playback.</string>
-    <string name="ui_only_mechvibes_v2_multi_file_packs_are_supported">Only Mechvibes V2 multi-file packs are supported.</string>
+    <string name="keyboard_sound_pack_required">Choose a Mechvibes V1 or V2 keyboard pack.</string>
     <string name="ui_the_pack_does_not_contain_any_playable_key_down_audio_files">The pack does not contain any playable key-down audio files.</string>
     <string name="ui_empty_path_in_sound_pack_archive">Empty path in sound pack archive.</string>
     <string name="ui_invalid_or_excessive_audio_file_range">Invalid or excessive audio-file range.</string>
@@ -625,4 +625,5 @@
     <string name="pad_settings">Touchpad settings</string>
     <string name="pack_help">Using sound packs</string>
     <string name="pack_instructions">Download a Mechvibes ZIP, then choose Import pack. Leave the ZIP unopened.\n\nTap Play to listen or tap a name to use it. Check the sounds you want in the toolbar.</string>
+    <string name="reset_theme_color">Reset %1$s</string>
 </resources>

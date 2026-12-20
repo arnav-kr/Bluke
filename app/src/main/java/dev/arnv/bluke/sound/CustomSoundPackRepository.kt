@@ -97,10 +97,13 @@ internal class CustomSoundPackRepository(
             staging.mkdirs()
             extractZip(input, staging)
             val configFile = staging.walkTopDown()
-                .firstOrNull { it.isFile && it.name.equals("config.json", ignoreCase = true) }
+                .firstOrNull { it.isFile && it.name.equals("config.json", ignoreCase = true) &&
+                    "__MACOSX" !in it.relativeTo(staging).invariantSeparatorsPath.split('/') }
                 ?: return SoundPackImportResult.Failure(context.getString(R.string.ui_the_archive_does_not_contain_a_config_json_file))
                     .also { staging.deleteRecursively() }
             val root = configFile.parentFile ?: staging
+            val canonicalConfig = File(root, "config.json")
+            if (configFile != canonicalConfig) check(configFile.renameTo(canonicalConfig))
             val parsed = preparePack(root)
             synchronized(installLock) {
                 findPack(parsed.id)?.let { existing ->
@@ -146,10 +149,70 @@ internal class CustomSoundPackRepository(
         val configFile = File(root, "config.json")
         require(configFile.isFile) { context.getString(R.string.ui_the_sound_pack_config_json_must_be_at_the_pack_root) }
         val config = JSONObject(configFile.readText())
-        if (config.optString("key_define_type") == "single") {
-            convertAudioSpritePack(root, configFile, config)
+        val definitions = config.optJSONObject("definitions") ?: config.optJSONObject("defs")
+        if (definitions != null) {
+            convertNamedPack(root, configFile, config, definitions)
+        } else {
+            val legacy = config.optJSONObject("defines")
+            val sprite = legacy?.keys()?.asSequence()?.any { legacy.optJSONArray(it) != null } == true
+            val type = config.optString("key_define_type").lowercase().ifEmpty { if (sprite) "single" else "multi" }
+            if (type == "single") convertAudioSpritePack(root, configFile, config)
+            else if (type == "multi") configFile.writeText(config.put("key_define_type", type).toString())
         }
         return parsePack(root)
+    }
+
+    // V2 uses W3C key names and end times. Legacy defines use scan codes and durations.
+    private fun convertNamedPack(root: File, file: File, config: JSONObject, definitions: JSONObject) {
+        val method = config.optString("definition_method", "single").lowercase()
+        require(method in setOf("single", "multi") && config.optInt("config_version", 2) <= 2 &&
+            !config.optString("soundpack_type").equals("mouse", true)) {
+            context.getString(R.string.keyboard_sound_pack_required)
+        }
+        val sources = linkedMapOf<File, MutableList<AudioSpriteSlice>>()
+        for (name in definitions.keys()) {
+            val key = namedSoundKeys[name] ?: continue
+            val definition = definitions.optJSONObject(name) ?: continue
+            val own = if (method == "multi") definition.optString("audio_file") else ""
+            val path = own.ifBlank { config.optString("audio_file") }
+            val source = resolveAudioPattern(root, path).singleOrNull()?.canonicalFile ?: continue
+            val timing = definition.optJSONArray("timing")
+            val clips = mutableListOf<AudioSpriteSlice>()
+            if (timing == null && !definition.has("timing") && method == "multi") {
+                clips.add(AudioSpriteSlice(key.toString(), 0.0, Double.MAX_VALUE))
+            } else if (timing != null && timing.length() in 1..2) {
+                for (index in 0 until timing.length()) {
+                    val pair = timing.optJSONArray(index) ?: break
+                    val start = pair.optDouble(0)
+                    val end = pair.optDouble(1)
+                    if (!start.isFinite() || !end.isFinite() || start < 0 || end <= start) break
+                    clips.add(AudioSpriteSlice(if (index == 0) "$key" else "$key-up", start, end - start))
+                }
+            }
+            if (clips.isNotEmpty()) sources.getOrPut(source) { mutableListOf() }.addAll(clips)
+        }
+        val converted = JSONObject()
+        var total = 0L
+        for ((index, entry) in sources.entries.withIndex()) {
+            val destination = File(root, ".bluke-samples/$index")
+            val files = try {
+                audioSpriteConverter.convert(entry.key, destination, entry.value)
+            } catch (error: Exception) {
+                if (sources.size == 1) throw error
+                destination.deleteRecursively()
+                continue
+            }
+            total += files.values.distinct().sumOf { it.length() }
+            require(total <= MAX_UNCOMPRESSED_BYTES) { context.getString(R.string.ui_the_sound_pack_is_too_large) }
+            for ((key, output) in files) {
+                if (key.endsWith("-up") && key.removeSuffix("-up") !in files) continue
+                converted.put(key, output.relativeTo(root).invariantSeparatorsPath)
+            }
+        }
+        require(converted.length() > 0) { context.getString(R.string.ui_no_audio_sprite_samples_could_be_converted) }
+        File(root, "config.original.json").writeText(config.toString())
+        config.put("key_define_type", "multi").put("defines", converted).put("sound", "").put("soundup", "")
+        file.writeText(config.toString())
     }
 
     private fun convertAudioSpritePack(root: File, configFile: File, config: JSONObject) {
@@ -162,8 +225,8 @@ internal class CustomSoundPackRepository(
             if (range.length() < 2) return@mapNotNull null
             AudioSpriteSlice(
                 key = key,
-                startMillis = range.optLong(0, -1),
-                durationMillis = range.optLong(1, -1),
+                startMillis = range.optDouble(0, -1.0),
+                durationMillis = range.optDouble(1, -1.0),
             ).takeIf { it.startMillis >= 0 && it.durationMillis > 0 }
         }.toList()
         require(slices.isNotEmpty()) { context.getString(R.string.ui_the_audio_sprite_pack_has_no_valid_key_ranges) }
@@ -233,7 +296,7 @@ internal class CustomSoundPackRepository(
                 context.getString(R.string.ui_this_audio_sprite_pack_has_not_been_converted_for_low_latency_playback)
             )
         }
-        require(type == "multi") { context.getString(R.string.ui_only_mechvibes_v2_multi_file_packs_are_supported) }
+        require(type == "multi") { context.getString(R.string.keyboard_sound_pack_required) }
 
         val name = config.optString("name").trim().ifEmpty { context.getString(R.string.ui_imported_sound_pack) }
         val configuredId = config.optString("id").trim()
@@ -273,7 +336,7 @@ internal class CustomSoundPackRepository(
             val file = File(root, safePath)
             val rootPath = root.canonicalPath + File.separator
             val supported = file.extension.lowercase() in AUDIO_EXTENSIONS
-            file.takeIf { supported && it.isFile && it.canonicalPath.startsWith(rootPath) }
+            file.takeIf { supported && it.isFile && it.length() > 0 && it.canonicalPath.startsWith(rootPath) }
         }
     }
 
@@ -305,7 +368,7 @@ internal fun expandNumberRange(pattern: String, context: Context? = null): List<
     val match = Regex("\\{(-?\\d+)-(-?\\d+)\\}").find(pattern) ?: return listOf(pattern)
     val start = match.groupValues[1].toInt()
     val end = match.groupValues[2].toInt()
-    require(end >= start && end - start <= 64) { context?.getString(R.string.ui_invalid_or_excessive_audio_file_range) ?: "Invalid or excessive audio-file range." }
+    require(end >= start && end.toLong() - start <= 64) { context?.getString(R.string.ui_invalid_or_excessive_audio_file_range) ?: "Invalid or excessive audio-file range." }
     return (start..end).map { value -> pattern.replaceRange(match.range, value.toString()) }
 }
 
@@ -352,6 +415,7 @@ internal fun mechvibesKeyCodeForHid(hidCode: Int): Int? = when (hidCode) {
     0x51 -> 57424
     0x52 -> 57416
     0x53 -> 69
+    in 0x54..0x65 -> intArrayOf(3637, 55, 74, 78, 3612, 79, 80, 81, 75, 76, 77, 71, 72, 73, 82, 83, 86, 3677)[hidCode - 0x54]
     0xe0 -> 29
     0xe1 -> 42
     0xe2 -> 56
@@ -361,4 +425,19 @@ internal fun mechvibesKeyCodeForHid(hidCode: Int): Int? = when (hidCode) {
     0xe6 -> 3640
     0xe7 -> 3676
     else -> null
+}
+
+// The HID names follow the usage table from A (0x04) through Application (0x65).
+private val namedSoundKeys = buildMap {
+    val names = ('A'..'Z').map { "Key$it" } + "1234567890".map { "Digit$it" } +
+        listOf("Enter", "Escape", "Backspace", "Tab", "Space", "Minus", "Equal", "BracketLeft", "BracketRight",
+            "Backslash", "", "Semicolon", "Quote", "Backquote", "Comma", "Period", "Slash", "CapsLock") +
+        (1..12).map { "F$it" } +
+        listOf("PrintScreen", "ScrollLock", "Pause", "Insert", "Home", "PageUp", "Delete", "End", "PageDown",
+            "ArrowRight", "ArrowLeft", "ArrowDown", "ArrowUp", "NumLock", "NumpadDivide", "NumpadMultiply",
+            "NumpadSubtract", "NumpadAdd", "NumpadEnter") +
+        "1234567890".map { "Numpad$it" } + listOf("NumpadDecimal", "IntlBackslash", "ContextMenu")
+    names.forEachIndexed { i, name -> mechvibesKeyCodeForHid(i + 4)?.let { put(name, it) } }
+    listOf("ControlLeft", "ShiftLeft", "AltLeft", "MetaLeft", "ControlRight", "ShiftRight", "AltRight",
+        "MetaRight").forEachIndexed { i, name -> put(name, checkNotNull(mechvibesKeyCodeForHid(i + 0xe0))) }
 }

@@ -194,25 +194,35 @@ fun DeviceRow(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                // Beautiful dynamic icon container
+                val colors = MaterialTheme.colorScheme
+                val badge = when {
+                    isError -> colors.errorContainer
+                    isConnected || isWorking -> colors.surface
+                    else -> deviceType.bgColor
+                }
+                val ink = when {
+                    isError -> colors.onErrorContainer
+                    isConnected || isWorking -> colors.onSurface
+                    else -> deviceType.tintColor
+                }
                 Box(
                     modifier = Modifier
                         .size(40.dp)
                         .clip(CircleShape)
-                        .background(if (isConnected) MaterialTheme.colorScheme.surface else deviceType.bgColor),
+                        .background(badge),
                     contentAlignment = Alignment.Center
                 ) {
                     if (isWorking) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(20.dp), 
                             strokeWidth = 2.dp, 
-                            color = if (isConnected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.primary
+                            color = ink
                         )
                     } else {
                         Icon(
                             imageVector = deviceType.icon,
                             contentDescription = uiResources.getString(deviceType.displayNameResource),
-                            tint = if (isConnected) MaterialTheme.colorScheme.onPrimaryContainer else if (isError) MaterialTheme.colorScheme.error else deviceType.tintColor,
+                            tint = ink,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -232,7 +242,7 @@ fun DeviceRow(
                         Text(
                             text = address,
                             style = MaterialTheme.typography.labelSmall,
-                            color = if (isConnected) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (isConnected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                             fontFamily = FontFamily.Monospace
                         )
                     }
@@ -303,7 +313,7 @@ fun DeviceRow(
                     )
                 } else if (bondState == BluetoothDevice.BOND_BONDING) {
                     ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.5f),
+                        containerColor = MaterialTheme.colorScheme.secondary,
                         contentColor = MaterialTheme.colorScheme.onSecondary
                     )
                 } else {
