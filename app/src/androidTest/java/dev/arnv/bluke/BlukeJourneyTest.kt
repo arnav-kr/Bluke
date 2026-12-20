@@ -117,7 +117,8 @@ class BlukeJourneyTest {
             }
             inspectScreens()
             if (inspect) {
-                ActivityScenario.launch(LookAndFeelActivity::class.java).use {
+                ActivityScenario.launch(SettingsActivity::class.java).use {
+                    await(text(R.string.ui_look_feel)).performClick()
                     await(text(R.string.ui_palette_style)).performScrollTo().performClick()
                     await(text(R.string.ui_vibrant))
                     captureSettings("PaletteActivity")
@@ -157,8 +158,6 @@ class BlukeJourneyTest {
             DeveloperOptionsActivity::class.java to R.string.ui_developer_options_title,
             SettingsActivity::class.java to R.string.ui_settings,
             LanguageActivity::class.java to R.string.ui_language,
-            LookAndFeelActivity::class.java to R.string.ui_look_feel,
-            DarkThemeActivity::class.java to R.string.ui_dark_theme,
             KeyboardLayoutsActivity::class.java to R.string.ui_keyboard_layouts,
             KeyboardThemesActivity::class.java to R.string.ui_keyboard_themes,
             KeyboardSettingsActivity::class.java to R.string.ui_keyboard,
@@ -177,6 +176,50 @@ class BlukeJourneyTest {
                 await(text(title))
                 captureSettings(activity.simpleName)
             }
+        }
+    }
+
+    @Test fun themeChoices() {
+        val prefs = app.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
+        val oldPalette = prefs.getString("palette_style", null)
+        val oldMode = prefs.all["theme_mode"] as? Int
+        val oldBlack = prefs.all["high_contrast_mode"] as? Boolean
+        try {
+            prefs.edit().putInt("theme_mode", 0).putBoolean("high_contrast_mode", false)
+                .putString("palette_style", "Content").apply()
+            ActivityScenario.launch(SettingsActivity::class.java).use { scenario ->
+                await(text(R.string.ui_look_feel)).performClick()
+                val modes = listOf(R.string.theme_auto, R.string.theme_light, R.string.theme_dark, R.string.ui_black)
+                for (i in listOf(1, 2, 0, 3)) {
+                    ui.onNode(text(R.string.theme_mode_title)).performScrollTo().performClick()
+                    await(text(modes[i]) and hasAnyAncestor(isPopup())).performClick()
+                    ui.waitForIdle()
+                    check(prefs.getInt("theme_mode", -1) == minOf(i, 2))
+                    check(prefs.getBoolean("high_contrast_mode", false) == (i == 3))
+                    captureSettings("Mode${i}Activity")
+                }
+                scenario.recreate()
+                await(text(R.string.ui_black))
+                await(text(R.string.theme_mode_title)).performClick()
+                captureSettings("BlackMenuActivity")
+                androidx.test.espresso.Espresso.pressBack()
+                androidx.test.espresso.Espresso.pressBack()
+                await(text(R.string.ui_language))
+                captureSettings("BlackHomeActivity")
+                await(text(R.string.ui_look_feel)).performClick()
+                ui.onNode(text(R.string.ui_palette_style)).performScrollTo().performClick()
+                await(text(R.string.ui_vibrant) and hasAnyAncestor(isPopup())).performClick()
+                androidx.test.espresso.Espresso.pressBack()
+                await(text(R.string.ui_language))
+                check(prefs.getString("palette_style", null) == "Vibrant")
+                captureSettings("VibrantHomeActivity")
+            }
+        } finally {
+            prefs.edit().apply {
+                putString("palette_style", oldPalette)
+                if (oldMode == null) remove("theme_mode") else putInt("theme_mode", oldMode)
+                if (oldBlack == null) remove("high_contrast_mode") else putBoolean("high_contrast_mode", oldBlack)
+            }.apply()
         }
     }
 
@@ -232,7 +275,8 @@ class BlukeJourneyTest {
             await(text(R.string.ui_done)).assertIsNotEnabled()
             field.performTextReplacement("#123456")
             await(text(R.string.ui_done)).assertIsEnabled().performClick()
-            await(hasText("#123456", ignoreCase = true))
+            ui.waitUntil(5_000) { ui.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty() }
+            color.performScrollTo().assert(hasText("#123456", ignoreCase = true))
             reset.assertIsEnabled().performClick()
             reset.assertIsNotEnabled()
         }
@@ -339,6 +383,12 @@ class BlukeJourneyTest {
                 await(hasContentDescription(app.getString(R.string.ui_back))).performClick()
                 await(hasSetTextAction() and hasText(query))
             }
+            input.performTextReplacement("OLED")
+            await(text(R.string.theme_mode_title) and hasClickAction()).performClick()
+            await(text(R.string.ui_black) and hasAnyAncestor(isPopup()))
+            androidx.test.espresso.Espresso.pressBack()
+            await(hasContentDescription(app.getString(R.string.ui_back))).performClick()
+            await(hasSetTextAction() and hasText("OLED"))
             input.performTextReplacement(app.getString(R.string.ui_fidelity))
             await(text(R.string.ui_palette_style) and hasClickAction()).performClick()
             await(text(R.string.ui_monochrome))

@@ -97,7 +97,7 @@ internal fun CombinedPad(manager: BluetoothKeyboardManager, prefs: SharedPrefere
         .fillMaxSize().clip(shape).background(MaterialTheme.colorScheme.surfaceContainerHighest)
     androidx.activity.compose.BackHandler(enabled = expanded) { expanded = false }
     Box(pad) {
-        TouchGestureLayer(manager, speed, scroll, mode, { if (haptic) vibrate() }, false)
+        TouchGestureLayer(manager, speed, scroll, mode, { if (haptic) vibrate() }, false, padCorner = 28.dp)
         // Keep Live connected to the IME. A tap outside the popup must never click the host.
         if (expanded) Box(Modifier.matchParentSize().clickable(
             interactionSource = null, indication = null, onClick = { expanded = false },

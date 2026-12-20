@@ -61,7 +61,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
+import dev.arnv.bluke.ui.GroupGap
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -533,11 +533,6 @@ private fun KeyboardThemeEditor(
         ThemeEditTarget.CASE -> null
     }
 
-    val chipColors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-        selectedContainerColor = MaterialTheme.colorScheme.primary,
-        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-    )
     Column(modifier.fillMaxSize().imePadding()) {
         Column(
             modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
@@ -647,14 +642,15 @@ private fun KeyboardThemeEditor(
 
                 androidx.compose.runtime.key(target, selectedKey?.styleId) {
                     if (target == ThemeEditTarget.CASE) {
-                        ThemeColorRow(stringResource(R.string.ui_keyboard_case), caseArgb, initialTheme.caseArgb) { caseArgb = it }
-                        FilterChip(
-                            border = null,
-                            colors = chipColors,
-                            selected = caseMetallic,
-                            onClick = { caseMetallic = !caseMetallic },
-                            label = { Text(stringResource(R.string.ui_metallic_finish)) },
-                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(GroupGap)) {
+                            ThemeColorRow(stringResource(R.string.ui_keyboard_case), caseArgb,
+                                initialTheme.caseArgb, 0, 2) { caseArgb = it }
+                            SettingsSegment(SettingsItemData(
+                                title = stringResource(R.string.ui_metallic_finish),
+                                checked = caseMetallic,
+                                onCheckedChange = { caseMetallic = it },
+                            ), 1, 2)
+                        }
                     } else if (target == ThemeEditTarget.PLATE) {
                         ThemeColorRow(stringResource(R.string.ui_keyboard_background), plateArgb, initialTheme.plateArgb) { plateArgb = it }
                     } else if (selectedStyle != null) {
@@ -671,22 +667,21 @@ private fun KeyboardThemeEditor(
                             ThemeColorRow(stringResource(R.string.ui_key_text_color), selectedStyle.legendArgb,
                                 original.legendArgb, 1, 2) { color -> updateTargetStyle { it.copy(legendArgb = color) } }
                         }
-                        if (target == ThemeEditTarget.KEY) {
-                            FilledTonalButton(
+                        if (target == ThemeEditTarget.KEY && selectedKey?.styleId?.let { it in overrides } == true) {
+                            TextButton(
                                 onClick = { selectedKey?.let { overrides.remove(it.styleId) } },
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
                                 Text(stringResource(R.string.ui_reset_this_key_to_its_group))
                             }
                         }
-                        Text(
-                            uiResources.getString(R.string.ui_text_size_d, (selectedStyle.legendScale * 100).roundToInt()),
-                            style = MaterialTheme.typography.titleSmall,
-                        )
+                        val sizeLabel = stringResource(R.string.ui_text_size_d, (selectedStyle.legendScale * 100).roundToInt())
+                        Text(sizeLabel, style = MaterialTheme.typography.titleSmall)
                         val slider = remember { androidx.compose.material3.SliderState(selectedStyle.legendScale, 0, 0.7f..1.5f) }
                         slider.value = selectedStyle.legendScale
                         Slider(
                             state = slider,
+                            modifier = Modifier.semantics { contentDescription = sizeLabel },
                             onValueChange = { scale -> updateTargetStyle { it.copy(legendScale = scale) } },
                         )
                     }
@@ -745,15 +740,24 @@ private fun ThemeEditorSection(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun <T> EditorMenu(items: List<T>, selected: T, label: @Composable (T) -> String, choose: (T) -> Unit) {
     var open by remember { mutableStateOf(false) }
     val focus = androidx.compose.ui.platform.LocalFocusManager.current
-    Box {
-        FilledTonalButton(onClick = { focus.clearFocus(); open = true }) {
-            Text(label(selected), Modifier.weight(1f, fill = false))
-            MenuChevron(open)
-        }
+    androidx.compose.material3.ExposedDropdownMenuBox(
+        expanded = open,
+        onExpandedChange = { focus.clearFocus(); open = it },
+    ) {
+        androidx.compose.material3.OutlinedTextField(
+            value = label(selected),
+            onValueChange = {},
+            readOnly = true,
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth().menuAnchor(androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+            shape = MaterialTheme.shapes.large,
+            trailingIcon = { MenuChevron(open) },
+        )
         dev.arnv.bluke.ui.ChoiceMenu(open, { open = false }, items.map { label(it) }, items.indexOf(selected)) {
             choose(items[it])
         }

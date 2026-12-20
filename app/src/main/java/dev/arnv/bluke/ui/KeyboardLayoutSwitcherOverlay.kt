@@ -2,30 +2,32 @@ package dev.arnv.bluke.ui
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.ToggleButton
+import androidx.compose.foundation.layout.PaddingValues
 
 import dev.arnv.bluke.R
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun KeyboardLayoutSwitcherOverlay(
     visible: Boolean,
@@ -41,9 +43,9 @@ internal fun KeyboardLayoutSwitcherOverlay(
         exit = fadeOut(),
     ) {
         Surface(
-            color = MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.96f),
-            contentColor = MaterialTheme.colorScheme.inverseOnSurface,
-            shape = RoundedCornerShape(18.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            shape = MaterialTheme.shapes.extraLarge,
             shadowElevation = 8.dp,
         ) {
             Column(
@@ -53,36 +55,30 @@ internal fun KeyboardLayoutSwitcherOverlay(
             ) {
                 Text(
                     text = uiResources.getString(R.string.ui_typing_layout),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.titleSmall,
                 )
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    KeyboardCharacterLayout.entries.forEach { layout ->
-                        val selected = layout == selectedLayout
-                        Text(
-                            text = layout.displayName,
-                            color = if (selected) {
-                                MaterialTheme.colorScheme.onPrimaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.inverseOnSurface.copy(alpha = 0.72f)
-                            },
-                            fontSize = 10.sp,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(
-                                    if (selected) MaterialTheme.colorScheme.primaryContainer
-                                    else Color.Transparent,
-                                )
-                                .selectable(selected) { onSelect(layout) }
-                                .padding(horizontal = 10.dp, vertical = 12.dp),
-                        )
+                Row(
+                    Modifier.horizontalScroll(rememberScrollState()).selectableGroup(),
+                    horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+                ) {
+                    val layouts = KeyboardCharacterLayout.entries
+                    layouts.forEachIndexed { index, layout ->
+                        val reveal = remember { BringIntoViewRequester() }
+                        // Shift+Space can select a layout outside the scroll viewport.
+                        if (layout == selectedLayout) LaunchedEffect(layout) { reveal.bringIntoView() }
+                        ToggleButton(
+                            modifier = Modifier.bringIntoViewRequester(reveal),
+                            checked = layout == selectedLayout,
+                            onCheckedChange = { onSelect(layout) },
+                            shapes = connectedChoiceShapes(index, layouts.lastIndex),
+                            contentPadding = PaddingValues(horizontal = 12.dp),
+                        ) { Text(layout.displayName) }
                     }
                 }
                 Text(
                     text = uiResources.getString(R.string.ui_host_input_source_s, selectedLayout.hostLayoutName),
-                    fontSize = 9.sp,
-                    color = MaterialTheme.colorScheme.inverseOnSurface.copy(alpha = 0.72f),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }

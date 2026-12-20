@@ -19,8 +19,6 @@
     <string name="ui_collapse">Collapse</string>
     <string name="ui_none">None</string>
     <string name="ui_system">System</string>
-    <string name="ui_off">Off</string>
-    <string name="ui_on">On</string>
     <string name="ui_stop">Stop</string>
     <string name="ui_scan">Scan</string>
     <string name="ui_help">Help</string>
@@ -512,7 +510,7 @@
     <string name="ui_start_detail">Keep Bluke open while Android retries. If the controls stay unavailable, turn Bluetooth off and back on.</string>
     <string name="ui_bt_settings">Bluetooth settings</string>
     <string name="ui_still_checking">Taking longer than usual</string>
-    <string name="ui_add_row">Add row</string>
+    <string name="ui_add_row">New row</string>
     <string name="ui_reset_keys">Reset to defaults</string>
     <string name="assist_checks">Connection check</string>
     <string name="assist_access">Nearby devices</string>
@@ -578,7 +576,7 @@
     <string name="keys_add">Add key</string>
     <string name="keys_search">Search keys</string>
     <string name="keys_empty">No matching keys</string>
-    <string name="keys_limit">Row full. Remove a key to add another.</string>
+    <string name="keys_limit">Full</string>
     <string name="keys_done">Done</string>
     <string name="keys_remove">Remove key</string>
     <string name="keys_delete">Delete row</string>
@@ -626,4 +624,11 @@
     <string name="pack_help">Using sound packs</string>
     <string name="pack_instructions">Download a Mechvibes ZIP, then choose Import pack. Leave the ZIP unopened.\n\nTap Play to listen or tap a name to use it. Check the sounds you want in the toolbar.</string>
     <string name="reset_theme_color">Reset %1$s</string>
+    <string name="theme_mode_title">Theme mode</string>
+    <string name="theme_auto">Auto</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="manage_rows">Edit rows</string>
+    <string name="undo_keys">Undo</string>
+    <string name="add_to_row">Add to row %1$d</string>
 </resources>

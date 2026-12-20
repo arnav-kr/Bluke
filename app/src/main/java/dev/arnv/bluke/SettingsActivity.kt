@@ -1,6 +1,13 @@
 package dev.arnv.bluke
 
 import android.content.Intent
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.compose.setContent
@@ -29,6 +36,7 @@ import dev.arnv.bluke.ui.SettingsItemData
 import dev.arnv.bluke.ui.theme.MyApplicationTheme
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 class SettingsActivity : BlukeActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -40,12 +48,35 @@ class SettingsActivity : BlukeActivity() {
                     developer = prefs.getBoolean("is_developer_mode", false)
                     onPauseOrDispose {}
                 }
-                SettingsHome(developer, ::finish) { entry ->
-                    startActivity(Intent(this, entry.destination).apply {
-                        if (entry.title == R.string.ui_palette_style) putExtra("open_palette", true)
-                        if (entry.phone) putExtra("phone_keyboard", true)
-                        entry.page?.let { putExtra("keyboard_page", it.name) }
-                    })
+                // Keep both pages in the same themed window. A stopped activity can
+                // otherwise reveal its old surface during the system back animation.
+                var appearance by rememberSaveable { mutableIntStateOf(0) }
+                val pages = rememberSaveableStateHolder()
+                val motion = MaterialTheme.motionScheme
+                BackHandler(appearance != 0) { appearance = 0 }
+                AnimatedContent(
+                    targetState = appearance,
+                    transitionSpec = {
+                        fadeIn(motion.defaultEffectsSpec()) togetherWith fadeOut(motion.fastEffectsSpec())
+                    },
+                    label = "Settings page",
+                ) { target ->
+                    pages.SaveableStateProvider(target) {
+                        if (target != 0) {
+                            LookAndFeel(prefs, target) { appearance = 0 }
+                        } else {
+                            SettingsHome(developer, ::finish) { entry ->
+                                if (entry.destination == null) {
+                                    appearance = entry.title
+                                } else {
+                                    startActivity(Intent(this@SettingsActivity, entry.destination).apply {
+                                        if (entry.phone) putExtra("phone_keyboard", true)
+                                        entry.page?.let { putExtra("keyboard_page", it.name) }
+                                    })
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -56,7 +87,7 @@ internal data class SettingLink(
     val title: Int,
     val summary: Int,
     val icon: ImageVector,
-    val destination: Class<out BlukeActivity>,
+    val destination: Class<out BlukeActivity>?,
     val phone: Boolean = false,
     val page: KeyboardDialog? = null,
 )
@@ -65,7 +96,7 @@ private fun settingsSections(developer: Boolean) = listOf(
     R.string.ui_general to listOf(
         SettingLink(R.string.ui_language, R.string.ui_follow_system, Icons.Outlined.Language, LanguageActivity::class.java),
         SettingLink(R.string.ui_look_feel, R.string.ui_app_colors_dark_theme_haptics_and_key_sounds,
-            Icons.Outlined.Palette, LookAndFeelActivity::class.java),
+            Icons.Outlined.Palette, null),
     ),
     R.string.ui_controls_connection to listOf(
         SettingLink(R.string.ui_keyboard, R.string.ui_typing_behavior_layouts_themes_and_key_sounds,
@@ -88,17 +119,16 @@ private fun settingsSections(developer: Boolean) = listOf(
 )
 
 private fun searchableChildren(developer: Boolean) = buildList {
-    fun addTo(parent: Int, icon: ImageVector, screen: Class<out BlukeActivity>, vararg titles: Int) {
+    fun addTo(parent: Int, icon: ImageVector, screen: Class<out BlukeActivity>?, vararg titles: Int) {
         titles.forEach { add(SettingLink(it, parent, icon, screen)) }
     }
-    addTo(R.string.ui_look_feel, Icons.Outlined.DarkMode, DarkThemeActivity::class.java,
-        R.string.ui_dark_theme, R.string.ui_high_contrast_dark_mode)
-    addTo(R.string.ui_look_feel, Icons.Outlined.Palette, LookAndFeelActivity::class.java,
+    addTo(R.string.ui_look_feel, Icons.Outlined.DarkMode, null, R.string.theme_mode_title)
+    addTo(R.string.ui_look_feel, Icons.Outlined.Palette, null,
         R.string.ui_haptics_and_vibration, R.string.ui_enable_sounds)
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        addTo(R.string.ui_look_feel, Icons.Outlined.Palette, LookAndFeelActivity::class.java, R.string.ui_dynamic_colors)
+        addTo(R.string.ui_look_feel, Icons.Outlined.Palette, null, R.string.ui_dynamic_colors)
     }
-    addTo(R.string.ui_look_feel, Icons.Outlined.Palette, LookAndFeelActivity::class.java, R.string.ui_palette_style)
+    addTo(R.string.ui_look_feel, Icons.Outlined.Palette, null, R.string.ui_palette_style)
     addTo(R.string.ui_behavior, Icons.Outlined.Bluetooth, BehaviorActivity::class.java,
         R.string.ui_reconnect_on_launch, R.string.ui_hide_unnamed_devices, R.string.ui_hide_unlikely_hosts,
         R.string.ui_show_mac_addresses, R.string.ui_keep_audio_on_this_phone, R.string.ui_volume_buttons_control_host_volume)
@@ -229,7 +259,11 @@ internal fun SettingsHome(developer: Boolean, back: () -> Unit, open: (SettingLi
                     R.string.ui_phone_keyboard -> resources.getString(R.string.assist_voice)
                     R.string.ui_controller -> resources.getString(R.string.ui_controller_compatibility) +
                         " " + resources.getString(R.string.help_mixed_gamepad)
-                    R.string.ui_high_contrast_dark_mode -> resources.getString(R.string.ui_pitch_black_dark_theme_for_devices_with_oled_display)
+                    R.string.theme_mode_title -> "OLED AMOLED " + listOf(R.string.ui_dark_theme,
+                        R.string.ui_high_contrast_dark_mode, R.string.ui_system, R.string.theme_auto,
+                        R.string.theme_light, R.string.theme_dark, R.string.ui_black,
+                        R.string.ui_pitch_black_dark_theme_for_devices_with_oled_display)
+                        .joinToString(" ") { resources.getString(it) }
                     else -> ""
                 }
                 link.row(title, subtitle) { target -> keyboard?.hide(); open(target) } to "$title $subtitle $aliases".searchKey()

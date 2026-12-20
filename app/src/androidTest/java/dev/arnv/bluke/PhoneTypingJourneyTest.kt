@@ -109,10 +109,18 @@ class PhoneTypingJourneyTest {
                 host = 2L
             }
             field.performTextReplacement("ab")
+            val inspectIme = InstrumentationRegistry.getArguments().getString("inspectIme") == "true"
+            if (inspectIme) {
+                androidx.test.espresso.Espresso.closeSoftKeyboard()
+                inspect("before-send")
+            }
+            val beforeSend = field.fetchSemanticsNode().boundsInRoot
             send.assertIsEnabled().performClick()
             ui.waitUntil(10_000) { draft.text.isEmpty() }
             val done = app.getString(R.string.ime_done)
             ui.onNodeWithText(done).assertExists()
+            if (inspectIme) inspect("completed")
+            check(field.fetchSemanticsNode().boundsInRoot == beforeSend) { "Send moved the draft" }
             ui.mainClock.advanceTimeBy(3000)
             ui.onNodeWithText(done).assertDoesNotExist()
             ui.runOnIdle {

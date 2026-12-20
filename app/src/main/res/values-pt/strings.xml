@@ -19,8 +19,6 @@
     <string name="ui_collapse">Recolher</string>
     <string name="ui_none">Nenhum</string>
     <string name="ui_system">Sistema</string>
-    <string name="ui_off">Desativado</string>
-    <string name="ui_on">Ativado</string>
     <string name="ui_stop">Parar</string>
     <string name="ui_scan">Buscar</string>
     <string name="ui_help">Ajuda</string>
@@ -487,7 +485,7 @@
     <string name="ui_start_detail">Mantenha o Bluke aberto enquanto o Android tenta de novo. Se os controles continuarem indisponíveis, desligue e ligue o Bluetooth.</string>
     <string name="ui_bt_settings">Configurações de Bluetooth</string>
     <string name="ui_still_checking">Demorando mais que o normal</string>
-    <string name="ui_add_row">Adicionar linha</string>
+    <string name="ui_add_row">Nova linha</string>
     <string name="ui_reset_keys">Restaurar padrões</string>
     <string name="assist_checks">Verificar conexão</string>
     <string name="assist_access">Dispositivos próximos</string>
@@ -553,7 +551,7 @@
     <string name="keys_add">Adicionar tecla</string>
     <string name="keys_search">Buscar teclas</string>
     <string name="keys_empty">Nenhuma tecla encontrada</string>
-    <string name="keys_limit">Linha cheia. Remova uma tecla para adicionar outra.</string>
+    <string name="keys_limit">Cheia</string>
     <string name="keys_done">Concluído</string>
     <string name="keys_remove">Remover tecla</string>
     <string name="keys_delete">Excluir linha</string>
@@ -631,4 +629,11 @@
     <string name="pack_help">Como usar os sons</string>
     <string name="pack_instructions">Baixe um ZIP do Mechvibes e importe sem descompactar.\n\nToque em reproduzir para ouvir ou no nome para usar. Marque os sons que deseja na barra.</string>
     <string name="reset_theme_color">Redefinir %1$s</string>
+    <string name="theme_mode_title">Modo do tema</string>
+    <string name="theme_auto">Auto</string>
+    <string name="theme_light">Claro</string>
+    <string name="theme_dark">Escuro</string>
+    <string name="manage_rows">Editar linhas</string>
+    <string name="undo_keys">Desfazer</string>
+    <string name="add_to_row">Adicionar à linha %1$d</string>
 </resources>

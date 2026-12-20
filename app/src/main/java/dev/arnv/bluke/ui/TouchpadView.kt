@@ -700,6 +700,7 @@ fun TouchGestureLayer(
     buttonMode: TrackpadButtonMode,
     triggerVibration: (Long) -> Unit,
     showNumpadLed: Boolean,
+    padCorner: androidx.compose.ui.unit.Dp = 10.dp,
     sendMouse: (Byte, Byte, Byte, Byte) -> Unit = btManager::sendMouseReport,
 ) {
     // Tracking points and states for reliable swipe gesture translation
@@ -994,10 +995,12 @@ fun TouchGestureLayer(
             }
     ) {
         if (buttons.isNotEmpty()) {
+            val inset = 6.dp
+            val outside = maxOf(GroupJoinRadius, padCorner - inset)
+            // Mouse buttons have physical left/right positions in every locale.
             Row(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp).height(52.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(inset).height(52.dp),
+                horizontalArrangement = Arrangement.Absolute.spacedBy(GroupGap),
             ) {
                 for (mask in buttons) {
                     val label = uiResources.getString(when (mask) {
@@ -1011,14 +1014,14 @@ fun TouchGestureLayer(
                         modifier = Modifier.weight(1f).fillMaxHeight().testTag("mouse_$mask")
                             .onGloballyPositioned { hitBoxes[mask] = it.boundsInRoot() }
                             .semantics { contentDescription = label },
-                        contentPadding = PaddingValues(4.dp),
-                        shape = MaterialTheme.shapes.large,
+                        contentPadding = PaddingValues(0.dp),
+                        shape = androidx.compose.foundation.shape.AbsoluteRoundedCornerShape(
+                            topLeft = GroupJoinRadius, topRight = GroupJoinRadius,
+                            bottomLeft = if (mask == 1) outside else GroupJoinRadius,
+                            bottomRight = if (mask == 2) outside else GroupJoinRadius,
+                        ),
                         colors = if (pressed) ButtonDefaults.buttonColors() else ButtonDefaults.filledTonalButtonColors(),
-                    ) {
-                        if (mask == 4) Icon(Icons.Default.Mouse, null)
-                        else Text(uiResources.getString(if (mask == 1) R.string.ui_left else R.string.ui_right),
-                            maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                    }
+                    ) {}
                 }
             }
         }

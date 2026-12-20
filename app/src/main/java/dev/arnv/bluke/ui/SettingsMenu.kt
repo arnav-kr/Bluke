@@ -51,7 +51,10 @@ internal fun ChoiceMenu(
 ) {
     DropdownMenuPopup(expanded = expanded, onDismissRequest = dismiss) {
         DropdownMenuGroup(
-            shapes = MenuDefaults.groupShape(0, 1),
+            shapes = MenuDefaults.groupShape(0, 1).copy(
+                shape = MaterialTheme.shapes.extraLarge,
+                inactiveShape = MaterialTheme.shapes.extraLarge,
+            ),
             modifier = Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState()),
         ) {
             options.forEachIndexed { index, option ->
@@ -68,4 +71,16 @@ internal fun ChoiceMenu(
             }
         }
     }
+}
+
+// Selection changes the fill. Keep the outer ends and the two sides of each seam aligned.
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun connectedChoiceShapes(index: Int, last: Int): ToggleButtonShapes {
+    val shapes = when (index) {
+        0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+        last -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+        else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+    }
+    return shapes.copy(checkedShape = shapes.shape)
 }

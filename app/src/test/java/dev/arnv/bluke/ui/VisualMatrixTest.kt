@@ -302,6 +302,8 @@ class VisualMatrixTest {
         capture("shortcut-editor")
         ui.onNodeWithTag("phone_keyboard_key_mod_ctrl").activate()
         capture("shortcut-selected")
+        ui.onNodeWithText(app.getString(R.string.keys_done)).activate()
+        ui.onNodeWithTag("add_key").activate()
         ui.onNodeWithTag("add_key_to_row_0").performScrollTo().activate()
         capture("shortcut-picker")
         ui.onNodeWithTag("pick_mod_cmd").performScrollTo().performClick()
@@ -311,6 +313,16 @@ class VisualMatrixTest {
         ui.onNodeWithTag("key_search").performTextInput("f1")
         ui.onNodeWithTag("pick_f1").performScrollTo().performClick()
         ui.onNodeWithTag("phone_keyboard_key_f1").assertExists()
+        ui.onNodeWithTag("add_key").activate()
+        ui.onNodeWithTag("add_key_row_btn").activate()
+        ui.onNodeWithTag("pick_mod_cmd").performScrollTo().activate()
+        ui.onNodeWithTag("manage_rows").activate()
+        capture("shortcut-rows")
+        ui.onNodeWithTag("remove_row_2").performScrollTo().activate()
+        ui.onNodeWithTag("remove_row_2").assertDoesNotExist()
+        ui.onNodeWithTag("undo_keys").activate()
+        ui.onNodeWithTag("remove_row_2").performScrollTo().activate()
+        ui.onNodeWithText(app.getString(R.string.keys_done)).activate()
         ui.onNodeWithTag("save_key_rows_btn").performClick()
         ui.runOnIdle { check(saved!!.first().takeLast(2) == listOf("mod_cmd", "end")) }
     }
@@ -570,6 +582,10 @@ class VisualMatrixTest {
             MyApplicationTheme { KeyboardLayoutSwitcherOverlay(true, selected, onSelect = { selected = it }) }
         }
         capture("layout-switch")
+        val last = KeyboardCharacterLayout.entries.last()
+        ui.runOnIdle { selected = last }
+        ui.waitForIdle()
+        ui.onNodeWithText(last.displayName).assertIsDisplayed()
         for (layout in KeyboardCharacterLayout.entries) {
             ui.onNodeWithText(layout.displayName).performScrollTo().activate()
             ui.runOnIdle { check(selected == layout) }
@@ -584,14 +600,19 @@ class VisualMatrixTest {
         try {
             ui.setContent {
                 MyApplicationTheme {
-                    Surface(Modifier.fillMaxSize()) {
-                        TouchGestureLayer(manager, 1f, 1f, mode, {}, false) { mask, _, _, _ ->
+                    Surface(Modifier.fillMaxSize().padding(12.dp), shape = androidx.compose.material3.MaterialTheme.shapes.extraLarge,
+                        color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh) {
+                        TouchGestureLayer(manager, 1f, 1f, mode, {}, false, padCorner = 28.dp) { mask, _, _, _ ->
                             reports.add(mask.toInt())
                         }
                     }
                 }
             }
             capture("mouse-three")
+            for ((mask, label) in listOf(1 to R.string.ui_left_mouse_button,
+                4 to R.string.ui_middle_mouse_button, 2 to R.string.ui_right_mouse_button)) {
+                ui.onNodeWithTag("mouse_$mask").assertContentDescriptionEquals(app.getString(label))
+            }
             for (mask in listOf(1, 4, 2)) {
                 ui.runOnIdle { reports.clear() }
                 ui.onNodeWithTag("mouse_$mask").assertHeightIsEqualTo(52.dp).performTouchInput { click() }
@@ -640,10 +661,14 @@ class VisualMatrixTest {
             ui.onNodeWithTag("pad_settings").activate()
             ui.onNodeWithTag("pad_speed").assertIsDisplayed().activate()
             ui.onNodeWithTag("pad_scroll").assertIsDisplayed().activate()
+            ui.onNodeWithTag("pad_click_layout").activate()
+            ui.onNodeWithTag("pad_click_layout").activate()
             check(prefs.getFloat("touchpad_sensitivity", -1f) == 2f)
             check(prefs.getFloat("touchpad_scroll_sensitivity", -1f) == 1.5f)
             ui.onNodeWithTag("pad_settings").activate()
             ui.onNodeWithTag("pad_speed").assertDoesNotExist()
+            ui.onNodeWithTag("mouse_4").assertIsDisplayed()
+            capture("phone-mouse-buttons")
             ui.onNodeWithText("Draft").activate()
             ui.onNodeWithTag("live_touchpad").assertDoesNotExist()
             ui.onNodeWithText("Live").activate()

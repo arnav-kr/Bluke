@@ -20,8 +20,6 @@
     <string name="ui_collapse">收合</string>
     <string name="ui_none">無</string>
     <string name="ui_system">跟隨系統</string>
-    <string name="ui_off">關閉</string>
-    <string name="ui_on">開啟</string>
     <string name="ui_stop">停止</string>
     <string name="ui_scan">掃描</string>
     <string name="ui_help">說明</string>
@@ -506,7 +504,7 @@
     <string name="ui_start_detail">Android 啟動藍牙控制比平常慢。重試期間請保持 Bluke 開啟。</string>
     <string name="ui_bt_settings">藍牙設定</string>
     <string name="ui_still_checking">連線時間較長</string>
-    <string name="ui_add_row">新增一列</string>
+    <string name="ui_add_row">新增列</string>
     <string name="ui_reset_keys">回復預設值</string>
     <string name="assist_checks">連線檢查</string>
     <string name="assist_access">附近裝置</string>
@@ -572,7 +570,7 @@
     <string name="keys_add">新增按鍵</string>
     <string name="keys_search">搜尋按鍵</string>
     <string name="keys_empty">沒有相符的按鍵</string>
-    <string name="keys_limit">此列已滿，請先移除按鍵。</string>
+    <string name="keys_limit">已滿</string>
     <string name="keys_done">完成</string>
     <string name="keys_remove">移除按鍵</string>
     <string name="keys_delete">刪除列</string>
@@ -620,4 +618,11 @@
     <string name="pack_help">使用音效包</string>
     <string name="pack_instructions">下載 Mechvibes 的 ZIP 檔，選擇匯入音效包，無需解壓縮。\n\n點按播放按鈕試聽，點按名稱使用。勾選要在工具列中切換的音效。</string>
     <string name="reset_theme_color">重設%1$s</string>
+    <string name="theme_mode_title">主題模式</string>
+    <string name="theme_auto">自動</string>
+    <string name="theme_light">淺色</string>
+    <string name="theme_dark">深色</string>
+    <string name="manage_rows">編輯列</string>
+    <string name="undo_keys">復原</string>
+    <string name="add_to_row">新增至第 %1$d 列</string>
 </resources>

@@ -1,6 +1,16 @@
 package dev.arnv.bluke.ui
 
 import androidx.compose.ui.res.stringResource
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.Animatable
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ButtonGroupDefaults
@@ -378,6 +388,23 @@ fun PhoneKeyboardView(
     var usePad by remember(sharedPrefs) { mutableStateOf(sharedPrefs.getBoolean("ime_touchpad", false)) }
     val padActive = usePad && touchpad != null && isConnected && !draft.editing
     val colors = MaterialTheme.colorScheme
+    val motion = MaterialTheme.motionScheme
+    // Only the active editor may own an input connection. Animate its entry without
+    // keeping a second, outgoing IME or touchpad alive during the transition.
+    val editingMode = draft.editing
+    val entry = remember { Animatable(1f) }
+    var previousMode by remember { mutableStateOf(editingMode) }
+    LaunchedEffect(editingMode) {
+        if (previousMode != editingMode) {
+            previousMode = editingMode
+            entry.snapTo(0f)
+            entry.animateTo(1f, motion.fastEffectsSpec())
+        }
+    }
+    val revealEditor = Modifier.graphicsLayer {
+        alpha = entry.value
+        translationY = 8.dp.toPx() * (1f - entry.value)
+    }
     val modes: @Composable (Modifier) -> Unit = { modifier ->
         Row(modifier.padding(horizontal = 12.dp).testTag("phone_modes"),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -386,9 +413,17 @@ fun PhoneKeyboardView(
                     horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
                     listOf(false, true).forEachIndexed { index, editing ->
                         val selected = draft.editing == editing
-                        ToggleButton(checked = selected, enabled = !isSending, modifier = Modifier.weight(1f).semantics { role = androidx.compose.ui.semantics.Role.RadioButton },
-                            shapes = if (index == 0) ButtonGroupDefaults.connectedLeadingButtonShapes()
-                                else ButtonGroupDefaults.connectedTrailingButtonShapes(),
+                        val base = ToggleButtonDefaults.colors()
+                        val fill by animateColorAsState(
+                            if (selected) base.checkedContainerColor else base.containerColor,
+                            motion.fastEffectsSpec(), label = "Mode background")
+                        val ink by animateColorAsState(
+                            if (selected) base.checkedContentColor else base.contentColor,
+                            motion.fastEffectsSpec(), label = "Mode label")
+                        ToggleButton(checked = selected,
+                            colors = base.copy(containerColor = fill, checkedContainerColor = fill,
+                                contentColor = ink, checkedContentColor = ink), enabled = !isSending, modifier = Modifier.weight(1f).semantics { role = androidx.compose.ui.semantics.Role.RadioButton },
+                            shapes = connectedChoiceShapes(index, 1),
                             contentPadding = PaddingValues(horizontal = 4.dp),
                             onCheckedChange = {
                             if (!selected) {
@@ -411,14 +446,19 @@ fun PhoneKeyboardView(
                     }
                 }
             }
-            if (draft.editing) {
+            AnimatedVisibility(
+                visible = draft.editing,
+                enter = fadeIn(motion.fastEffectsSpec()) + androidx.compose.animation.expandHorizontally(motion.fastSpatialSpec()),
+                exit = fadeOut(motion.fastEffectsSpec()) + androidx.compose.animation.shrinkHorizontally(motion.fastSpatialSpec()),
+            ) {
                 if (isSending) Button(contentPadding = PaddingValues(horizontal = 16.dp), onClick = ::stopSending) { Text(stringResource(R.string.ui_stop)) }
-                else Button(contentPadding = PaddingValues(horizontal = 16.dp), enabled = isConnected && draft.text.isNotEmpty(), onClick = {
+                else Button(contentPadding = PaddingValues(horizontal = 16.dp), enabled = draft.editing && isConnected && draft.text.isNotEmpty(), onClick = {
                     val epoch = inputEpoch()
                     if (epoch != null) queueText(epoch, draft.text)
                     else statusNotice = uiResources.getString(R.string.ui_host_offline)
                 }) { Text(stringResource(R.string.ime_send)) }
-            } else {
+            }
+            if (!draft.editing) {
                 val active = remember(latchRevision) { latch.snapshot().values }
                 val state = when {
                     ModifierLatch.State.LOCKED in active -> R.string.ime_locked
@@ -509,9 +549,10 @@ fun PhoneKeyboardView(
                 }
             }
             if (draft.editing) {
+                val finished = statusNotice == stringResource(R.string.ime_done)
                 val notice = when {
                     !isConnected -> stringResource(R.string.ui_host_offline)
-                    isSending -> null
+                    isSending || finished -> null
                     statusNotice != null -> statusNotice
                     draft.interrupted -> stringResource(R.string.ui_stopped_the_rest_was_not_sent)
                     '\n' in draft.text -> stringResource(R.string.ime_lines)
@@ -537,9 +578,26 @@ fun PhoneKeyboardView(
                         }
                     },
                     modifier = Modifier.weight(1f).widthIn(max = 760.dp).fillMaxWidth().padding(12.dp)
-                        .focusRequester(focus).testTag("phone_draft"),
-                    readOnly = isSending,
-                    placeholder = { Text(stringResource(R.string.ime_hint)) },
+                        .then(revealEditor).focusRequester(focus).testTag("phone_draft"),
+                    // onValueChange freezes the batch. Toggling readOnly would tear down
+                    // the IME, then reopen it even when the user had dismissed it.
+                    placeholder = {
+                        androidx.compose.animation.AnimatedContent(
+                            targetState = finished && isConnected,
+                            transitionSpec = {
+                                fadeIn(motion.fastEffectsSpec()) + androidx.compose.animation.scaleIn(
+                                    animationSpec = motion.fastSpatialSpec(), initialScale = .94f,
+                                ) togetherWith fadeOut(motion.fastEffectsSpec())
+                            },
+                            label = "Draft sent",
+                        ) { done ->
+                            if (done) Row(Modifier.padding(start = 6.dp), verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Icon(Icons.Default.CheckCircle, null, tint = colors.primary)
+                                Text(stringResource(R.string.ime_done), color = colors.onSurface)
+                            } else Text(stringResource(R.string.ime_hint))
+                        }
+                    },
                     keyboardOptions = KeyboardOptions(autoCorrectEnabled = true),
                     shape = MaterialTheme.shapes.large,
                     colors = OutlinedTextFieldDefaults.colors(focusedTextColor = MaterialTheme.colorScheme.onSurface, unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
@@ -558,7 +616,7 @@ fun PhoneKeyboardView(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
                         ) { inputView.showKeyboard() })
-                        .testTag("phone_keyboard_surface"),
+                        .then(revealEditor).testTag("phone_keyboard_surface"),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (padActive) {
@@ -626,13 +684,25 @@ fun PhoneKeyboardView(
                     }
                 }
 
-                if (!short) modes(Modifier.widthIn(max = 680.dp).fillMaxWidth())
-                // Everything here goes to the *host*: "Back" is the host's back navigation (Alt+Left),
-                // not this phone's back gesture.
-                val latchStates = remember(latchRevision) { latch.snapshot() }
-                ShortcutRail(keyRows, latchStates) { _, _, def -> onKeyBarPress(def) }
             }
-            if (draft.editing && !short) modes(Modifier.widthIn(max = 760.dp).fillMaxWidth().padding(bottom = 8.dp))
+            if (!short) modes(Modifier.widthIn(max = 680.dp).fillMaxWidth())
+            AnimatedVisibility(
+                visible = !draft.editing,
+                enter = expandVertically(motion.defaultSpatialSpec(), expandFrom = Alignment.Top) +
+                    fadeIn(motion.fastEffectsSpec()),
+                exit = shrinkVertically(motion.defaultSpatialSpec(), shrinkTowards = Alignment.Top) +
+                    fadeOut(motion.fastEffectsSpec()),
+            ) {
+                val latchStates = remember(latchRevision) { latch.snapshot() }
+                ShortcutRail(keyRows, latchStates) { _, _, def ->
+                    if (!draft.editing) onKeyBarPress(def)
+                }
+            }
+            if (!short) {
+                val bottom by androidx.compose.animation.core.animateDpAsState(
+                    if (draft.editing) 8.dp else 0.dp, motion.fastSpatialSpec(), label = "Draft inset")
+                Spacer(Modifier.height(bottom.coerceAtLeast(0.dp)))
+            }
         }
     }
 }
@@ -691,7 +761,7 @@ private fun shortcutIcon(id: String) = when (id) {
 
 
 @Composable
-private fun KeyBarRow(
+internal fun KeyBarRow(
     keys: List<ImeKeyBar.KeyDef>,
     latchStates: Map<Int, ModifierLatch.State>,
     selected: Int,

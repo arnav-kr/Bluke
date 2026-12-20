@@ -19,6 +19,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
+internal val GroupJoinRadius = 5.dp
+internal val GroupGap = 4.dp
+
 data class SettingsItemData(
     val title: String,
     val subtitle: String? = null,
@@ -79,7 +82,7 @@ fun SettingsCardGroup(
         }
         Column(
             modifier = if (items.any { it.selected != null }) Modifier.selectableGroup() else Modifier,
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(GroupGap),
         ) {
             items.forEachIndexed { index, item -> SettingsSegment(item, index, items.size) }
         }
@@ -117,7 +120,7 @@ internal fun SettingsSegment(item: SettingsItemData, index: Int, count: Int) {
     } else null
     val row = Modifier.fillMaxWidth().heightIn(min = if (item.navigation || item.subtitle != null) 72.dp else 56.dp)
     val outer = MaterialTheme.shapes.largeIncreased
-    val join = androidx.compose.foundation.shape.CornerSize(5.dp)
+    val join = androidx.compose.foundation.shape.CornerSize(GroupJoinRadius)
     val segment = outer.copy(
         topStart = if (index == 0) outer.topStart else join,
         topEnd = if (index == 0) outer.topEnd else join,

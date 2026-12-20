@@ -19,8 +19,6 @@
     <string name="ui_collapse">Contraer</string>
     <string name="ui_none">Ninguno</string>
     <string name="ui_system">Sistema</string>
-    <string name="ui_off">Desactivado</string>
-    <string name="ui_on">Activado</string>
     <string name="ui_stop">Detener</string>
     <string name="ui_scan">Buscar</string>
     <string name="ui_help">Ayuda</string>
@@ -487,7 +485,7 @@
     <string name="ui_start_detail">Mantén Bluke abierto mientras Android lo reintenta. Si los controles siguen sin funcionar, apaga y enciende Bluetooth.</string>
     <string name="ui_bt_settings">Ajustes de Bluetooth</string>
     <string name="ui_still_checking">Está tardando más de lo normal</string>
-    <string name="ui_add_row">Añadir fila</string>
+    <string name="ui_add_row">Nueva fila</string>
     <string name="ui_reset_keys">Restablecer valores</string>
     <string name="assist_checks">Comprobar conexión</string>
     <string name="assist_access">Dispositivos cercanos</string>
@@ -553,7 +551,7 @@
     <string name="keys_add">Añadir tecla</string>
     <string name="keys_search">Buscar teclas</string>
     <string name="keys_empty">No se encontraron teclas</string>
-    <string name="keys_limit">Fila llena. Quita una tecla para añadir otra.</string>
+    <string name="keys_limit">Llena</string>
     <string name="keys_done">Listo</string>
     <string name="keys_remove">Quitar tecla</string>
     <string name="keys_delete">Eliminar fila</string>
@@ -631,4 +629,11 @@
     <string name="pack_help">Cómo usar los sonidos</string>
     <string name="pack_instructions">Descarga un ZIP de Mechvibes e impórtalo sin descomprimirlo.\n\nPulsa el botón de reproducción para escuchar o el nombre para usarlo. Marca los sonidos que quieras en la barra.</string>
     <string name="reset_theme_color">Restablecer %1$s</string>
+    <string name="theme_mode_title">Modo de tema</string>
+    <string name="theme_auto">Auto</string>
+    <string name="theme_light">Claro</string>
+    <string name="theme_dark">Oscuro</string>
+    <string name="manage_rows">Editar filas</string>
+    <string name="undo_keys">Deshacer</string>
+    <string name="add_to_row">Añadir a la fila %1$d</string>
 </resources>
