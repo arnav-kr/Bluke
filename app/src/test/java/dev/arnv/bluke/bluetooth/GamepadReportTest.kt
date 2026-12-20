@@ -5,6 +5,21 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class GamepadReportTest {
+    @Test fun androidDirectionsStayIndependentOfEveryButtonCombination() {
+        // Generic.kl key codes for A/B/X/Y, shoulders, triggers, Select/Start, L3/R3.
+        val codes = listOf(304, 305, 307, 308, 310, 311, 312, 313, 314, 315, 317, 318)
+        for (buttons in 0..4095) {
+            val expected = codes.indices.fold(0) { bits, i ->
+                bits or (((buttons shr i) and 1) shl (codes[i] - 304))
+            }
+            for (directions in 0..15) {
+                val report = buildGamepadReport(buttons, directions, 0f, 0f, 0f, 0f, GamepadDpadOutputMode.ANDROID)
+                assertEquals(expected, (report[0].toInt() and 255) or ((report[1].toInt() and 255) shl 8))
+                assertEquals(dpadMaskToHat(directions), report[3].toInt())
+            }
+        }
+    }
+
     @Test
     fun hatSwitch_mapsEightDirectionsAndNeutral() {
         val expected = mapOf(

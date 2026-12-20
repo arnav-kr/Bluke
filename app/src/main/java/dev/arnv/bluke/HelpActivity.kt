@@ -95,6 +95,8 @@ private val topics = listOf(
     R.string.ui_controller_and_browser_games to listOf(
         R.string.ui_choose_native_for_windows_linux_games_android_for_android_games_or_web_w,
         R.string.ui_tap_the_controller_mode_button_to_cycle_native_android_web_hold_it_to_op,
+        R.string.help_mixed_gamepad,
+        R.string.help_stick_click,
         R.string.ui_for_steam_enable_the_controller_in_steam_input_and_verify_it_in_steam_s_,
         R.string.ui_bluke_is_a_generic_hid_gamepad_not_an_xbox_xinput_device_some_newer_wind),
     R.string.ui_platform_limitations to listOf(
@@ -192,6 +194,12 @@ internal fun HelpContent(state: HomeUiState, access: Boolean, onBack: () -> Unit
     val connected = session.inputEnabled && access
     val radio = state.bluetoothState !in listOf(BluetoothState.BluetoothOff, BluetoothState.Unsupported)
     val permission = access && state.bluetoothState != BluetoothState.PermissionRequired
+    if (picking) {
+        ChoiceScreen(stringResource(R.string.assist_other), stringResource(R.string.assist_pick),
+            HostSystem.entries.map { it.label.ifEmpty { stringResource(R.string.assist_other) } }, host.ordinal,
+            { host = HostSystem.entries[it]; picking = false }, { picking = false })
+        return
+    }
     Scaffold(topBar = {
         TopAppBar(title = { Text(stringResource(R.string.ui_help_guide)) },
             navigationIcon = { IconButton(onClick = onBack) {
@@ -284,7 +292,4 @@ internal fun HelpContent(state: HomeUiState, access: Boolean, onBack: () -> Unit
             }
         }
     }
-    if (picking) ChoiceDialog(stringResource(R.string.assist_other), stringResource(R.string.assist_pick),
-        HostSystem.entries.map { it.label.ifEmpty { stringResource(R.string.assist_other) } }, host.ordinal,
-        { host = HostSystem.entries[it]; picking = false }, { picking = false })
 }

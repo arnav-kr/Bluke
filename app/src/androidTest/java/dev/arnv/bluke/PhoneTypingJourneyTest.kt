@@ -1,0 +1,97 @@
+package dev.arnv.bluke
+
+import android.content.Context
+import android.os.Build
+import androidx.compose.runtime.*
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import dev.arnv.bluke.sound.KeyboardSoundSynthesizer
+import dev.arnv.bluke.ui.*
+import dev.arnv.bluke.ui.theme.MyApplicationTheme
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class PhoneTypingJourneyTest {
+    @get:Rule val ui = createComposeRule()
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val app = instrumentation.targetContext
+
+    // Optional local emulator inspection. CI asserts behavior without relying on a particular IME.
+    private fun inspect(stage: String) {
+        if (InstrumentationRegistry.getArguments().getString("inspectIme") != "true") return
+        ui.waitForIdle()
+        android.os.SystemClock.sleep(900)
+        ui.waitForIdle()
+        if (stage == "live" || stage == "return") {
+            ui.waitUntil(6_000) {
+                ui.onAllNodesWithText(app.getString(R.string.ui_show_keyboard)).fetchSemanticsNodes().isEmpty()
+            }
+        }
+        val screen = checkNotNull(instrumentation.uiAutomation.takeScreenshot())
+        try {
+            app.openFileOutput("qa-$stage.png", Context.MODE_PRIVATE).use {
+                check(screen.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+            }
+        } finally { screen.recycle() }
+    }
+
+    @Test fun editSwitchDisconnectAndRetry() {
+        check(Build.HARDWARE in setOf("ranchu", "goldfish") || Build.FINGERPRINT.contains("generic"))
+        val prefs = app.getSharedPreferences("typing_journey", Context.MODE_PRIVATE)
+        val events = mutableListOf<Pair<Int, Boolean>>()
+        val draft = PhoneDraft()
+        var host by mutableStateOf<Long?>(1L)
+        val manager = dev.arnv.bluke.bluetooth.BluetoothKeyboardManager(app)
+        val sound = KeyboardSoundSynthesizer(app)
+        try {
+            ui.setContent {
+                MyApplicationTheme(darkTheme = true) {
+                    key(host) {
+                        PhoneKeyboardView(host != null, prefs, sound, InputMode.PHONE_KEYBOARD.id, {}, {},
+                            { host }, { epoch, code, down ->
+                                check(epoch == host)
+                                events.add(code to down)
+                                true
+                            }, {}, draft, touchpad = {
+                                TouchGestureLayer(manager, 1.5f, 1f, TrackpadButtonMode.CLICKPAD, {}, false)
+                            })
+                    }
+                }
+            }
+            fun tap(id: Int) = ui.onNodeWithText(app.getString(id)).performClick()
+            val field = ui.onNodeWithTag("phone_draft")
+            val send = ui.onNodeWithText(app.getString(R.string.ime_send))
+            inspect("live")
+            tap(R.string.ime_draft)
+            field.assertIsDisplayed().assertIsFocused().performTextInput("Hello")
+            field.performTextInputSelection(androidx.compose.ui.text.TextRange(2))
+            inspect("draft")
+            tap(R.string.ime_live)
+            inspect("return")
+            tap(R.string.ime_draft)
+            field.assertTextContains("Hello")
+            ui.runOnIdle {
+                check(draft.value.selection.start == 2)
+                host = null
+            }
+            send.assertIsNotEnabled()
+            field.assertTextContains("Hello")
+            inspect("offline")
+            ui.runOnIdle {
+                check(draft.value.selection.start == 2)
+                check(events.isEmpty())
+                host = 2L
+            }
+            field.performTextReplacement("ab")
+            send.assertIsEnabled().performClick()
+            ui.waitUntil(10_000) { draft.text.isEmpty() }
+            ui.runOnIdle {
+                check(events == listOf(4 to true, 4 to false, 5 to true, 5 to false))
+            }
+        } finally { manager.close(); sound.release() }
+    }
+}

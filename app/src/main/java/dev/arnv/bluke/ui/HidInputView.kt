@@ -60,7 +60,12 @@ class HidInputView(
     fun showKeyboard() {
         requestFocus()
         val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
-        imm?.showSoftInput(this, 0)
+        if (imm?.showSoftInput(this, 0) == false) {
+            // A Compose editor may still own input until Android finishes this traversal.
+            postOnAnimation {
+                if (isAttachedToWindow && hasFocus() && hasWindowFocus()) imm.showSoftInput(this, 0)
+            }
+        }
     }
 
     fun hideKeyboard() {

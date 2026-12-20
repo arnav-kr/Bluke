@@ -13,6 +13,17 @@ import org.junit.Test
  * comes back shorter than it went in) and unusable keys reaching the renderer.
  */
 class ImeKeyBarTest {
+    @Test fun seededLayoutRoundTrips() {
+        val random = kotlin.random.Random(7103)
+        val ids = ImeKeyBar.CATALOG.map { it.id }
+        repeat(1024) { trial ->
+            val rows = List(random.nextInt(1, ImeKeyBar.MAX_ROWS + 1)) {
+                ids.shuffled(random).take(random.nextInt(1, ImeKeyBar.MAX_KEYS_PER_ROW + 1))
+            }
+            assertEquals("trial $trial", rows, ImeKeyBar.deserialize(ImeKeyBar.serialize(rows)))
+        }
+    }
+
     @Test fun appleCommandsEmitGuiAndReleaseInReverseOrder() {
         val rows = ImeKeyBar.DEFAULT_ROWS + listOf(ImeKeyBar.APPLE_ROW)
         assertEquals(rows, ImeKeyBar.deserialize(ImeKeyBar.serialize(rows)))

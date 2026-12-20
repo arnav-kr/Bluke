@@ -31,20 +31,45 @@ class BlukeJourneyTest {
         check(app.hasBluetoothPermissions()) { "Install with -g on the test emulator" }
     }
 
+    @Test fun phoneKeyboardSettingsAndRemapping() {
+        val prefs = app.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
+        val prior = prefs.getString("ime_navigation_keys", null)
+        val rows = prefs.getString("ime_key_bar_rows", null)
+        try {
+            prefs.edit().remove("ime_navigation_keys").remove("ime_key_bar_rows").apply()
+            val intent = android.content.Intent(app, KeyboardSettingsActivity::class.java)
+                .putExtra("phone_keyboard", true).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            ActivityScenario.launch<KeyboardSettingsActivity>(intent).use { scenario ->
+                await(text(R.string.ui_phone_keyboard))
+                await(text(R.string.ui_extra_keys)).performClick()
+                await(hasTestTag("phone_keyboard_key_up")).performClick()
+                ui.onNodeWithTag("pick_f2").performScrollTo().performClick()
+                await(hasTestTag("phone_keyboard_key_f2"))
+                scenario.recreate()
+                await(hasTestTag("phone_keyboard_key_f2"))
+                await(hasTestTag("save_key_rows_btn")).performClick()
+                await(text(R.string.ui_extra_keys)).performClick()
+                await(hasTestTag("phone_keyboard_key_f2"))
+            }
+        } finally {
+            prefs.edit().putString("ime_navigation_keys", prior).putString("ime_key_bar_rows", rows).apply()
+        }
+    }
+
     @Test fun keyboardChoicesSurviveRecreation() {
         val prefs = app.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
         val old = prefs.getInt("modifier_mode", 0)
         val space = prefs.getInt("space_mode", 0)
         try {
             ActivityScenario.launch(KeyboardSettingsActivity::class.java).use { scenario ->
-                await(text(R.string.mod_keys)).performClick()
+                ui.onNode(text(R.string.mod_keys)).performScrollTo().performClick()
                 await(text(R.string.mod_once) and hasAnyAncestor(isDialog())).performClick()
                 ui.waitForIdle()
                 ui.onNode(text(R.string.space_shortcut)).performScrollTo().performClick()
                 await(text(R.string.space_remote) and hasAnyAncestor(isDialog())).performClick()
                 ui.waitForIdle()
                 scenario.recreate()
-                await(text(R.string.mod_once))
+                ui.onNode(text(R.string.mod_once)).performScrollTo().assertIsDisplayed()
                 ui.onNode(text(R.string.space_remote)).performScrollTo().assertIsDisplayed()
                 check(prefs.getInt("modifier_mode", -1) == 1 && prefs.getInt("space_mode", -1) == 1)
             }

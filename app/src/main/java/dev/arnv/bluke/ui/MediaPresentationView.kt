@@ -820,12 +820,7 @@ private fun MultimediaUprightBar(
             if (isVibrationEnabled) androidx.compose.ui.platform.LocalResources.current.getString(R.string.ui_disable_vibration) else androidx.compose.ui.platform.LocalResources.current.getString(R.string.ui_enable_vibration),
             onToggleVibration,
         ) {
-            Icon(
-                Icons.Default.Vibration,
-                null,
-                tint = if (isVibrationEnabled) Color.White else Color.White.copy(alpha = 0.4f),
-                modifier = Modifier.size(13.dp),
-            )
+            VibrationIcon(isVibrationEnabled, Modifier.size(16.dp))
         }
     }
 }
@@ -943,12 +938,7 @@ private fun MultimediaTopBar(
                 color = Color.White.copy(alpha = 0.15f),
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        Icons.Default.Vibration,
-                        if (isVibrationEnabled) androidx.compose.ui.platform.LocalResources.current.getString(R.string.ui_disable_vibration) else androidx.compose.ui.platform.LocalResources.current.getString(R.string.ui_enable_vibration),
-                        tint = if (isVibrationEnabled) Color.White else Color.White.copy(alpha = 0.4f),
-                        modifier = Modifier.size(12.dp),
-                    )
+                    VibrationIcon(isVibrationEnabled, Modifier.size(16.dp))
                 }
             }
         }

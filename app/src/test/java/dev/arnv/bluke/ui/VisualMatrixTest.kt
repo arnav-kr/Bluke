@@ -67,25 +67,74 @@ class VisualMatrixTest {
         for (accent in AccentColors) check(1.05f / (accessibleAccent(accent).luminance() + 0.05f) >= 4.5f)
     }
 
+    @Test fun shortcutEdgeStates() {
+        val rows = ImeKeyBar.resolve(listOf(
+            listOf("mod_ctrl", "mod_alt", "mod_shift", "esc", "tab", "del", "mod_super"),
+            listOf("cut", "select_all", "find", "space"),
+            listOf("mod_shift", "redo", "save", "mod_alt"),
+        ))
+        ui.setContent {
+            Column {
+                for (dark in listOf(false, true)) MyApplicationTheme(darkTheme = dark) {
+                    Surface {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            for (state in listOf(ModifierLatch.State.ONCE, ModifierLatch.State.LOCKED)) {
+                                Surface(shape = androidx.compose.material3.MaterialTheme.shapes.large,
+                                    color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer) {
+                                    Box(Modifier.padding(vertical = 3.dp)) {
+                                        ShortcutRail(rows, ImeKeyBar.DEFAULT_BLOCK, mapOf(
+                                            KeyboardLayouts.MOD_LCTRL to state, KeyboardLayouts.MOD_LALT to state,
+                                            KeyboardLayouts.MOD_LSHIFT to state, KeyboardLayouts.MOD_LWIN to state,
+                                        ), selectedRow = -1, selectedKey = 5) { _, _, _ -> }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        ui.onAllNodesWithTag("phone_keyboard_key_mod_ctrl").assertCountEquals(4)
+        capture("shortcut-edge-states")
+    }
+
+    @Test fun fullShortcutEditor() {
+        var saved: List<List<String>>? = null
+        ui.setContent { MyApplicationTheme { ShortcutScreen(ImeKeyBar.DEFAULT_ROWS, {}) { rows, _ -> saved = rows } } }
+        capture("shortcut-editor")
+        ui.onNodeWithTag("phone_keyboard_key_mod_ctrl").activate()
+        capture("shortcut-selected")
+        ui.onNodeWithTag("add_key_to_row_0").performScrollTo().activate()
+        capture("shortcut-picker")
+        ui.onNodeWithTag("pick_mod_cmd").performScrollTo().performClick()
+        ui.onNodeWithTag("phone_keyboard_key_mod_cmd").performScrollTo().performClick()
+        ui.onNodeWithContentDescription(app.getString(R.string.keys_prev)).performClick()
+        ui.onNodeWithTag("phone_keyboard_key_up").performClick()
+        ui.onNodeWithTag("pick_f1").performScrollTo().performClick()
+        ui.onNodeWithTag("phone_keyboard_key_f1").assertExists()
+        ui.onNodeWithTag("save_key_rows_btn").performClick()
+        ui.runOnIdle { check(saved!!.first().takeLast(2) == listOf("mod_cmd", "alt_tab")) }
+    }
+
     @Test fun appleShortcutRowIsStagedAndSavedOnce() {
         var saved: List<List<String>>? = null
         ui.setContent {
             MyApplicationTheme {
-                ImeKeyBarEditorDialog(ImeKeyBar.DEFAULT_ROWS, {}, { saved = it })
+                ShortcutScreen(ImeKeyBar.DEFAULT_ROWS, {}) { rows, _ -> saved = rows }
             }
         }
         ui.onNodeWithTag("apple_key_row_btn").performScrollTo().activate()
         ui.onNodeWithTag("apple_key_row_btn").assertDoesNotExist()
-        ui.onAllNodes(isDialog()).onFirst().captureRoboImage(filePath = "src/test/screenshots/apple-keys.png")
+        capture("apple-keys")
         check(saved == null)
         ui.onNodeWithTag("save_key_rows_btn").activate()
-        ui.runOnIdle { check(saved == ImeKeyBar.DEFAULT_ROWS + listOf(ImeKeyBar.APPLE_ROW)) }
+        ui.runOnIdle { check(saved == listOf(ImeKeyBar.APPLE_ROW) + ImeKeyBar.DEFAULT_ROWS) }
     }
 
     @Test @Config(qualifiers = "en-rUS-w320dp-h640dp-port-mdpi")
     fun phoneKeyboardWithAppleShortcuts() {
         val sound = dev.arnv.bluke.sound.KeyboardSoundSynthesizer(app)
-        ImeKeyBar.save(prefs, ImeKeyBar.DEFAULT_ROWS + listOf(ImeKeyBar.APPLE_ROW))
+        ImeKeyBar.save(prefs, listOf(ImeKeyBar.APPLE_ROW) + ImeKeyBar.DEFAULT_ROWS)
         var connected by mutableStateOf(false)
         try {
             ui.setContent {
@@ -100,7 +149,7 @@ class VisualMatrixTest {
             assertPhoneControls()
             capture("phone-keyboard-offline")
             ui.runOnIdle { connected = true }
-            ui.onNodeWithText("Cmd+V").assertIsDisplayed().activate()
+            ui.onNodeWithText("Cmd+V").performScrollTo().assertIsDisplayed().activate()
             ui.onAllNodesWithText("Cmd+V").assertCountEquals(2)
             capture("phone-keyboard-command")
         } finally {
@@ -110,6 +159,28 @@ class VisualMatrixTest {
 
     @Test @Config(qualifiers = "en-rUS-w393dp-h852dp-port-mdpi")
     fun mediumPhone() = phoneProfile("medium", 316)
+
+    @Test @Config(qualifiers = "en-rUS-w320dp-h640dp-port-mdpi")
+    fun largeTextModes() {
+        val sound = dev.arnv.bluke.sound.KeyboardSoundSynthesizer(app)
+        try {
+            ui.setContent {
+                CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides Density(1f, 1.6f)) {
+                    MyApplicationTheme {
+                        PhoneKeyboardView(true, prefs, sound, InputMode.PHONE_KEYBOARD.id, {}, {},
+                            { 1L }, { _, _, _ -> true }, {})
+                    }
+                }
+            }
+            ui.onNodeWithText(app.getString(R.string.ime_live)).assertIsDisplayed()
+            val last = ui.onNodeWithTag("phone_keyboard_key_alt_tab").assertIsDisplayed().fetchSemanticsNode()
+            check(last.boundsInRoot.width >= 39f)
+            capture("large-text-live")
+            ui.onNodeWithText(app.getString(R.string.ime_draft)).assertIsDisplayed().activate()
+            ui.onNodeWithText(app.getString(R.string.ime_send)).assertIsDisplayed()
+            capture("large-text-draft")
+        } finally { sound.release() }
+    }
 
     @Test @Config(qualifiers = "en-rUS-w412dp-h915dp-port-mdpi")
     fun modernPhone() = phoneProfile("large", 340)
@@ -125,6 +196,9 @@ class VisualMatrixTest {
 
     @Test @Config(qualifiers = "en-rUS-w393dp-h852dp-port-mdpi")
     fun tallKeyboard() = phoneProfile("tall-keyboard", 484)
+
+    @Test @Config(qualifiers = "en-rUS-w393dp-h852dp-port-mdpi")
+    fun dockedBeforeVisibilityCallback() = phoneProfile("ime-connecting", 316, false)
 
     @Test @Config(qualifiers = "en-rUS-w412dp-h915dp-port-mdpi")
     fun floatingKeyboard() = phoneProfile("floating", 0)
@@ -144,7 +218,7 @@ class VisualMatrixTest {
             }
             assertPhoneControls()
             ui.onNodeWithTag("phone_keyboard_key_mod_ctrl").activate()
-            if (visible) ui.onNodeWithText("Show keyboard").assertDoesNotExist()
+            if (visible || keyboardHeight > 0) ui.onNodeWithText("Show keyboard").assertDoesNotExist()
             else ui.onNodeWithText("Show keyboard").assertIsDisplayed()
             capture("$profile-live")
             ui.onNodeWithText("Draft").activate()
@@ -152,7 +226,8 @@ class VisualMatrixTest {
             val field = ui.onNodeWithTag("phone_draft").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
             val modes = ui.onNodeWithTag("phone_modes").fetchSemanticsNode().boundsInRoot
             val height = ui.onRoot().fetchSemanticsNode().boundsInRoot.height
-            check(field.top - modes.bottom == 8f && height - keyboardHeight - field.bottom == 12f) {
+            check(if (profile == "short-landscape") field.top - modes.bottom == 12f && height - keyboardHeight - field.bottom == 12f
+                else modes.top - field.bottom == 12f && height - keyboardHeight - modes.bottom == 8f) {
                 "Unexpected draft margins for $profile: $field / $modes / $height"
             }
             check(field.height >= 56f)
@@ -177,6 +252,9 @@ class VisualMatrixTest {
             }
             assertPhoneControls()
             capture("ime-live")
+            ui.onNodeWithTag("phone_keyboard_vibration_toggle", useUnmergedTree = true).onParent().activate()
+            ui.onNodeWithTag("phone_keyboard_sound_toggle", useUnmergedTree = true).onParent().activate()
+            capture("ime-feedback-inverted")
             ui.onNodeWithText("Draft").activate()
             val field = ui.onNodeWithTag("phone_draft")
             val send = ui.onNodeWithText("Send")
@@ -264,6 +342,69 @@ class VisualMatrixTest {
         }
     }
 
+    @Test @Config(qualifiers = "en-rUS-w412dp-h915dp-port-mdpi")
+    fun livePad() {
+        val manager = BluetoothKeyboardManager(app)
+        val sound = dev.arnv.bluke.sound.KeyboardSoundSynthesizer(app)
+        prefs.edit().putBoolean("ime_touchpad", false).commit()
+        try {
+            ui.setContent {
+                MyApplicationTheme {
+                    PhoneKeyboardView(true, prefs, sound, 5, {}, {}, { 1L }, { _, _, _ -> true }, {},
+                        keyboardVisible = true, keyboardInsets = WindowInsets(bottom = 320.dp), touchpad = {
+                            TouchGestureLayer(manager, 1.5f, 1f, TrackpadButtonMode.CLICKPAD, {}, false)
+                        })
+                }
+            }
+            ui.onNodeWithTag("live_pad_toggle").activate()
+            ui.onNodeWithTag("live_touchpad").assertIsDisplayed().performTouchInput { swipeLeft() }
+            capture("phone-touchpad")
+            ui.onNodeWithText("Draft").activate()
+            ui.onNodeWithTag("live_touchpad").assertDoesNotExist()
+            ui.onNodeWithText("Live").activate()
+            ui.onNodeWithTag("live_touchpad").assertIsDisplayed()
+            ui.onNodeWithTag("live_pad_toggle").activate()
+            ui.onNodeWithTag("live_touchpad").assertDoesNotExist()
+        } finally { manager.close(); sound.release() }
+    }
+
+    @Test @Config(qualifiers = "en-rUS-w1200dp-h800dp-land-mdpi")
+    fun tabletDeckAndHinges() {
+        val manager = BluetoothKeyboardManager(app)
+        var hinge by mutableStateOf<Hinge?>(null)
+        var show by mutableStateOf(true)
+        try {
+            ui.setContent {
+                MyApplicationTheme {
+                    Surface {
+                        ControlPanes(hinge, show, keyboard = {
+                            KeyboardView(KeyboardGeometry.entries.first(), KeyboardThemeCatalog.defaultTheme,
+                                activePressedKeys = emptyList(), isConnected = true, isCapsLockActive = false,
+                                isNumLockActive = true, isScrollLockActive = false, onKeyPressChange = { _, _ -> })
+                        }, pad = { CombinedPad(manager, prefs) {} })
+                    }
+                }
+            }
+            for ((name, fold) in listOf("flat" to null, "book" to Hinge(true, 585, 615), "tabletop" to Hinge(false, 380, 420))) {
+                ui.runOnIdle { hinge = fold }
+                capture("deck-$name")
+                if (fold == null) {
+                    for (control in listOf("pad_speed", "pad_scroll", "pad_click_layout", "pad_vibration"))
+                        ui.onNodeWithTag(control).assertIsDisplayed().activate()
+                    ui.runOnIdle { check(prefs.clickLayout() == TrackpadButtonMode.TWO_BUTTONS) }
+                    capture("deck-configured")
+                }
+                val keys = ui.onNodeWithTag("desk_keys").fetchSemanticsNode().boundsInRoot
+                val pad = ui.onNodeWithTag("desk_pad").fetchSemanticsNode().boundsInRoot
+                check(!keys.overlaps(pad))
+                if (fold != null) check(if (fold.vertical) keys.right <= fold.start && pad.left >= fold.end
+                    else keys.bottom <= fold.start && pad.top >= fold.end)
+            }
+            ui.runOnIdle { show = false; hinge = null }
+            ui.onNodeWithTag("desk_pad").assertDoesNotExist()
+        } finally { manager.close() }
+    }
+
     @Test fun lightPhone() = statuses("light", false, 1f, LayoutDirection.Ltr)
 
     @Test @Config(qualifiers = "en-rUS-w320dp-h800dp-port-mdpi")
@@ -342,6 +483,8 @@ class VisualMatrixTest {
                 ui.runOnIdle { stalled = true }
             }
             ui.runOnIdle { phase = next }
+            if (next == SessionPhase.READY) ui.onNodeWithText(app.getString(R.string.ui_ready)).assertIsDisplayed()
+            if (next == SessionPhase.CONNECTED) ui.onNodeWithText("Laptop").assertIsDisplayed()
             capture("$profile-${next.name.lowercase()}")
         }
         ui.runOnIdle { failure = HidFailure.LINK_DROPPED }
@@ -352,6 +495,7 @@ class VisualMatrixTest {
         ui.onNodeWithText(app.getString(R.string.ui_scan)).activate()
         capture("$profile-scanning")
         ui.runOnIdle { phase = SessionPhase.CONNECTED }
+        ui.onNodeWithText(app.getString(R.string.ui_connected)).assertIsDisplayed()
         capture("$profile-connected-scanning")
         ui.onNodeWithText(app.getString(R.string.ui_stop)).activate()
         ui.onNodeWithText(app.getString(R.string.ui_scan)).assertIsEnabled()
@@ -382,6 +526,8 @@ class VisualMatrixTest {
             }
             ui.runOnIdle { geometry = null }
             capture("gamepad")
+            ui.onNodeWithTag("vibration_gamepad_toggle").activate()
+            capture("gamepad-vibration-off")
         } finally {
             manager.close()
         }

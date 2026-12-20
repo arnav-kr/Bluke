@@ -430,13 +430,19 @@ fun HomeScreen(
     // forced-landscape immersive plate - so it follows the user orientation with system bars, like the home screen.
     val immersiveKeyboard = isKeyboardActive && launchMode != InputMode.PHONE_KEYBOARD.id
 
+    val windowSize = androidx.compose.ui.platform.LocalWindowInfo.current.containerDpSize
+    val hinge = if (isKeyboardActive) activeHinge() else null
+    val tablet = minOf(windowSize.width, windowSize.height) >= 600.dp
+    val dualControls = tablet || hinge != null
+    var includePad by remember { mutableStateOf(sharedPrefs.getBoolean("keyboard_touchpad", true)) }
+
     // Toggle orientation and full-screen layout helper automatically
-    LaunchedEffect(immersiveKeyboard) {
+    LaunchedEffect(immersiveKeyboard, dualControls) {
         val activity = context as? Activity ?: return@LaunchedEffect
         val window = activity.window ?: return@LaunchedEffect
         if (immersiveKeyboard) {
             try {
-                activity.requestedOrientation = if (activity.isInMultiWindowMode) ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED else ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                activity.requestedOrientation = if (activity.isInMultiWindowMode || dualControls) ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED else ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
             } catch (e: Exception) {
                 Log.e("HomeScreen", "Error setting orientation to landscape: ${e.message}")
             }
@@ -646,7 +652,7 @@ fun HomeScreen(
                     androidx.compose.runtime.CompositionLocalProvider(
                         androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr
                     ) {
-                    MaterialTheme(colorScheme = darkScheme) {
+                    MaterialTheme(colorScheme = if (launchMode == InputMode.PHONE_KEYBOARD.id) MaterialTheme.colorScheme else darkScheme) {
                         when (launchMode) {
                             1 -> {
                                 TouchpadView(
@@ -687,7 +693,7 @@ fun HomeScreen(
                             InputMode.PHONE_KEYBOARD.id -> {
                                 fun configuration() = Triple(sharedPrefs.getString(HOST_LAYOUT_PREFERENCE, null),
                                     sharedPrefs.getString(UNICODE_ENTRY_MODE_PREFERENCE, null),
-                                    sharedPrefs.getString(ImeKeyBar.PREF_KEY, null))
+                                    sharedPrefs.getString(ImeKeyBar.PREF_KEY, null) to ImeKeyBar.block(sharedPrefs))
                                 var config by remember { mutableStateOf(configuration()) }
                                 androidx.lifecycle.compose.LifecycleResumeEffect(sharedPrefs) {
                                     config = configuration()
@@ -706,6 +712,11 @@ fun HomeScreen(
                                         inputEpoch = { btManager.inputEpochFor(session.host) },
                                         sendKey = btManager::sendQueuedKey,
                                         releaseAll = btManager::releaseAllInputs,
+                                        touchpad = {
+                                            TouchGestureLayer(btManager, sharedPrefs.getFloat("touchpad_sensitivity", 1.5f),
+                                                sharedPrefs.getFloat("touchpad_scroll_sensitivity", 1f), sharedPrefs.clickLayout(),
+                                                { if (isHapticsEnabled) view.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP) }, false)
+                                        },
                                     )
                                 }
                             }
@@ -714,6 +725,7 @@ fun HomeScreen(
                 }
                 }
                 else -> {
+                    ControlPanes(hinge, dualControls && includePad, keyboard = {
                     // Seamless full-screen canvas acting as the aluminum keyboard plate and chassis
                     Column(
                         modifier = Modifier
@@ -756,6 +768,15 @@ fun HomeScreen(
                                     )
                                 }
 
+                                if (dualControls) ToolbarPill(onClick = {
+                                    includePad = !includePad
+                                    sharedPrefs.edit { putBoolean("keyboard_touchpad", includePad) }
+                                }) {
+                                    Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_touchpad), stringResource(if (includePad) R.string.desk_hide else R.string.desk_show),
+                                        Modifier.size(16.dp), tint = Color.White)
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(stringResource(R.string.ui_touchpad), color = Color.White, style = MaterialTheme.typography.labelSmall)
+                                }
                                 // Rotating Mode Switcher
                                 Row(
                                     modifier = Modifier
@@ -803,14 +824,14 @@ fun HomeScreen(
                                 // Use collected state (not .value) so UI reacts to changes from background
                                 val activeDevice = homeUiState.connectedDevice ?: lastConnectedDevice ?: btManager.getReconnectTarget()
                                 val deviceName = activeDevice?.name ?: uiResources.getString(R.string.ui_no_host)
-                                
+
                                 Box(
                                     modifier = Modifier
                                         .size(6.dp)
                                         .clip(CircleShape)
                                         .background(statusLedColor)
                                 )
-                                
+
                                 Text(
                                     text = deviceName,
                                     color = Color.White,
@@ -818,7 +839,7 @@ fun HomeScreen(
                                     fontWeight = FontWeight.Bold,
                                     fontFamily = FontFamily.SansSerif
                                 )
-                                
+
                                 // Reconnect Button
                                 ReconnectHostButton(btManager)
                             }
@@ -874,7 +895,7 @@ fun HomeScreen(
                                             )
                                         )
                                     }
-                                    
+
                                     // NUM
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
@@ -911,7 +932,7 @@ fun HomeScreen(
                                             )
                                         )
                                     }
-                                    
+
                                     // SCR
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
@@ -1162,6 +1183,11 @@ fun HomeScreen(
                             )
                         }
                     }
+                    }, pad = {
+                        CombinedPad(btManager, sharedPrefs) {
+                            view.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+                        }
+                    })
                 }
             }
         } else {

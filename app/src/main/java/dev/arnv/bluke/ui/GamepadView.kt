@@ -481,6 +481,7 @@ fun GamepadView(
     val isConnected = connectedDevNow != null
     val deviceName = (connectedDevNow ?: btManager.getReconnectTarget())?.name ?: uiResources.getString(R.string.ui_no_host)
 
+    val stickPulses = remember { StickPulses() }
     var buttonMask by remember { mutableIntStateOf(0) }
     var dpadMask by remember { mutableIntStateOf(0) }
     var isGamepadDirty by remember { mutableStateOf(false) }
@@ -490,6 +491,7 @@ fun GamepadView(
     var rightStickX by remember { mutableFloatStateOf(0f) }
     var rightStickY by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(modeSwitchBusy, config.id, isEditMode, dpadOutputMode, connectedDevNow) {
+        stickPulses.clear()
         if (modeSwitchBusy || buttonMask != 0 || dpadMask != 0 ||
             leftStickX != 0f || leftStickY != 0f || rightStickX != 0f || rightStickY != 0f || isGamepadDirty) {
             btManager.sendGamepadReport(0, 0, 0f, 0f, 0f, 0f)
@@ -540,6 +542,7 @@ fun GamepadView(
     DisposableEffect(btManager, inputLifecycleOwner) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
             if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) {
+                stickPulses.clear()
                 buttonMask = 0
                 dpadMask = 0
                 leftStickX = 0f
@@ -552,6 +555,7 @@ fun GamepadView(
         }
         inputLifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
+            stickPulses.clear()
             commitLayoutPrefs()
             inputLifecycleOwner.lifecycle.removeObserver(observer)
             // Do not leave the host with a sampled stick/button state after this UI and its
@@ -568,6 +572,18 @@ fun GamepadView(
     val releaseButton = { bitIndex: Int ->
         buttonMask = buttonMask and (1 shl bitIndex).inv()
         transmitGamepadState(true)
+    }
+    fun tapStick(index: Int) {
+        val token = stickPulses.start(index)
+        pressButton(index)
+        scope.launch {
+            delay(100L.milliseconds)
+            if (stickPulses.finish(index, token)) releaseButton(index)
+        }
+    }
+    fun holdStick(index: Int, hold: Boolean) {
+        stickPulses.cancel(index)
+        if (hold) pressButton(index) else releaseButton(index)
     }
 
     Box(
@@ -764,11 +780,7 @@ fun GamepadView(
                             .testTag("vibration_gamepad_toggle"),
                         contentAlignment = Alignment.Center
                     ) {
-                        if (isVibrationEnabled) {
-                            Icon(Icons.Default.Vibration, uiResources.getString(R.string.ui_haptics), tint = Color.White, modifier = Modifier.size(12.dp))
-                        } else {
-                            Icon(painterResource(R.drawable.ic_vibration_off), uiResources.getString(R.string.ui_haptics), tint = Color.White, modifier = Modifier.size(12.dp))
-                        }
+                        VibrationIcon(isVibrationEnabled, Modifier.size(16.dp))
                     }
                 }
             }
@@ -807,10 +819,10 @@ fun GamepadView(
                             GamepadAnalogStick(
                                 label = "L",
                                 isClicked = { (buttonMask and (1 shl 10)) != 0 },
-                                isHeld = { (buttonMask and (1 shl 10)) != 0 },
+                                isHeld = { (buttonMask and (1 shl 10)) != 0 && !stickPulses.active(10) },
                                 onMove = { x, y -> leftStickX = x; leftStickY = y; transmitGamepadState(false) },
-                                onStickClick = { scope.launch { pressButton(10); delay(100L.milliseconds); releaseButton(10) } },
-                                onToggleHold = { hold -> if (hold) pressButton(10) else releaseButton(10) }
+                                onStickClick = { tapStick(10) },
+                                onToggleHold = { hold -> holdStick(10, hold) }
                             )
                         }
                         Spacer(Modifier.height(16.dp))
@@ -996,10 +1008,10 @@ fun GamepadView(
                             GamepadAnalogStick(
                                 label = "R",
                                 isClicked = { (buttonMask and (1 shl 11)) != 0 },
-                                isHeld = { (buttonMask and (1 shl 11)) != 0 },
+                                isHeld = { (buttonMask and (1 shl 11)) != 0 && !stickPulses.active(11) },
                                 onMove = { x, y -> rightStickX = x; rightStickY = y; transmitGamepadState(false) },
-                                onStickClick = { scope.launch { pressButton(11); delay(100L.milliseconds); releaseButton(11) } },
-                                onToggleHold = { hold -> if (hold) pressButton(11) else releaseButton(11) }
+                                onStickClick = { tapStick(11) },
+                                onToggleHold = { hold -> holdStick(11, hold) }
                             )
                         }
                         Spacer(Modifier.height(12.dp))
@@ -1044,10 +1056,10 @@ fun GamepadView(
                             GamepadAnalogStick(
                                 label = "L",
                                 isClicked = { (buttonMask and (1 shl 10)) != 0 },
-                                isHeld = { (buttonMask and (1 shl 10)) != 0 },
+                                isHeld = { (buttonMask and (1 shl 10)) != 0 && !stickPulses.active(10) },
                                 onMove = { x, y -> leftStickX = x; leftStickY = y; transmitGamepadState(false) },
-                                onStickClick = { scope.launch { pressButton(10); delay(100L.milliseconds); releaseButton(10) } },
-                                onToggleHold = { hold -> if (hold) pressButton(10) else releaseButton(10) }
+                                onStickClick = { tapStick(10) },
+                                onToggleHold = { hold -> holdStick(10, hold) }
                             )
                         }
                     }
@@ -1214,10 +1226,10 @@ fun GamepadView(
                             GamepadAnalogStick(
                                 label = "R",
                                 isClicked = { (buttonMask and (1 shl 11)) != 0 },
-                                isHeld = { (buttonMask and (1 shl 11)) != 0 },
+                                isHeld = { (buttonMask and (1 shl 11)) != 0 && !stickPulses.active(11) },
                                 onMove = { x, y -> rightStickX = x; rightStickY = y; transmitGamepadState(false) },
-                                onStickClick = { scope.launch { pressButton(11); delay(100L.milliseconds); releaseButton(11) } },
-                                onToggleHold = { hold -> if (hold) pressButton(11) else releaseButton(11) }
+                                onStickClick = { tapStick(11) },
+                                onToggleHold = { hold -> holdStick(11, hold) }
                             )
                         }
                     }
@@ -2364,12 +2376,12 @@ private fun GamepadAnalogStick(
                     val centerPx = size.width / 2f
                     val maxInputRadius = 32.dp.toPx()  // Wide linear touch response radius
                     val maxVisualRadius = 22.dp.toPx() // Clean visual cap travel boundary
-                    val tapSlopPx = 8f
+                    val tapSlopPx = 8.dp.toPx()
 
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         val pointerId = down.id
-                        val downTime = System.currentTimeMillis()
+                        val tap = StickTap(down.uptimeMillis, tapSlopPx)
 
                         val updateStickOffset = { pos: Offset ->
                             val dx = pos.x - centerPx
@@ -2400,15 +2412,9 @@ private fun GamepadAnalogStick(
                                 val event = awaitPointerEvent()
                                 val change = event.changes.firstOrNull { it.id == pointerId } ?: break
 
+                                tap.move((change.position - down.position).getDistance())
                                 if (!change.pressed) {
-                                    val dragDistance = sqrt((change.position.x - down.position.x) * (change.position.x - down.position.x) +
-                                                            (change.position.y - down.position.y) * (change.position.y - down.position.y))
-
-                                    if (dragDistance < tapSlopPx && System.currentTimeMillis() - downTime < 250) {
-                                        if (!currentIsHeld) {
-                                            currentOnStickClick()
-                                        }
-                                    }
+                                    if (!currentIsHeld && tap.isClick(change.uptimeMillis)) currentOnStickClick()
                                     break
                                 }
 

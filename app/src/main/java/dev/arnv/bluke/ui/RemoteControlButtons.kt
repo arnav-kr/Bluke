@@ -1,5 +1,7 @@
 package dev.arnv.bluke.ui
 
+import androidx.compose.material.icons.filled.Vibration
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.horizontalScroll
@@ -282,4 +284,13 @@ internal fun ToolbarPill(
         verticalAlignment = Alignment.CenterVertically,
         content = content,
     )
+}
+
+@Composable
+internal fun VibrationIcon(enabled: Boolean, modifier: Modifier = Modifier, tint: Color = Color.White) {
+    val label = androidx.compose.ui.res.stringResource(if (enabled) dev.arnv.bluke.R.string.ui_disable_vibration
+        else dev.arnv.bluke.R.string.ui_enable_vibration)
+    if (enabled) androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Default.Vibration, label, modifier, tint)
+    else androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(dev.arnv.bluke.R.drawable.ic_vibration_off),
+        label, modifier, tint)
 }

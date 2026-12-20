@@ -31,10 +31,15 @@ Use an empty note and synthetic text. Record Android build, host OS, keyboard la
 
 ## Local verification on this branch
 
-The Help and Phone Keyboard revision passed 355 JVM tests, including the rendering tests, plus a separate visual comparison against 158 reference images. Phone previews use 393 × 852 dp and 412 × 915 dp. Additional 673 × 841 dp and 1280 × 800 dp previews cover expanded widths. The inset tests cover a tall docked keyboard, short landscape viewport, visible floating keyboard with zero bottom inset, and hidden keyboard. They verify button alignment, editor bounds and the visibility of Show keyboard. The blank region below the controls represents the reserved inset. These tests do not emulate an actual hinge, dictate speech or inspect third-party keyboard recommendations.
+The local suite covers 365 JVM tests, including rendering tests, and a separate comparison against 176 reference images. The shortcut editor tests cover key replacement, navigation remapping, row editing, 1,024 seeded layout round trips, and selected and locked keys at the edges in both themes. A 320 dp preview at 160% font size checks the last shortcut stays visible.
 
+The Android controller test compares all 4,096 combinations of twelve buttons with all sixteen direction masks against the button positions used by the Android 16 emulator’s Generic.kl. This covers report encoding. It does not establish how a particular TV, browser or game interprets a composite Bluetooth device.
 
-The previous debug suite passed 341 tests without skips, including three new host protocol tests. Roborazzi separately verified 128 unchanged images. Android lint reported zero errors and one version notice for the Compose compiler plugin. Kotlin 2.2.10 stays aligned with the bundled Kotlin Gradle plugin. Gradle also reported a deprecated Configuration.setVisible call. Check plugin compatibility before moving to a new major Gradle version.
+Phone previews use 393 × 852 dp and 412 × 915 dp. Expanded windows cover 673 × 841 dp and 1280 × 800 dp. Book and tabletop tests inject hinge bounds. The inset tests cover a tall docked keyboard, short landscape viewport, floating keyboard with zero bottom inset and hidden keyboard. The blank region below the controls represents the reserved inset.
+
+The five Android journeys cover navigation, recreation, keyboard preferences, shortcut remapping, and switching between Live and Draft during a simulated disconnect and retry. On the disposable Android 16 emulator, pass `-e inspectIme true` to PhoneTypingJourneyTest with Gboard enabled to capture Live, Draft, return and offline screens using synthetic text. This is an optional local check. It does not verify dictation, physical folding hardware or a Bluetooth host.
+
+Android lint reports one version notice for the Compose compiler plugin. Kotlin 2.2.10 stays aligned with the bundled Kotlin Gradle plugin.
 
 Before the shortcut preference journey was added, both instrumentation tests passed on each of these disposable x86-64 emulators. The tests exercise navigation and recreation with Bluetooth permissions granted. They do not pair the emulator with an external host.
 

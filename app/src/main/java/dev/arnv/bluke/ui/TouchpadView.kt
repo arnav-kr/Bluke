@@ -72,7 +72,7 @@ fun TouchpadView(
     val uiResources = androidx.compose.ui.platform.LocalResources.current
     val context = LocalContext.current
     // Preferences & Config States
-    var buttonMode by remember { mutableStateOf(TrackpadButtonMode.CLICKPAD) }
+    var buttonMode by remember { mutableStateOf(sharedPrefs.clickLayout()) }
     var showNumpadLed by rememberSaveable { mutableStateOf(false) }
     var isVibrationEnabled by remember {
         mutableStateOf(sharedPrefs.getBoolean("touchpad_vibration_enabled", true))
@@ -306,6 +306,7 @@ fun TouchpadView(
                                 val values = TrackpadButtonMode.entries
                                 val nextMode = values[(buttonMode.ordinal + 1) % values.size]
                                 buttonMode = nextMode
+                                sharedPrefs.edit { putInt("touchpad_click_layout", nextMode.ordinal) }
                                 triggerVibration(15)
                             }
                             .padding(horizontal = 8.dp),
@@ -403,21 +404,7 @@ fun TouchpadView(
                             .testTag("vibration_toggle"),
                         contentAlignment = Alignment.Center
                     ) {
-                        if (isVibrationEnabled) {
-                            Icon(
-                                imageVector = Icons.Default.Vibration,
-                                contentDescription = uiResources.getString(R.string.ui_haptics_vibration),
-                                tint = Color.White,
-                                modifier = Modifier.size(12.dp)
-                            )
-                        } else {
-                            Icon(
-                                painter = painterResource(id = R.drawable.ic_vibration_off),
-                                contentDescription = uiResources.getString(R.string.ui_haptics_vibration),
-                                tint = Color.White,
-                                modifier = Modifier.size(12.dp)
-                            )
-                        }
+                        VibrationIcon(isVibrationEnabled, Modifier.size(16.dp))
                     }
                 }
             }

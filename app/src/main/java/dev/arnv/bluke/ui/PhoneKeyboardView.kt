@@ -2,21 +2,19 @@ package dev.arnv.bluke.ui
 
 import androidx.compose.ui.res.stringResource
 import androidx.compose.material.icons.filled.*
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.ToggleButtonDefaults
-import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Button
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 
@@ -28,13 +26,16 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.*
 import androidx.compose.material.icons.filled.Close
@@ -57,6 +58,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -73,14 +75,14 @@ const val UNICODE_ENTRY_MODE_PREFERENCE = "unicode_entry_mode"
 private const val PHONE_KEYBOARD_SOUND_PREFERENCE = "phone_keyboard_sound_enabled"
 private const val PHONE_KEYBOARD_VIBRATION_PREFERENCE = "phone_keyboard_vibration_enabled"
 
-private val PhoneKeyboardCanvasColor = Color(0xFF1D1D1D)
 
 /** How long the record of sent keys stays up after the last keystroke. */
 private const val ECHO_TIMEOUT_MILLIS = 4_000L
 
 class PhoneDraft {
     var editing by mutableStateOf(false)
-    var text by mutableStateOf("")
+    var value by mutableStateOf(TextFieldValue())
+    val text get() = value.text
     var interrupted by mutableStateOf(false)
 }
 
@@ -111,19 +113,18 @@ fun PhoneKeyboardView(
     draft: PhoneDraft = remember { PhoneDraft() },
     keyboardVisible: Boolean = WindowInsets.isImeVisible,
     keyboardInsets: WindowInsets = WindowInsets.ime,
+    touchpad: (@Composable () -> Unit)? = null,
 ) {
     val uiResources = androidx.compose.ui.platform.LocalResources.current
     val context = LocalContext.current
     val view = LocalView.current
-    val compact = androidx.compose.ui.platform.LocalWindowInfo.current.containerDpSize.width < 388.dp ||
-        androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.2f
-
     val hostLayout = remember(sharedPrefs) {
         HostLayouts.byId(sharedPrefs.getString(HOST_LAYOUT_PREFERENCE, null))
     }
     val unicodeMode = remember(sharedPrefs) {
         UnicodeEntry.UnicodeEntryMode.byId(sharedPrefs.getString(UNICODE_ENTRY_MODE_PREFERENCE, null))
     }
+    val navigation = remember(sharedPrefs) { ImeKeyBar.block(sharedPrefs) }
     val keyRows = remember(sharedPrefs) { ImeKeyBar.resolve(ImeKeyBar.load(sharedPrefs)) }
 
     // Off by default: the phone keyboard already clicks and buzzes for its own keys, and doubling
@@ -188,7 +189,7 @@ fun PhoneKeyboardView(
                 continue
             }
             if (pendingStrokes == 0 && draft.editing) {
-                draft.text = ""
+                draft.value = TextFieldValue()
                 draft.interrupted = false
                 statusNotice = uiResources.getString(R.string.ime_done)
             }
@@ -327,7 +328,12 @@ fun PhoneKeyboardView(
         if (draft.editing) {
             focus.requestFocus()
             softwareKeyboard?.show()
-        } else inputView.showKeyboard()
+        } else {
+            // Let the previous text input session finish requesting its hide before showing Live.
+            inputView.requestFocus()
+            withFrameNanos { }
+            if (inputView.isAttachedToWindow) inputView.showKeyboard()
+        }
     }
 
     DisposableEffect(Unit) {
@@ -356,103 +362,24 @@ fun PhoneKeyboardView(
         feedback()
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(PhoneKeyboardCanvasColor)
-            .windowInsetsPadding(WindowInsets.safeDrawing)
-            // Keeps the key bar directly above the soft keyboard.
-            .windowInsetsPadding(keyboardInsets)
-            .testTag("phone_keyboard_view_root"),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        CompactInputToolbar {
-            Row(Modifier.testTag("phone_toolbar_navigation"), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                ToolbarPill(onClick = {
-                    softwareKeyboard?.hide()
-                    onClose()
-                }) {
-                    Icon(Icons.Default.Close, uiResources.getString(R.string.ui_close), tint = Color.White, modifier = Modifier.size(16.dp))
-                    if (!compact && androidx.compose.ui.platform.LocalWindowInfo.current.containerDpSize.width >= 460.dp) {
-                        Spacer(Modifier.width(4.dp))
-                        Text(stringResource(R.string.ui_close), color = Color.White, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                    }
-                }
-                ToolbarPill(
-                    onClick = {
-                        val enabled = sharedPrefs.enabledInputModes()
-                        val index = enabled.indexOfFirst { it.id == launchMode }
-                        softwareKeyboard?.hide()
-                        onModeChange(enabled[(index + 1) % enabled.size].id)
-                    },
-                    onLongClick = {
-                        context.startActivity(Intent(context, QuickCycleActivity::class.java))
-                    },
-                ) {
-                    Icon(Icons.Default.PhoneAndroid, uiResources.getString(R.string.ui_switch_mode_action), tint = Color.White, modifier = Modifier.size(16.dp))
-                    if (!compact && androidx.compose.ui.platform.LocalWindowInfo.current.containerDpSize.width >= 460.dp) {
-                        Spacer(Modifier.width(4.dp))
-                        Text(
-                            uiResources.getString(R.string.ui_phone_keyboard),
-                            color = Color.White,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
-                }
-            }
-            Row(Modifier.testTag("phone_toolbar_actions"), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (!draft.editing) ToolbarPill(onClick = {
-                    sendClipboard()
-                    feedback()
-                }) {
-                    Icon(Icons.Default.ContentPasteGo, stringResource(R.string.ui_type_the_clipboard_on_the_host),
-                        tint = Color.White, modifier = Modifier.size(16.dp).testTag("phone_keyboard_paste"))
-                }
-                ToolbarPill(onClick = {
-                    isSoundEnabled = !isSoundEnabled
-                    sharedPrefs.edit { putBoolean(PHONE_KEYBOARD_SOUND_PREFERENCE, isSoundEnabled) }
-                    if (isSoundEnabled) soundSynth.playPress()
-                }) {
-                    Icon(
-                        if (isSoundEnabled) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff,
-                        if (isSoundEnabled) uiResources.getString(R.string.ui_key_sounds_on) else uiResources.getString(R.string.ui_key_sounds_off),
-                        tint = Color.White.copy(alpha = if (isSoundEnabled) 1f else 0.5f),
-                        modifier = Modifier.size(16.dp).testTag("phone_keyboard_sound_toggle"),
-                    )
-                }
-                ToolbarPill(onClick = {
-                    isVibrationEnabled = !isVibrationEnabled
-                    sharedPrefs.edit { putBoolean(PHONE_KEYBOARD_VIBRATION_PREFERENCE, isVibrationEnabled) }
-                    if (isVibrationEnabled) view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                }) {
-                    Icon(
-                        Icons.Default.Vibration,
-                        if (isVibrationEnabled) uiResources.getString(R.string.ui_vibration_on) else uiResources.getString(R.string.ui_vibration_off),
-                        tint = Color.White.copy(alpha = if (isVibrationEnabled) 1f else 0.5f),
-                        modifier = Modifier.size(16.dp).testTag("phone_keyboard_vibration_toggle"),
-                    )
-                }
-                ToolbarPill(onClick = {
-                    context.startActivity(Intent(context, dev.arnv.bluke.KeyboardSettingsActivity::class.java))
-                }) {
-                    Icon(Icons.Default.Settings, stringResource(R.string.ui_settings), tint = Color.White, modifier = Modifier.size(16.dp))
-                }
-            }
-        }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp).testTag("phone_modes"),
+    var usePad by remember(sharedPrefs) { mutableStateOf(sharedPrefs.getBoolean("ime_touchpad", false)) }
+    val padActive = usePad && touchpad != null && isConnected && !draft.editing
+    val colors = MaterialTheme.colorScheme
+    val modes: @Composable (Modifier) -> Unit = { modifier ->
+        Row(modifier.padding(horizontal = 12.dp).testTag("phone_modes"),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(Modifier.weight(1f).selectableGroup().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-                listOf(false, true).forEach { editing ->
-                    val selected = draft.editing == editing
-                    ToggleButton(checked = selected, enabled = !isSending,
-                        shapes = if (editing) ButtonGroupDefaults.connectedTrailingButtonShapes()
-                            else ButtonGroupDefaults.connectedLeadingButtonShapes(),
-                        modifier = Modifier.semantics { role = Role.RadioButton },
-                        onCheckedChange = {
+            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                SingleChoiceSegmentedButtonRow(Modifier.widthIn(max = 204.dp).fillMaxWidth(), space = 0.dp) {
+                    listOf(false, true).forEachIndexed { index, editing ->
+                        val selected = draft.editing == editing
+                        SegmentedButton(selected = selected, enabled = !isSending,
+                            shape = SegmentedButtonDefaults.itemShape(index, 2),
+                            contentPadding = PaddingValues(horizontal = 8.dp),
+                            border = androidx.compose.foundation.BorderStroke(0.dp, Color.Transparent),
+                            colors = SegmentedButtonDefaults.colors(activeContainerColor = colors.primary,
+                                activeContentColor = colors.onPrimary, inactiveContainerColor = colors.surfaceContainerHighest,
+                                inactiveContentColor = colors.onSurface),
+                            icon = {}, onClick = {
                             if (!selected) {
                                 inputView.discardComposition()
                                 latch.clear()
@@ -464,10 +391,8 @@ fun PhoneKeyboardView(
                                 draft.editing = editing
                             } else if (!editing) inputView.showKeyboard()
                         }) {
-                        Icon(if (editing) Icons.Default.Edit else Icons.Default.Keyboard, null,
-                            Modifier.size(ToggleButtonDefaults.IconSize))
-                        Spacer(Modifier.width(ToggleButtonDefaults.IconSpacing))
-                        Text(stringResource(if (editing) R.string.ime_draft else R.string.ime_live))
+                            Text(stringResource(if (editing) R.string.ime_draft else R.string.ime_live), maxLines = 1)
+                        }
                     }
                 }
             }
@@ -478,152 +403,304 @@ fun PhoneKeyboardView(
                     if (epoch != null) queueText(epoch, draft.text)
                     else statusNotice = uiResources.getString(R.string.ui_host_offline)
                 }) { Text(stringResource(R.string.ime_send)) }
-            } else {
+            } else if (androidx.compose.ui.platform.LocalDensity.current.fontScale < 1.5f) {
                 Text(hostLayout.displayName + if (unicodeMode != UnicodeEntry.UnicodeEntryMode.OFF) " + ${unicodeMode.displayName}" else "",
                     Modifier.widthIn(max = 124.dp), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.labelMedium, color = Color.LightGray)
+                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        if (draft.editing) {
-            val notice = when {
-                !isConnected -> stringResource(R.string.ui_host_offline)
-                isSending -> null
-                statusNotice != null -> statusNotice
-                draft.interrupted -> stringResource(R.string.ui_stopped_the_rest_was_not_sent)
-                '\n' in draft.text -> stringResource(R.string.ime_lines)
-                else -> null
+    }
+    BoxWithConstraints(Modifier.fillMaxSize().background(colors.surface)
+        .windowInsetsPadding(WindowInsets.safeDrawing).windowInsetsPadding(keyboardInsets)
+        .testTag("phone_keyboard_view_root")) {
+        val short = maxHeight < 264.dp && maxWidth >= 560.dp
+        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(Modifier.fillMaxWidth().height(48.dp).background(colors.surfaceContainer),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Row(Modifier.testTag("phone_toolbar_navigation")) {
+                    IconButton(onClick = { softwareKeyboard?.hide(); onClose() }) {
+                        Icon(Icons.Default.Close, stringResource(R.string.ui_close), tint = colors.onSurface)
+                    }
+                    Box(Modifier.size(48.dp).clip(androidx.compose.foundation.shape.CircleShape).combinedClickable(
+                        onClickLabel = stringResource(R.string.ui_next_input_mode),
+                        onLongClickLabel = stringResource(R.string.ui_configure_input_mode_cycle),
+                        onLongClick = { context.startActivity(Intent(context, QuickCycleActivity::class.java)) },
+                        onClick = {
+                            val enabled = sharedPrefs.enabledInputModes()
+                            val next = (enabled.indexOfFirst { it.id == launchMode } + 1) % enabled.size
+                            if (enabled[next].id != launchMode) {
+                                softwareKeyboard?.hide()
+                                onModeChange(enabled[next].id)
+                            }
+                        }), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.PhoneAndroid, stringResource(R.string.ui_switch_mode_action), tint = colors.onSurface)
+                    }
+                }
+                if (short) modes(Modifier.weight(1f))
+                Row(Modifier.testTag("phone_toolbar_actions").horizontalScroll(rememberScrollState())) {
+                    if (!draft.editing && touchpad != null) {
+                        androidx.compose.material3.FilledTonalIconToggleButton(
+                            checked = usePad, enabled = isConnected, modifier = Modifier.testTag("live_pad_toggle"),
+                            onCheckedChange = {
+                                usePad = it
+                                sharedPrefs.edit { putBoolean("ime_touchpad", it) }
+                                if (it && short) inputView.hideKeyboard()
+                            }) {
+                            Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_touchpad), stringResource(if (usePad) R.string.desk_hide else R.string.desk_show))
+                        }
+                    }
+                    if (!draft.editing) IconButton(onClick = { sendClipboard(); feedback() }) {
+                        Icon(Icons.Default.ContentPasteGo, stringResource(R.string.ui_type_the_clipboard_on_the_host),
+                            Modifier.testTag("phone_keyboard_paste"), tint = colors.onSurface)
+                    }
+                    IconButton(onClick = {
+                        isSoundEnabled = !isSoundEnabled
+                        sharedPrefs.edit { putBoolean(PHONE_KEYBOARD_SOUND_PREFERENCE, isSoundEnabled) }
+                        if (isSoundEnabled) soundSynth.playPress()
+                    }) {
+                        Icon(if (isSoundEnabled) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff,
+                            stringResource(if (isSoundEnabled) R.string.ui_key_sounds_on else R.string.ui_key_sounds_off),
+                            Modifier.testTag("phone_keyboard_sound_toggle"), tint = colors.onSurface)
+                    }
+                    IconButton(onClick = {
+                        isVibrationEnabled = !isVibrationEnabled
+                        sharedPrefs.edit { putBoolean(PHONE_KEYBOARD_VIBRATION_PREFERENCE, isVibrationEnabled) }
+                        if (isVibrationEnabled) view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                    }) {
+                        VibrationIcon(isVibrationEnabled, Modifier.size(24.dp).testTag("phone_keyboard_vibration_toggle"), colors.onSurface)
+                    }
+                    IconButton(onClick = {
+                        context.startActivity(Intent(context, dev.arnv.bluke.KeyboardSettingsActivity::class.java).putExtra("phone_keyboard", true))
+                    }) { Icon(Icons.Default.Settings, stringResource(R.string.ui_settings), tint = colors.onSurface) }
+                }
             }
-            if (notice != null) Text(notice, Modifier.padding(horizontal = 16.dp), color = Color.White, style = MaterialTheme.typography.bodySmall)
-            OutlinedTextField(
-                value = draft.text,
-                onValueChange = { draft.text = it; statusNotice = null; draft.interrupted = false },
-                modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 12.dp)
-                    .fillMaxWidth().weight(1f)
-                    .focusRequester(focus).testTag("phone_draft"),
-                readOnly = isSending,
-                placeholder = { Text(stringResource(R.string.ime_hint)) },
-                keyboardOptions = KeyboardOptions(autoCorrectEnabled = true),
-                shape = MaterialTheme.shapes.large,
-                colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White,
-                    focusedPlaceholderColor = Color.LightGray, unfocusedPlaceholderColor = Color.LightGray,
-                    focusedContainerColor = Color.White.copy(alpha = 0.08f),
-                    unfocusedContainerColor = Color.White.copy(alpha = 0.08f),
-                    focusedBorderColor = Color.Transparent, unfocusedBorderColor = Color.Transparent, cursorColor = Color.White)
-            )
-        } else {
-            // The rest of the screen is a target for bringing the keyboard back after it is dismissed.
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                    ) { inputView.showKeyboard() }
-                    .testTag("phone_keyboard_surface"),
-                contentAlignment = Alignment.Center,
-            ) {
-                // Zero-size host for the view that actually owns the IME connection.
-                androidx.compose.runtime.key(inputView) { AndroidView(factory = { inputView }, modifier = Modifier.size(1.dp).alpha(0f)) }
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.padding(horizontal = 16.dp),
+            if (draft.editing) {
+                val notice = when {
+                    !isConnected -> stringResource(R.string.ui_host_offline)
+                    isSending -> null
+                    statusNotice != null -> statusNotice
+                    draft.interrupted -> stringResource(R.string.ui_stopped_the_rest_was_not_sent)
+                    '\n' in draft.text -> stringResource(R.string.ime_lines)
+                    else -> null
+                }
+                if (notice != null) Text(notice, Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodySmall)
+                DisposableEffect(draft) {
+                    // Retain the local selection when the editor is recreated, never an old IME composition.
+                    onDispose { draft.value = draft.value.copy(composition = null) }
+                }
+                OutlinedTextField(
+                    value = draft.value,
+                    onValueChange = { value ->
+                        if (!isSending) {
+                            if (value.text != draft.text) {
+                                statusNotice = null
+                                draft.interrupted = false
+                            }
+                            draft.value = value
+                        }
+                    },
+                    modifier = Modifier.weight(1f).widthIn(max = 760.dp).fillMaxWidth().padding(12.dp)
+                        .focusRequester(focus).testTag("phone_draft"),
+                    readOnly = isSending,
+                    placeholder = { Text(stringResource(R.string.ime_hint)) },
+                    keyboardOptions = KeyboardOptions(autoCorrectEnabled = true),
+                    shape = MaterialTheme.shapes.large,
+                    colors = OutlinedTextFieldDefaults.colors(focusedTextColor = MaterialTheme.colorScheme.onSurface, unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+                        focusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant, unfocusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        focusedContainerColor = colors.surfaceContainerHigh,
+                        unfocusedContainerColor = colors.surfaceContainerHigh,
+                        focusedBorderColor = Color.Transparent, unfocusedBorderColor = Color.Transparent, cursorColor = colors.primary)
+                )
+            } else {
+                // The rest of the screen is a target for bringing the keyboard back after it is dismissed.
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .then(if (padActive) Modifier else Modifier.clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                        ) { inputView.showKeyboard() })
+                        .testTag("phone_keyboard_surface"),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    val echoEntries = remember(latchRevision, echoClears) { echo.entries }
-                    if (echoEntries.isNotEmpty()) KeystrokeEchoLine(echoEntries,
-                        keyRows.any { row -> row.any { it.id == "mod_cmd" || it.id.startsWith("cmd_") } })
-                    if (!isConnected) {
-                        Text(stringResource(R.string.ui_not_connected_nothing_is_being_sent),
-                            style = MaterialTheme.typography.bodyMedium, color = Color.LightGray)
-                    }
-                    if (!keyboardVisible && !isSending) {
-                        FilledTonalButton(onClick = { inputView.showKeyboard() }) {
-                            Icon(Icons.Default.Keyboard, null, Modifier.size(ButtonDefaults.IconSize))
-                            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                            Text(stringResource(R.string.ui_show_keyboard))
+                    if (padActive) {
+                        Box(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp)
+                            .clip(MaterialTheme.shapes.extraLarge).background(colors.surfaceContainerHigh)
+                            .testTag("live_touchpad")) {
+                            touchpad?.invoke()
                         }
                     }
-                    if (composing.isNotEmpty()) {
-                        // Some keyboards still compose a word before committing it; show it so the
-                        // wait before it reaches the host does not look like a dropped keystroke.
-                        Text(
-                            text = uiResources.getString(R.string.ui_composing_1_s, composing),
-                            color = MaterialTheme.colorScheme.primary,
-                            style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier.testTag("phone_keyboard_composing"),
-                        )
+                    // Zero-size host for the view that actually owns the IME connection.
+                    androidx.compose.runtime.key(inputView) { AndroidView(factory = { inputView }, modifier = Modifier.size(1.dp).alpha(0f)) }
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.align(if (padActive) Alignment.TopCenter else Alignment.Center)
+                            .padding(horizontal = 16.dp, vertical = if (padActive) 12.dp else 0.dp),
+                    ) {
+                        val echoEntries = remember(latchRevision, echoClears) { echo.entries }
+                        if (echoEntries.isNotEmpty()) KeystrokeEchoLine(echoEntries,
+                            keyRows.any { row -> row.any { it.id == "mod_cmd" || it.id.startsWith("cmd_") } })
+                        if (!isConnected) {
+                            Text(stringResource(R.string.ui_not_connected_nothing_is_being_sent),
+                                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        val docked = keyboardInsets.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
+                        if (!keyboardVisible && !docked && !isSending) {
+                            FilledTonalButton(onClick = { inputView.showKeyboard() }) {
+                                Icon(Icons.Default.Keyboard, null, Modifier.size(ButtonDefaults.IconSize))
+                                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                                Text(stringResource(R.string.ui_show_keyboard))
+                            }
+                        }
+                        if (composing.isNotEmpty()) {
+                            // Some keyboards still compose a word before committing it; show it so the
+                            // wait before it reaches the host does not look like a dropped keystroke.
+                            Text(
+                                text = uiResources.getString(R.string.ui_composing_1_s, composing),
+                                color = MaterialTheme.colorScheme.primary,
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.testTag("phone_keyboard_composing"),
+                            )
+                        }
+                        droppedNotice?.let { dropped ->
+                            Text(
+                                text = stringResource(R.string.input_unsupported, dropped.codePointCount(0, dropped.length)),
+                                color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.labelSmall,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.testTag("phone_keyboard_dropped_notice"),
+                            )
+                        }
+                        statusNotice?.let { status ->
+                            Text(
+                                text = status,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.labelSmall,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.testTag("phone_keyboard_status_notice"),
+                            )
+                        }
+                        SendProgress(pending = { pendingStrokes }, onStop = ::stopSending)
                     }
-                    droppedNotice?.let { dropped ->
-                        Text(
-                            text = stringResource(R.string.input_unsupported, dropped.codePointCount(0, dropped.length)),
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.labelSmall,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.testTag("phone_keyboard_dropped_notice"),
-                        )
-                    }
-                    statusNotice?.let { status ->
-                        Text(
-                            text = status,
-                            color = Color.White.copy(alpha = 0.7f),
-                            style = MaterialTheme.typography.labelSmall,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.testTag("phone_keyboard_status_notice"),
-                        )
-                    }
-                    SendProgress(pending = { pendingStrokes }, onStop = ::stopSending)
                 }
-            }
 
-            // Everything here goes to the *host*: "Back" is the host's back navigation (Alt+Left),
-            // not this phone's back gesture.
-            val latchStates = remember(latchRevision) { latch.snapshot() }
-            val rows = remember(keyRows, compact) {
-                val extra = listOf("backspace", "enter").filter { id -> keyRows.flatten().none { it.id == id } }
-                    .map { checkNotNull(ImeKeyBar.byId(it)) }
-                val paired = List(2) { row -> keyRows.getOrNull(row).orEmpty() + listOfNotNull(extra.getOrNull(row)) }
-                if (compact) listOf(paired.first()) + paired.last().chunked(3) else paired.filter { it.isNotEmpty() }
+                if (!short) modes(Modifier.widthIn(max = 680.dp).fillMaxWidth())
+                // Everything here goes to the *host*: "Back" is the host's back navigation (Alt+Left),
+                // not this phone's back gesture.
+                val latchStates = remember(latchRevision) { latch.snapshot() }
+                val rows = remember(keyRows, short) {
+                    if (short && keyRows.map { row -> row.map { it.id } } == ImeKeyBar.DEFAULT_ROWS)
+                        keyRows.flatten().chunked(8)
+                    else keyRows
+                }
+                ShortcutRail(rows, navigation, latchStates) { _, _, def -> onKeyBarPress(def) }
             }
-            CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
-                Column(Modifier.align(Alignment.CenterHorizontally).widthIn(max = 640.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 4.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (compact && rows.first().isNotEmpty()) KeyBarRow(rows.first(), latchStates, ::onKeyBarPress)
-                    keyRows.drop(2).forEach { KeyBarRow(it, latchStates, ::onKeyBarPress) }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.Bottom) {
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            rows.drop(if (compact) 1 else 0).forEach { KeyBarRow(it, latchStates, ::onKeyBarPress) }
+            if (draft.editing && !short) modes(Modifier.widthIn(max = 760.dp).fillMaxWidth().padding(bottom = 8.dp))
+        }
+    }
+}
+
+@Composable
+internal fun ShortcutRail(
+    rows: List<List<ImeKeyBar.KeyDef>>,
+    block: List<String>,
+    latchStates: Map<Int, ModifierLatch.State> = emptyMap(),
+    selectedRow: Int = -2,
+    selectedKey: Int = -1,
+    onKey: (Int, Int, ImeKeyBar.KeyDef) -> Unit,
+) {
+    CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
+        BoxWithConstraints(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 4.dp)) {
+            val columns = if (maxWidth >= 560.dp && rows.size == 2) 11 else 7
+            val cell = (maxWidth / columns).coerceIn(40.dp, 60.dp)
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+            @Composable fun line(index: Int) {
+                KeyBarRow(rows[index], latchStates, if (selectedRow == index) selectedKey else -1) { col, def ->
+                    onKey(index, col, def)
+                }
+            }
+            val boundary = (rows.size - 2).coerceAtLeast(0)
+            for (index in 0 until boundary) line(index)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+                Column(Modifier.weight(1f)) {
+                    for (index in boundary until rows.size) line(index)
+                }
+                Column(Modifier.testTag("phone_keyboard_arrows")) {
+                    for (start in listOf(0, 3)) Row {
+                        for (i in start until start + 3) {
+                            val def = checkNotNull(ImeKeyBar.byId(block[i]))
+                            val code = (def.action as? ImeKeyBar.Action.Modifier)?.keyCode
+                            val state = if (selectedRow == -1 && selectedKey == i) ModifierLatch.State.ONCE
+                                else latchStates[code] ?: ModifierLatch.State.OFF
+                            KeyBarKey(def.label, state, Modifier.width(cell), def.id) { onKey(-1, i, def) }
                         }
-                        ArrowCluster(onPress = ::onKeyBarPress)
                     }
                 }
+            }
             }
         }
     }
 }
 
-private val iconKeys = setOf("home", "end", "copy", "paste", "up", "left", "right", "down", "tab", "backspace", "enter", "mod_shift")
+private fun shortcutIcon(id: String) = when (id) {
+    "home" -> Icons.Default.FirstPage
+    "end" -> Icons.AutoMirrored.Filled.LastPage
+    "pgup" -> Icons.Default.KeyboardDoubleArrowUp
+    "pgdn" -> Icons.Default.KeyboardDoubleArrowDown
+    "alt_tab" -> Icons.Default.FlipToFront
+    "undo" -> Icons.AutoMirrored.Filled.Undo
+    "redo" -> Icons.AutoMirrored.Filled.Redo
+    "copy" -> Icons.Default.ContentCopy
+    "paste" -> Icons.Default.ContentPaste
+    "send_clipboard" -> Icons.Default.ContentPasteGo
+    "cut" -> Icons.Default.ContentCut
+    "save" -> Icons.Default.Save
+    "select_all" -> Icons.Default.SelectAll
+    "find" -> Icons.Default.Search
+    "nav_back" -> Icons.AutoMirrored.Filled.ArrowBack
+    "nav_fwd" -> Icons.AutoMirrored.Filled.ArrowForward
+    "super" -> Icons.Default.Apps
+    "mod_super" -> Icons.Default.Window
+    "space" -> Icons.Default.SpaceBar
+    "printscreen" -> Icons.Default.ScreenshotMonitor
+    "up" -> Icons.Default.KeyboardArrowUp
+    "down" -> Icons.Default.KeyboardArrowDown
+    "left" -> Icons.AutoMirrored.Filled.KeyboardArrowLeft
+    "right" -> Icons.AutoMirrored.Filled.KeyboardArrowRight
+    "enter" -> Icons.AutoMirrored.Filled.KeyboardReturn
+    "backspace", "del" -> Icons.AutoMirrored.Filled.Backspace
+    "mod_shift" -> Icons.Default.KeyboardCapslock
+    "tab" -> Icons.AutoMirrored.Filled.KeyboardTab
+    else -> null
+}
+
 
 @Composable
 private fun KeyBarRow(
     keys: List<ImeKeyBar.KeyDef>,
     latchStates: Map<Int, ModifierLatch.State>,
-    onPress: (ImeKeyBar.KeyDef) -> Unit,
+    selected: Int,
+    onPress: (Int, ImeKeyBar.KeyDef) -> Unit,
 ) {
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
     val style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
     val density = androidx.compose.ui.platform.LocalDensity.current
-    val keyWidth = with(density) {
-        keys.maxOf { if (it.id in iconKeys) 0 else measurer.measure(it.label, style).size.width }.toDp() + 6.dp
+    val minimums = keys.map { key ->
+        if (shortcutIcon(key.id) != null) 40.dp else with(density) {
+            maxOf(40.dp, measurer.measure(key.label, style).size.width.toDp() + 8.dp)
+        }
     }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val rowWidth = maxOf(maxWidth, maxOf(36.dp, keyWidth) * keys.size + 4.dp * (keys.size - 1))
+        // A long name should not force every short key to grow and push the last key off screen.
+        val uniform = minimums.max() * keys.size <= maxWidth
+        val rowWidth = maxOf(maxWidth, minimums.fold(0.dp) { sum, width -> sum + width })
         Row(Modifier.horizontalScroll(rememberScrollState()).width(rowWidth),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            for (def in keys) {
-                val state = (def.action as? ImeKeyBar.Action.Modifier)?.let { latchStates[it.keyCode] }
-                KeyBarKey(def.label, state ?: ModifierLatch.State.OFF, Modifier.weight(1f), def.id) { onPress(def) }
+            horizontalArrangement = Arrangement.Start) {
+            for ((index, def) in keys.withIndex()) {
+                val state = if (index == selected) ModifierLatch.State.ONCE else (def.action as? ImeKeyBar.Action.Modifier)?.let { latchStates[it.keyCode] }
+                KeyBarKey(def.label, state ?: ModifierLatch.State.OFF, Modifier.weight(if (uniform) 1f else minimums[index].value), def.id) { onPress(index, def) }
             }
         }
     }
@@ -651,40 +728,11 @@ private fun SendProgress(pending: () -> Int, onStop: () -> Unit) {
         ToolbarPill(onClick = onStop) {
             Text(
                 uiResources.getString(R.string.ui_stop),
-                color = Color.White,
+                color = MaterialTheme.colorScheme.onSurface,
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.testTag("phone_keyboard_stop_sending"),
             )
-        }
-    }
-}
-
-/** The arrows as an inverted T with fixed physical directions. */
-@Composable
-private fun ArrowCluster(onPress: (ImeKeyBar.KeyDef) -> Unit) {
-    val (up, left, down, right) = ImeKeyBar.ARROW_CLUSTER
-    Column(
-        modifier = Modifier.testTag("phone_keyboard_arrows"),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        @Composable
-        fun Arrow(def: ImeKeyBar.KeyDef) = KeyBarKey(
-            label = def.label,
-            latchState = ModifierLatch.State.OFF,
-            modifier = Modifier.width(40.dp),
-            testTagSuffix = def.id,
-        ) { onPress(def) }
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Arrow(checkNotNull(ImeKeyBar.byId("home")))
-            Arrow(up)
-            Arrow(checkNotNull(ImeKeyBar.byId("end")))
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Arrow(left)
-            Arrow(down)
-            Arrow(right)
         }
     }
 }
@@ -708,7 +756,7 @@ private fun KeystrokeEchoLine(entries: List<KeystrokeEcho.Entry>, apple: Boolean
             when (entry) {
                 is KeystrokeEcho.Entry.Text -> Text(
                     text = entry.text,
-                    color = Color.White,
+                    color = MaterialTheme.colorScheme.onSurface,
                     style = MaterialTheme.typography.headlineSmall,
                     fontFamily = FontFamily.Monospace,
                     maxLines = 1,
@@ -716,8 +764,8 @@ private fun KeystrokeEchoLine(entries: List<KeystrokeEcho.Entry>, apple: Boolean
                 is KeystrokeEcho.Entry.Pasted -> PastedEcho(entry)
                 is KeystrokeEcho.Entry.Key -> Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(Color.White.copy(alpha = 0.12f))
+                        .clip(MaterialTheme.shapes.medium)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHighest)
                         .padding(horizontal = 8.dp, vertical = 4.dp),
                 ) {
                     val icon = when (entry.label) {
@@ -732,11 +780,11 @@ private fun KeystrokeEchoLine(entries: List<KeystrokeEcho.Entry>, apple: Boolean
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (icon != null) CompositionLocalProvider(
                             androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr
-                        ) { Icon(icon.first, icon.second, Modifier.size(22.dp), tint = Color.White) }
+                        ) { Icon(icon.first, icon.second, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurface) }
                         val label = if (icon != null) "" else if (apple) entry.label.replace("Super+", "Cmd+") else entry.label
                         if (label.isNotEmpty() || entry.count > 1) Text(
                         text = label + if (entry.count > 1) " ×${entry.count}" else "",
-                        color = Color.White,
+                        color = MaterialTheme.colorScheme.onSurface,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
@@ -765,7 +813,7 @@ private fun PastedEcho(entry: KeystrokeEcho.Entry.Pasted) {
         Icon(Icons.Default.ContentPaste, "Pasted", tint = accent, modifier = Modifier.size(16.dp))
         Text(
             text = entry.preview,
-            color = Color.White,
+            color = MaterialTheme.colorScheme.onSurface,
             style = MaterialTheme.typography.titleMedium,
             fontFamily = FontFamily.Monospace,
             maxLines = 1,
@@ -773,7 +821,7 @@ private fun PastedEcho(entry: KeystrokeEcho.Entry.Pasted) {
         if (entry.truncated) {
             Text(
                 text = "${entry.length} chars",
-                color = Color.White.copy(alpha = 0.6f),
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                 style = MaterialTheme.typography.labelSmall,
                 maxLines = 1,
             )
@@ -796,48 +844,43 @@ private fun KeyBarKey(
     // The dot marks a lock independently of the chosen accent.
     val background = when (latchState) {
         ModifierLatch.State.LOCKED -> accent
-        ModifierLatch.State.ONCE -> accent.copy(alpha = 0.22f)
+        ModifierLatch.State.ONCE -> MaterialTheme.colorScheme.secondaryContainer
         else -> Color.Transparent
     }
-    val textColor = if (latchState == ModifierLatch.State.LOCKED) MaterialTheme.colorScheme.onPrimary else Color.White
+    val textColor = when (latchState) {
+        ModifierLatch.State.ONCE -> MaterialTheme.colorScheme.onSecondaryContainer
+        ModifierLatch.State.LOCKED -> MaterialTheme.colorScheme.onPrimary
+        else -> MaterialTheme.colorScheme.onSurface
+    }
+    val interaction = remember { MutableInteractionSource() }
     Box(
         modifier = modifier
-            .height(40.dp)
-            .clip(RoundedCornerShape(6.dp))
-            .background(background)
+            .height(48.dp)
             .semantics {
                 if (latchState != ModifierLatch.State.OFF)
                     stateDescription = if (latchState == ModifierLatch.State.LOCKED) lockLabel else onceLabel
             }
-            .clickable(onClick = onClick)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .testTag("phone_keyboard_key_$testTagSuffix"),
         contentAlignment = Alignment.Center,
     ) {
+        // Keep the entire cell interactive, including the gutter between painted keys.
+        Box(Modifier.matchParentSize().padding(horizontal = 3.dp, vertical = 4.dp)
+            .clip(MaterialTheme.shapes.medium)
+            .background(background)
+            .indication(interaction, androidx.compose.material3.ripple(color = textColor)))
         if (latchState == ModifierLatch.State.LOCKED) {
-            Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp).size(4.dp)
+            Box(Modifier.align(Alignment.BottomEnd).padding(end = 9.dp, bottom = 9.dp).size(4.dp)
                 .background(textColor, androidx.compose.foundation.shape.CircleShape))
         }
-        val symbol = when (testTagSuffix) {
-            "home" -> Icons.Default.FirstPage to label
-            "end" -> Icons.AutoMirrored.Filled.LastPage to label
-            "copy" -> Icons.Default.ContentCopy to label
-            "paste" -> Icons.Default.ContentPaste to label
-            "up" -> Icons.Default.KeyboardArrowUp to stringResource(R.string.ui_up)
-            "down" -> Icons.Default.KeyboardArrowDown to stringResource(R.string.ui_down)
-            "left" -> Icons.AutoMirrored.Filled.KeyboardArrowLeft to stringResource(R.string.ui_left)
-            "right" -> Icons.AutoMirrored.Filled.KeyboardArrowRight to stringResource(R.string.ui_right)
-            "enter" -> Icons.AutoMirrored.Filled.KeyboardReturn to label
-            "backspace" -> Icons.AutoMirrored.Filled.Backspace to label
-            "mod_shift" -> Icons.Default.KeyboardCapslock to label
-            "tab" -> Icons.AutoMirrored.Filled.KeyboardTab to label
-            else -> null
-        }
-        if (symbol != null) CompositionLocalProvider(
-            androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr
-        ) { Icon(symbol.first, symbol.second, Modifier.size(21.dp), tint = textColor) }
-        else Text(
+        val symbol = shortcutIcon(testTagSuffix)
+        if (symbol != null) {
+            val description = ImeKeyBar.byId(testTagSuffix)?.pickerName() ?: label
+            Icon(symbol, description, Modifier.size(21.dp).scale(if (testTagSuffix == "del") -1f else 1f, 1f), tint = textColor)
+        } else Text(
             text = label,
             color = textColor,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Bold,
             maxLines = 1,

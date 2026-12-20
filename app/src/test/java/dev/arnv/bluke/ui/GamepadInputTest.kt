@@ -5,6 +5,34 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GamepadInputTest {
+    @Test fun stickDragBackToCenterIsNotAClick() {
+        for (density in 1..4) {
+            val tap = StickTap(1000L, 8f * density)
+            tap.move(7f * density)
+            assertTrue(tap.isClick(1249L))
+            assertTrue(!tap.isClick(1250L))
+            tap.move(8f * density)
+            tap.move(0f)
+            assertTrue(!tap.isClick(1100L))
+        }
+    }
+
+    @Test fun delayedStickReleaseCannotClearANewerPress() {
+        val taps = StickPulses()
+        val stale = taps.start(10)
+        val right = taps.start(11)
+        val newer = taps.start(10)
+        assertTrue(!taps.finish(10, stale))
+        assertTrue(taps.active(10))
+        taps.cancel(10)
+        assertTrue(!taps.finish(10, newer))
+        assertTrue(taps.finish(11, right))
+        assertTrue(!taps.finish(11, right))
+        val beforeDisconnect = taps.start(11)
+        taps.clear()
+        assertTrue(!taps.finish(11, beforeDisconnect))
+    }
+
     @Test
     fun visibleCardinalArmsNeverLeakADiagonal() {
         val size = 114f

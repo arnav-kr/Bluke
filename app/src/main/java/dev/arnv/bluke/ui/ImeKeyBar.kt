@@ -212,8 +212,9 @@ object ImeKeyBar {
      * the catalog for anyone who wants them a tap away.
      */
     val DEFAULT_ROWS: List<List<String>> = listOf(
-        listOf("esc", "tab", "mod_ctrl", "mod_alt", "mod_shift"),
-        listOf("copy", "paste", "pgup", "pgdn", "del"),
+        listOf("esc", "tab", "mod_ctrl", "mod_alt", "mod_shift", "mod_super", "alt_tab"),
+        listOf("copy", "paste", "del", "backspace"),
+        listOf("pgup", "pgdn", "undo", "enter"),
     )
 
     /** The arrow keys, drawn as a fixed inverted-T block next to the configurable rows. */
@@ -221,6 +222,13 @@ object ImeKeyBar {
 
     const val MAX_ROWS = 6
     const val MAX_KEYS_PER_ROW = 10
+
+    internal const val BLOCK_KEY = "ime_navigation_keys"
+    val DEFAULT_BLOCK = listOf("home", "up", "end", "left", "down", "right")
+    fun block(prefs: SharedPreferences): List<String> =
+        prefs.getString(BLOCK_KEY, null)?.split(",")?.takeIf { ids ->
+            ids.size == 6 && ids.all { it in BY_ID }
+        } ?: DEFAULT_BLOCK
 
     internal const val PREF_KEY = "ime_key_bar_rows"
 
@@ -259,8 +267,11 @@ object ImeKeyBar {
     fun load(prefs: SharedPreferences): List<List<String>> =
         deserialize(prefs.getString(PREF_KEY, null))
 
-    fun save(prefs: SharedPreferences, rows: List<List<String>>) {
-        prefs.edit { putString(PREF_KEY, serialize(rows)) }
+    fun save(prefs: SharedPreferences, rows: List<List<String>>, block: List<String> = block(prefs)) {
+        prefs.edit {
+            putString(PREF_KEY, serialize(rows))
+            putString(BLOCK_KEY, block.joinToString(","))
+        }
     }
 
     /** Resolves stored ids to definitions, skipping ids this build does not know. */

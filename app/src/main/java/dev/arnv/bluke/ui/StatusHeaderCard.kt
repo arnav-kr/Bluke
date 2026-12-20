@@ -61,6 +61,7 @@ internal fun hidStatusLabel(state: BluetoothState, lifecycle: HidLifecycleState)
     else -> R.string.ui_offline
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 internal fun StatusHeaderCard(
     bluetoothState: BluetoothState,
@@ -86,12 +87,14 @@ internal fun StatusHeaderCard(
             hidLifecycleState is HidLifecycleState.Connecting)
     val title = when {
         blocked -> label
-        isScanning && session?.inputEnabled == true -> R.string.assist_scanning
         isScanning -> R.string.ui_scanning
         session?.phase == SessionPhase.FAILED -> R.string.ui_offline
         session?.inputEnabled == true -> R.string.ui_connected
         else -> R.string.ui_ready_to_scan
     }
+    val device = (bluetoothState as? BluetoothState.Connected)?.deviceName
+        ?.takeIf { session?.inputEnabled == true && !isScanning && it.isNotBlank() }
+    val showStatus = device != null || title != label
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
@@ -135,7 +138,9 @@ internal fun StatusHeaderCard(
                     Spacer(modifier = Modifier.width(16.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = stringResource(title),
+                            text = device ?: stringResource(title),
+                            maxLines = 2,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
@@ -151,12 +156,38 @@ internal fun StatusHeaderCard(
                         )
                     }
                 }
-                if (!stacked) {
+                if (!stacked && !showStatus) {
                     Spacer(Modifier.width(8.dp))
                     scan()
                 }
             }
-            if (stacked) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { scan() }
+            if (showStatus) {
+                Spacer(Modifier.height(16.dp))
+                androidx.compose.foundation.layout.FlowRow(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val dot = when (label) {
+                        R.string.ui_connected -> androidx.compose.ui.graphics.Color(0xFF4CAF50)
+                        R.string.ui_offline -> MaterialTheme.colorScheme.error
+                        else -> MaterialTheme.colorScheme.primary
+                    }
+                    Row(Modifier.clip(MaterialTheme.shapes.medium)
+                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.5f))
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(8.dp).clip(CircleShape).background(dot))
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(label), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                    }
+                    scan()
+                }
+            } else if (stacked) {
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { scan() }
+            }
             if (shouldOfferHidRestart(hidLifecycleState) && !bluetoothState.blocksInputLaunch()) {
                 Spacer(modifier = Modifier.height(12.dp))
                 Button(

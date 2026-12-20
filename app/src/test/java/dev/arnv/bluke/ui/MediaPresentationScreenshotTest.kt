@@ -7,6 +7,10 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
+import dev.arnv.bluke.R
 import dev.arnv.bluke.bluetooth.BluetoothKeyboardManager
 import dev.arnv.bluke.ui.theme.MyApplicationTheme
 import org.junit.After
@@ -52,6 +56,10 @@ class MediaPresentationScreenshotTest {
         composeTestRule.onRoot().captureRoboImage(
             filePath = "src/test/screenshots/multimedia-landscape.png",
         )
+        composeTestRule.onAllNodesWithContentDescription(context.getString(R.string.ui_disable_vibration))[0]
+            .performSemanticsAction(SemanticsActions.OnClick)
+        composeTestRule.mainClock.advanceTimeBy(600)
+        composeTestRule.onRoot().captureRoboImage(filePath = "src/test/screenshots/multimedia-landscape-off.png")
     }
 
     @Test
@@ -74,6 +82,10 @@ class MediaPresentationScreenshotTest {
         composeTestRule.onRoot().captureRoboImage(
             filePath = "src/test/screenshots/multimedia-upright.png",
         )
+        composeTestRule.onAllNodesWithContentDescription(context.getString(R.string.ui_disable_vibration))[0]
+            .performSemanticsAction(SemanticsActions.OnClick)
+        composeTestRule.mainClock.advanceTimeBy(600)
+        composeTestRule.onRoot().captureRoboImage(filePath = "src/test/screenshots/multimedia-upright-off.png")
     }
 
     @Test
@@ -98,5 +110,9 @@ class MediaPresentationScreenshotTest {
         composeTestRule.onRoot().captureRoboImage(
             filePath = "src/test/screenshots/touchpad-modifier-rails.png",
         )
+        composeTestRule.onAllNodesWithContentDescription(context.getString(R.string.ui_disable_vibration))[0]
+            .performSemanticsAction(SemanticsActions.OnClick)
+        composeTestRule.mainClock.advanceTimeBy(600)
+        composeTestRule.onRoot().captureRoboImage(filePath = "src/test/screenshots/touchpad-modifier-rails-off.png")
     }
 }
