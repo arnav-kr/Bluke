@@ -60,8 +60,13 @@ fun KeyCap(
             .testTag("key_$legend")
             .padding(1.dp)
             .then(
-                if (isSelected) Modifier.border(2.dp, Color(0xFF00BCD4), RoundedCornerShape(outerRadius))
-                else Modifier
+                if (isSelected) {
+                    // Keep the editing marker distinct from both the plate and the custom key.
+                    val stroke = (baseUnitWidth * 0.065f).coerceIn(1.5.dp, 2.5.dp)
+                    val shape = RoundedCornerShape(outerRadius)
+                    Modifier.border(stroke, MaterialTheme.colorScheme.primary, shape)
+                        .border(stroke * 1.5f, MaterialTheme.colorScheme.onPrimary, shape)
+                } else Modifier
             )
     ) {
         // Underglow if active

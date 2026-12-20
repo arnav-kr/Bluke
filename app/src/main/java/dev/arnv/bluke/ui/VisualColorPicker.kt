@@ -45,6 +45,7 @@ import dev.arnv.bluke.ui.theme.parseOpaqueHexColor
 fun VisualColorPicker(
     label: String,
     color: Int,
+    fieldModifier: Modifier = Modifier,
     onValidityChange: (Boolean) -> Unit = {},
     onColorChange: (Int) -> Unit,
 ) {
@@ -179,7 +180,7 @@ fun VisualColorPicker(
                         .background(Color(color)),
                 )
             },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = fieldModifier.fillMaxWidth(),
         )
     }
 }

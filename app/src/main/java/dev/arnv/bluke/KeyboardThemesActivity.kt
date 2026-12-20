@@ -3,6 +3,7 @@
 package dev.arnv.bluke
 
 import dev.arnv.bluke.ui.MenuChevron
+import dev.arnv.bluke.ui.rememberEditorFocus
 import dev.arnv.bluke.ui.SettingsMenu
 
 import kotlinx.coroutines.launch
@@ -491,6 +492,7 @@ private fun KeyboardThemeEditor(
     val overrides = remember(initialTheme.id) { mutableStateMapOf<String, KeyboardKeyStyle>().apply { putAll(initialTheme.keyOverrides) } }
     var previewGeometry by remember(initialTheme.id) { mutableStateOf(initialGeometry) }
     var target by remember(initialTheme.id) { mutableStateOf(ThemeEditTarget.ALPHA) }
+    var previousTarget by remember(initialTheme.id) { mutableStateOf(ThemeEditTarget.ALPHA) }
     var selectedKey by remember(initialTheme.id) { mutableStateOf<KeyLayoutInfo?>(null) }
 
     fun groupStyleFor(key: KeyLayoutInfo): KeyboardKeyStyle = when (key.category) {
@@ -533,7 +535,8 @@ private fun KeyboardThemeEditor(
         ThemeEditTarget.CASE -> null
     }
 
-    Column(modifier.fillMaxSize().imePadding()) {
+    val editorFocus = rememberEditorFocus()
+    Column(modifier.fillMaxSize().imePadding().then(editorFocus.container)) {
         Column(
             modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 12.dp),
@@ -550,7 +553,7 @@ private fun KeyboardThemeEditor(
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                     imeAction = androidx.compose.ui.text.input.ImeAction.Done),
                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { focus.clearFocus() }),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().then(editorFocus.field),
             )
             var enlarged by remember { mutableStateOf(false) }
             ThemeEditorSection(
@@ -610,8 +613,15 @@ private fun KeyboardThemeEditor(
                                 isScrollLockActive = false,
                                 selectedStyleId = selectedKey?.styleId?.takeIf { target == ThemeEditTarget.KEY },
                                 onKeySelected = { key ->
-                                    selectedKey = key
-                                    target = ThemeEditTarget.KEY
+                                    focus.clearFocus()
+                                    if (target == ThemeEditTarget.KEY && selectedKey?.styleId == key.styleId) {
+                                        selectedKey = null
+                                        target = previousTarget
+                                    } else {
+                                        if (target != ThemeEditTarget.KEY) previousTarget = target
+                                        selectedKey = key
+                                        target = ThemeEditTarget.KEY
+                                    }
                                 },
                                 onKeyPressChange = { _, _ -> },
                             )
@@ -637,7 +647,10 @@ private fun KeyboardThemeEditor(
                             selectedKey?.legend?.ifBlank { "Space" }.orEmpty())
                         else stringResource(part.label)
                     },
-                ) { target = it }
+                ) {
+                    if (target != ThemeEditTarget.KEY) previousTarget = target
+                    target = it
+                }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
                 androidx.compose.runtime.key(target, selectedKey?.styleId) {
@@ -740,24 +753,19 @@ private fun ThemeEditorSection(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun <T> EditorMenu(items: List<T>, selected: T, label: @Composable (T) -> String, choose: (T) -> Unit) {
     var open by remember { mutableStateOf(false) }
     val focus = androidx.compose.ui.platform.LocalFocusManager.current
-    androidx.compose.material3.ExposedDropdownMenuBox(
-        expanded = open,
-        onExpandedChange = { focus.clearFocus(); open = it },
-    ) {
-        androidx.compose.material3.OutlinedTextField(
-            value = label(selected),
-            onValueChange = {},
-            readOnly = true,
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth().menuAnchor(androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryNotEditable),
-            shape = MaterialTheme.shapes.large,
-            trailingIcon = { MenuChevron(open) },
-        )
+    Box {
+        FilledTonalButton(
+            onClick = { focus.clearFocus(); open = true },
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+        ) {
+            Text(label(selected), Modifier.weight(1f, fill = false))
+            Spacer(Modifier.width(8.dp))
+            MenuChevron(open)
+        }
         dev.arnv.bluke.ui.ChoiceMenu(open, { open = false }, items.map { label(it) }, items.indexOf(selected)) {
             choose(items[it])
         }
@@ -785,8 +793,9 @@ private fun ThemeColorRow(
         AlertDialog(
             onDismissRequest = { editing = false },
             text = {
-                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    VisualColorPicker(label, draft, onValidityChange = { valid = it }) { draft = it }
+                val hexFocus = rememberEditorFocus()
+                Column(hexFocus.container.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    VisualColorPicker(label, draft, fieldModifier = hexFocus.field, onValidityChange = { valid = it }) { draft = it }
                 }
             },
             confirmButton = {

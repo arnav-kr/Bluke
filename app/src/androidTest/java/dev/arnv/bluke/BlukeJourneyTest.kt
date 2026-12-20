@@ -261,9 +261,23 @@ class BlukeJourneyTest {
     @Test fun editColorAndZoom() {
         ActivityScenario.launch(KeyboardThemesActivity::class.java).use {
             await(hasText(app.getString(R.string.ui_create_from_s, "").trim(), substring = true)).performClick()
-            await(text(R.string.ui_theme_name))
+            val name = await(text(R.string.ui_theme_name))
+            name.performClick().assertIsFocused()
+            ui.onNode(text(R.string.ui_live_preview)).performTouchInput { click(center) }
+            name.assertIsNotFocused()
+            ui.onAllNodes(hasSetTextAction()).assertCountEquals(1)
+            captureSettings("EditorRestActivity")
+            val group = ui.onNode(text(R.string.ui_alpha_keys))
+            group.performScrollTo().performClick()
+            await(text(R.string.ui_control_keys)).performClick()
+            ui.onNode(text(R.string.ui_control_keys)).assertIsNotFocused()
+            captureSettings("GroupClosedActivity")
             val key = hasContentDescription("P", ignoreCase = true)
-            await(key).performClick()
+            ui.onNode(key).performScrollTo().performClick().assertIsSelected()
+            ui.onNode(key).performClick().assertIsNotSelected()
+            ui.onNode(text(R.string.ui_control_keys)).assertExists()
+            ui.onNode(key).performClick()
+            ui.onNodeWithContentDescription(app.getString(R.string.preview_in)).performScrollTo()
             await(hasContentDescription(app.getString(R.string.preview_in))).performClick()
             val selected = await(key).assertIsSelected().fetchSemanticsNode().boundsInRoot
             val viewport = ui.onNodeWithTag("theme_preview").fetchSemanticsNode().boundsInRoot
