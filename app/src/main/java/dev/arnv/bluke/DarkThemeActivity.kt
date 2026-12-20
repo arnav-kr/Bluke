@@ -62,56 +62,17 @@ class DarkThemeActivity : BlukeActivity() {
                         Spacer(Modifier.height(8.dp))
                         
                         SettingsCardGroup(
-                            items = listOf(
+                            items = listOf(R.string.ui_system, R.string.ui_off, R.string.ui_on).mapIndexed { mode, label ->
                                 SettingsItemData(
-                                    title = uiResources.getString(R.string.ui_system),
-                                    action = {
-                                        RadioButton(
-                                            selected = themeMode == 0,
-                                            onClick = {
-                                                themeMode = 0
-                                                sharedPrefs.edit { putInt("theme_mode", 0) }
-                                            }
-                                        )
-                                    },
+                                    title = stringResource(label),
+                                    selected = themeMode == mode,
+                                    action = { RadioButton(selected = themeMode == mode, onClick = null) },
                                     onClick = {
-                                        themeMode = 0
-                                        sharedPrefs.edit { putInt("theme_mode", 0) }
-                                    }
-                                ),
-                                SettingsItemData(
-                                    title = uiResources.getString(R.string.ui_off),
-                                    action = {
-                                        RadioButton(
-                                            selected = themeMode == 1,
-                                            onClick = {
-                                                themeMode = 1
-                                                sharedPrefs.edit { putInt("theme_mode", 1) }
-                                            }
-                                        )
-                                    },
-                                    onClick = {
-                                        themeMode = 1
-                                        sharedPrefs.edit { putInt("theme_mode", 1) }
-                                    }
-                                ),
-                                SettingsItemData(
-                                    title = uiResources.getString(R.string.ui_on),
-                                    action = {
-                                        RadioButton(
-                                            selected = themeMode == 2,
-                                            onClick = {
-                                                themeMode = 2
-                                                sharedPrefs.edit { putInt("theme_mode", 2) }
-                                            }
-                                        )
-                                    },
-                                    onClick = {
-                                        themeMode = 2
-                                        sharedPrefs.edit { putInt("theme_mode", 2) }
+                                        themeMode = mode
+                                        sharedPrefs.edit { putInt("theme_mode", mode) }
                                     }
                                 )
-                            )
+                            }
                         )
 
                         SettingsCardGroup(

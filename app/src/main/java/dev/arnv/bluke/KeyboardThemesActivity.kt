@@ -29,6 +29,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
@@ -51,8 +52,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
@@ -537,158 +536,161 @@ private fun KeyboardThemeEditor(
         ThemeEditTarget.CASE -> null
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        ThemeEditorSection(
-            title = uiResources.getString(R.string.ui_theme_details),
-            supportingText = uiResources.getString(R.string.ui_give_this_keyboard_only_theme_a_name_you_will_recognize),
+    val chipColors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+        selectedContainerColor = MaterialTheme.colorScheme.primary,
+        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+    )
+    Column(modifier.fillMaxSize().imePadding()) {
+        Column(
+            modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            OutlinedTextField(
+            androidx.compose.material3.TextField(
+                shape = MaterialTheme.shapes.large,
                 value = name,
                 onValueChange = { name = it.take(40) },
                 label = { Text(stringResource(R.string.ui_theme_name)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
-        }
-
-        ThemeEditorSection(
-            title = uiResources.getString(R.string.ui_live_preview),
-            supportingText = uiResources.getString(R.string.ui_pick_a_geometry_to_preview_this_does_not_change_the_layout_saved_on_the_),
-        ) {
-            Text(
-                uiResources.getString(R.string.ui_preview_layout),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ThemeEditorSection(
+                title = uiResources.getString(R.string.ui_live_preview),
+                supportingText = uiResources.getString(R.string.ui_pick_a_geometry_to_preview_this_does_not_change_the_layout_saved_on_the_),
             ) {
-                KeyboardGeometry.entries.forEach { geometry ->
-                    FilterChip(
-                        selected = previewGeometry == geometry,
-                        onClick = {
-                            previewGeometry = geometry
-                            selectedKey = null
-                        },
-                        label = { Text(androidx.compose.ui.res.stringResource(geometry.labelRes)) },
-                    )
-                }
-            }
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.large,
-                color = MaterialTheme.colorScheme.surface,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(180.dp)
-                        .padding(8.dp),
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    KeyboardView(
-                        geometry = previewGeometry,
-                        theme = previewTheme,
-                        characterLayout = KeyboardCharacterLayout.US_QWERTY,
-                        activePressedKeys = emptyList(),
-                        isCapsLockActive = false,
-                        isNumLockActive = false,
-                        isScrollLockActive = false,
-                        selectedStyleId = selectedKey?.styleId,
-                        onKeySelected = { key ->
-                            selectedKey = key
-                            target = ThemeEditTarget.KEY
-                        },
-                        onKeyPressChange = { _, _ -> },
-                    )
+                    KeyboardGeometry.entries.forEach { geometry ->
+                        FilterChip(
+                            border = null,
+                            colors = chipColors,
+                            selected = previewGeometry == geometry,
+                            onClick = {
+                                previewGeometry = geometry
+                                selectedKey = null
+                                if (target == ThemeEditTarget.KEY) target = ThemeEditTarget.ALPHA
+                            },
+                            label = { Text(androidx.compose.ui.res.stringResource(geometry.labelRes)) },
+                        )
+                    }
                 }
-            }
-            Text(
-                uiResources.getString(R.string.ui_tap_a_key_for_a_one_key_override_or_edit_a_key_group_below),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-
-        ThemeEditorSection(
-            title = uiResources.getString(R.string.ui_customize_keys),
-            supportingText = uiResources.getString(R.string.ui_change_the_keyboard_case_background_a_whole_key_group_or_the_selected_ke),
-        ) {
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                ThemeEditTarget.entries.forEach { editTarget ->
-                    FilterChip(
-                        selected = target == editTarget,
-                        enabled = editTarget != ThemeEditTarget.KEY || selectedKey != null,
-                        onClick = { target = editTarget },
-                        label = {
-                            Text(
-                                if (editTarget == ThemeEditTarget.KEY && selectedKey != null) {
-                                    uiResources.getString(R.string.ui_key_s, selectedKey?.legend?.ifEmpty { "Space" })
-                                } else {
-                                    androidx.compose.ui.res.stringResource(editTarget.label)
-                                },
-                            )
-                        },
-                    )
-                }
-            }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-            if (target == ThemeEditTarget.CASE) {
-                VisualColorPicker(uiResources.getString(R.string.ui_keyboard_case), caseArgb) { caseArgb = it }
-                FilterChip(
-                    selected = caseMetallic,
-                    onClick = { caseMetallic = !caseMetallic },
-                    label = { Text(stringResource(R.string.ui_metallic_finish)) },
-                )
-            } else if (target == ThemeEditTarget.PLATE) {
-                VisualColorPicker(uiResources.getString(R.string.ui_keyboard_background), plateArgb) { plateArgb = it }
-            } else if (selectedStyle != null) {
-                VisualColorPicker(uiResources.getString(R.string.ui_key_color), selectedStyle.backgroundArgb) { color ->
-                    updateTargetStyle { it.copy(backgroundArgb = color) }
-                }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                VisualColorPicker(uiResources.getString(R.string.ui_key_text_color), selectedStyle.legendArgb) { color ->
-                    updateTargetStyle { it.copy(legendArgb = color) }
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.surface,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(180.dp)
+                            .padding(8.dp),
+                    ) {
+                        KeyboardView(
+                            geometry = previewGeometry,
+                            theme = previewTheme,
+                            characterLayout = KeyboardCharacterLayout.US_QWERTY,
+                            activePressedKeys = emptyList(),
+                            isCapsLockActive = false,
+                            isNumLockActive = false,
+                            isScrollLockActive = false,
+                            selectedStyleId = selectedKey?.styleId,
+                            onKeySelected = { key ->
+                                selectedKey = key
+                                target = ThemeEditTarget.KEY
+                            },
+                            onKeyPressChange = { _, _ -> },
+                        )
+                    }
                 }
                 Text(
-                    uiResources.getString(R.string.ui_text_size_d, (selectedStyle.legendScale * 100).roundToInt()),
-                    style = MaterialTheme.typography.titleSmall,
+                    uiResources.getString(R.string.ui_tap_a_key_for_a_one_key_override_or_edit_a_key_group_below),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                val slider = remember { androidx.compose.material3.SliderState(selectedStyle.legendScale, 0, 0.7f..1.5f) }
-                slider.value = selectedStyle.legendScale
-                Slider(
-                    state = slider,
-                    onValueChange = { scale -> updateTargetStyle { it.copy(legendScale = scale) } },
-                )
-                if (target == ThemeEditTarget.KEY) {
-                    OutlinedButton(
-                        onClick = { selectedKey?.let { overrides.remove(it.styleId) } },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(stringResource(R.string.ui_reset_this_key_to_its_group))
+            }
+
+            ThemeEditorSection(
+                title = uiResources.getString(R.string.ui_customize_keys),
+                supportingText = uiResources.getString(R.string.ui_change_the_keyboard_case_background_a_whole_key_group_or_the_selected_ke),
+            ) {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    ThemeEditTarget.entries.forEach { editTarget ->
+                        FilterChip(
+                            border = null,
+                            colors = chipColors,
+                            selected = target == editTarget,
+                            enabled = editTarget != ThemeEditTarget.KEY || selectedKey != null,
+                            onClick = { target = editTarget },
+                            label = {
+                                Text(
+                                    if (editTarget == ThemeEditTarget.KEY && selectedKey != null) {
+                                        uiResources.getString(R.string.ui_key_s, selectedKey?.legend?.ifEmpty { "Space" })
+                                    } else {
+                                        androidx.compose.ui.res.stringResource(editTarget.label)
+                                    },
+                                )
+                            },
+                        )
+                    }
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                androidx.compose.runtime.key(target, selectedKey?.styleId) {
+                    if (target == ThemeEditTarget.CASE) {
+                        VisualColorPicker(uiResources.getString(R.string.ui_keyboard_case), caseArgb) { caseArgb = it }
+                        FilterChip(
+                            border = null,
+                            colors = chipColors,
+                            selected = caseMetallic,
+                            onClick = { caseMetallic = !caseMetallic },
+                            label = { Text(stringResource(R.string.ui_metallic_finish)) },
+                        )
+                    } else if (target == ThemeEditTarget.PLATE) {
+                        VisualColorPicker(uiResources.getString(R.string.ui_keyboard_background), plateArgb) { plateArgb = it }
+                    } else if (selectedStyle != null) {
+                        VisualColorPicker(uiResources.getString(R.string.ui_key_color), selectedStyle.backgroundArgb) { color ->
+                            updateTargetStyle { it.copy(backgroundArgb = color) }
+                        }
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        VisualColorPicker(uiResources.getString(R.string.ui_key_text_color), selectedStyle.legendArgb) { color ->
+                            updateTargetStyle { it.copy(legendArgb = color) }
+                        }
+                        Text(
+                            uiResources.getString(R.string.ui_text_size_d, (selectedStyle.legendScale * 100).roundToInt()),
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                        val slider = remember { androidx.compose.material3.SliderState(selectedStyle.legendScale, 0, 0.7f..1.5f) }
+                        slider.value = selectedStyle.legendScale
+                        Slider(
+                            state = slider,
+                            onValueChange = { scale -> updateTargetStyle { it.copy(legendScale = scale) } },
+                        )
+                        if (target == ThemeEditTarget.KEY) {
+                            FilledTonalButton(
+                                onClick = { selectedKey?.let { overrides.remove(it.styleId) } },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(stringResource(R.string.ui_reset_this_key_to_its_group))
+                            }
+                        }
                     }
                 }
             }
         }
-
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            OutlinedButton(
+            TextButton(
                 onClick = onCancel,
                 modifier = Modifier.weight(1f),
             ) {
@@ -704,7 +706,6 @@ private fun KeyboardThemeEditor(
                 Text(stringResource(R.string.ui_save))
             }
         }
-        Spacer(Modifier.height(24.dp))
     }
 }
 
@@ -720,11 +721,11 @@ private fun ThemeEditorSection(
         color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(title, style = MaterialTheme.typography.titleLarge)
+                Text(title, style = MaterialTheme.typography.titleMedium)
                 Text(
                     supportingText,
                     style = MaterialTheme.typography.bodyMedium,

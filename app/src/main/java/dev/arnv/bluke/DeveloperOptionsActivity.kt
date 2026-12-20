@@ -39,8 +39,28 @@ class DeveloperOptionsActivity : BlukeActivity() {
                 
                 var isDevMode by remember { mutableStateOf(sharedPrefs.getBoolean("is_developer_mode", false)) }
                 var mockUpdatePopup by remember { mutableStateOf(sharedPrefs.getBoolean("mock_update_popup", false)) }
-                var mockBtDisabled by remember { mutableStateOf(sharedPrefs.getBoolean("mock_bt_disabled", false)) }
-                var mockUnsupported by remember { mutableStateOf(sharedPrefs.getBoolean("mock_device_unsupported", false)) }
+                val errorKeys = listOf("mock_bt_disabled", "mock_device_unsupported", "mock_hid_unsupported")
+                val errors = listOf(R.string.ui_none, R.string.ui_bluetooth_disabled, R.string.ui_device_unsupported,
+                    R.string.ui_hid_unsupported).map { stringResource(it) }
+                var errorIndex by remember {
+                    mutableIntStateOf(errorKeys.indexOfFirst { sharedPrefs.getBoolean(it, false) } + 1)
+                }
+                var choosingError by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+                val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
+                val pageScroll = rememberScrollState()
+                if (choosingError) {
+                    ChoiceScreen(stringResource(R.string.ui_home_screen_error_state),
+                        stringResource(R.string.ui_force_ui_into_specific_error_state), errors, errorIndex,
+                        onSelect = { selected ->
+                            sharedPrefs.edit {
+                                errorKeys.forEachIndexed { index, key -> putBoolean(key, index + 1 == selected) }
+                            }
+                            errorIndex = selected
+                            choosingError = false
+                        },
+                        onDismiss = { choosingError = false })
+                    return@MyApplicationTheme
+                }
                 var mockGamepadGuide by remember { mutableStateOf(sharedPrefs.getBoolean("mock_gamepad_guide", false)) }
                 var mockTroubleshootingNudge by remember { mutableStateOf(sharedPrefs.getBoolean("mock_troubleshooting_nudge", false)) }
 
@@ -61,7 +81,6 @@ class DeveloperOptionsActivity : BlukeActivity() {
                     }
                 }
 
-                val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
 
                 Scaffold(
                     modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -85,56 +104,30 @@ class DeveloperOptionsActivity : BlukeActivity() {
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(innerPadding)
-                            .verticalScroll(rememberScrollState()),
+                            .verticalScroll(pageScroll),
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
                         Spacer(Modifier.height(8.dp))
                         
-                        Card(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
-                        ) {
-                            Text(
-                                text = uiResources.getString(R.string.ui_warning_these_settings_are_intended_for_development_use_only_they_may_ca),
-                                color = MaterialTheme.colorScheme.onErrorContainer,
-                                modifier = Modifier.padding(16.dp),
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                        }
-
-                        // Master Toggle
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 24.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(stringResource(R.string.ui_developer_mode), style = MaterialTheme.typography.titleMedium)
-                            Switch(
-                                checked = isDevMode,
-                                onCheckedChange = { 
-                                    isDevMode = it
-                                    sharedPrefs.edit { putBoolean("is_developer_mode", it) }
-                                    if (!it) {
-                                        // Auto turn off all mocks if dev mode disabled
-                                        sharedPrefs.edit {
+                        SettingsCardGroup(items = listOf(SettingsItemData(
+                            title = stringResource(R.string.ui_developer_mode),
+                            subtitle = stringResource(R.string.ui_warning_these_settings_are_intended_for_development_use_only_they_may_ca),
+                            action = {
+                                Switch(checked = isDevMode, onCheckedChange = { enabled ->
+                                    isDevMode = enabled
+                                    sharedPrefs.edit {
+                                        putBoolean("is_developer_mode", enabled)
+                                        if (!enabled) {
+                                            errorKeys.forEach { putBoolean(it, false) }
                                             putBoolean("mock_update_popup", false)
-                                            putBoolean("mock_bt_disabled", false)
-                                            putBoolean("mock_device_unsupported", false)
-                                            putBoolean("mock_hid_unsupported", false)
                                             putBoolean("mock_gamepad_guide", false)
                                             putBoolean("mock_troubleshooting_nudge", false)
                                         }
-                                        finish() // Exit screen
                                     }
-                                }
-                            )
-                        }
-                        
-                        HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                                    if (!enabled) finish()
+                                })
+                            }
+                        )))
 
                         // Debug & Mocks
                         SettingsCardGroup(
@@ -149,7 +142,6 @@ class DeveloperOptionsActivity : BlukeActivity() {
                                 ),
                                 SettingsItemData(
                                     title = uiResources.getString(R.string.ui_force_app_update_popup),
-                                    subtitle = uiResources.getString(R.string.ui_mocks_an_app_update_on_homescreen),
                                     action = {
                                         Switch(
                                             checked = mockUpdatePopup,
@@ -162,7 +154,6 @@ class DeveloperOptionsActivity : BlukeActivity() {
                                 ),
                                 SettingsItemData(
                                     title = uiResources.getString(R.string.ui_force_gamepad_guide),
-                                    subtitle = uiResources.getString(R.string.ui_shows_the_first_use_controller_guidance_on_home),
                                     action = {
                                         Switch(
                                             checked = mockGamepadGuide,
@@ -175,7 +166,6 @@ class DeveloperOptionsActivity : BlukeActivity() {
                                 ),
                                 SettingsItemData(
                                     title = uiResources.getString(R.string.ui_force_troubleshooting_nudge),
-                                    subtitle = uiResources.getString(R.string.ui_shows_the_contextual_connection_help_card_on_home),
                                     action = {
                                         Switch(
                                             checked = mockTroubleshootingNudge,
@@ -188,59 +178,8 @@ class DeveloperOptionsActivity : BlukeActivity() {
                                 ),
                                 SettingsItemData(
                                     title = uiResources.getString(R.string.ui_home_screen_error_state),
-                                    subtitle = uiResources.getString(R.string.ui_force_ui_into_specific_error_state),
-                                    action = {
-                                        var expanded by remember { mutableStateOf(false) }
-                                        val errorOptions = listOf(uiResources.getString(R.string.ui_none), uiResources.getString(R.string.ui_bluetooth_disabled), uiResources.getString(R.string.ui_device_unsupported), uiResources.getString(R.string.ui_hid_unsupported))
-                                        val mockHidUnsupported = sharedPrefs.getBoolean("mock_hid_unsupported", false)
-                                        val currentSelection = when {
-                                            mockBtDisabled -> uiResources.getString(R.string.ui_bluetooth_disabled)
-                                            mockUnsupported -> uiResources.getString(R.string.ui_device_unsupported)
-                                            mockHidUnsupported -> uiResources.getString(R.string.ui_hid_unsupported)
-                                            else -> uiResources.getString(R.string.ui_none)
-                                        }
-                                        Box {
-                                            TextButton(onClick = { expanded = true }) {
-                                                Text(currentSelection)
-                                            }
-                                            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                                                errorOptions.forEach { option ->
-                                                    DropdownMenuItem(
-                                                        text = { Text(option) },
-                                                        onClick = {
-                                                            when (option) {
-                                                                uiResources.getString(R.string.ui_none) -> {
-                                                                    mockBtDisabled = false
-                                                                    mockUnsupported = false
-                                                                    sharedPrefs.edit { putBoolean("mock_hid_unsupported", false) }
-                                                                }
-                                                                uiResources.getString(R.string.ui_bluetooth_disabled) -> {
-                                                                    mockBtDisabled = true
-                                                                    mockUnsupported = false
-                                                                    sharedPrefs.edit { putBoolean("mock_hid_unsupported", false) }
-                                                                }
-                                                                uiResources.getString(R.string.ui_device_unsupported) -> {
-                                                                    mockBtDisabled = false
-                                                                    mockUnsupported = true
-                                                                    sharedPrefs.edit { putBoolean("mock_hid_unsupported", false) }
-                                                                }
-                                                                uiResources.getString(R.string.ui_hid_unsupported) -> {
-                                                                    mockBtDisabled = false
-                                                                    mockUnsupported = false
-                                                                    sharedPrefs.edit { putBoolean("mock_hid_unsupported", true) }
-                                                                }
-                                                            }
-                                                            sharedPrefs.edit {
-                                                                putBoolean("mock_bt_disabled", mockBtDisabled)
-                                                                putBoolean("mock_device_unsupported", mockUnsupported)
-                                                            }
-                                                            expanded = false
-                                                        }
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
+                                    subtitle = errors[errorIndex],
+                                    onClick = { choosingError = true }
                                 )
                             )
                         )

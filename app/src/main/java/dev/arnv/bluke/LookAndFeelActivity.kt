@@ -19,6 +19,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.dp
@@ -52,10 +56,32 @@ class LookAndFeelActivity : BlukeActivity() {
                 var hapticsEnabled by remember { mutableStateOf(sharedPrefs.getBoolean("haptics_enabled", true)) }
                 var keySoundEnabled by remember { mutableStateOf(sharedPrefs.getBoolean("key_sound_enabled", true)) }
                 
-                var showPaletteDialog by remember { mutableStateOf(false) }
+                val manual = !dynamicColor || Build.VERSION.SDK_INT < Build.VERSION_CODES.S
+                val styles = listOf("Tonal Spot" to R.string.ui_tonal_spot,
+                    "Vibrant" to R.string.ui_vibrant,
+                    "Expressive" to R.string.ui_expressive,
+                    "Rainbow" to R.string.ui_rainbow,
+                    "Fruit Salad" to R.string.ui_fruit_salad,
+                    "Fidelity" to R.string.ui_fidelity,
+                    "Content" to R.string.ui_content,
+                    "Neutral" to R.string.ui_neutral,
+                    "Monochrome" to R.string.ui_monochrome)
+                var chooseStyle by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+                val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
+                val pageScroll = rememberScrollState()
+                if (chooseStyle && manual) {
+                    ChoiceScreen(stringResource(R.string.ui_palette_style), "",
+                        styles.map { stringResource(it.second) },
+                        styles.indexOfFirst { it.first == paletteStyleState }.coerceAtLeast(0),
+                        onSelect = {
+                            paletteStyleState = styles[it].first
+                            sharedPrefs.edit { putString("palette_style", paletteStyleState) }
+                            chooseStyle = false
+                        }, onDismiss = { chooseStyle = false })
+                    return@MyApplicationTheme
+                }
                 val themeMode by themeModeState
                 
-                val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
                 
                 Scaffold(
                     modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -79,22 +105,15 @@ class LookAndFeelActivity : BlukeActivity() {
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(innerPadding)
-                            .verticalScroll(rememberScrollState()),
+                            .verticalScroll(pageScroll),
                         verticalArrangement = Arrangement.spacedBy(24.dp)
                     ) {
                         Spacer(Modifier.height(8.dp))
                         
-                        // Top illustration mock
-                        Icon(
-                            Icons.Default.FormatPaint, 
-                            contentDescription = null, 
-                            modifier = Modifier.size(100.dp).align(Alignment.CenterHorizontally), 
-                            tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
-                        )
-                        
-                        if (!dynamicColor || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+                        if (manual && paletteStyleState != "Monochrome") {
                             val pageCount = (AccentColors.size + 3) / 4
-                            val pagerState = androidx.compose.foundation.pager.rememberPagerState(pageCount = { pageCount })
+                            val pagerState = androidx.compose.foundation.pager.rememberPagerState(
+                                initialPage = accentColorIndex.coerceIn(AccentColors.indices) / 4, pageCount = { pageCount })
                             
                             Column(
                                 modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
@@ -118,6 +137,11 @@ class LookAndFeelActivity : BlukeActivity() {
                                                 Box(
                                                     modifier = Modifier
                                                         .size(64.dp)
+                                                        .semantics {
+                                                            selected = isSelected
+                                                            contentDescription = uiResources.getString(R.string.ui_hex_color) + " " +
+                                                                dev.arnv.bluke.ui.theme.formatOpaqueHexColor(color.toArgb())
+                                                        }
                                                         .clip(CircleShape)
                                                         .background(color)
                                                         .clickable {
@@ -131,7 +155,7 @@ class LookAndFeelActivity : BlukeActivity() {
                                                     if (isSelected) {
                                                         Surface(
                                                             shape = CircleShape,
-                                                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.4f),
+                                                            color = MaterialTheme.colorScheme.surface,
                                                             modifier = Modifier.size(32.dp)
                                                         ) {
                                                             Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.padding(6.dp), tint = MaterialTheme.colorScheme.onSurface)
@@ -206,56 +230,15 @@ class LookAndFeelActivity : BlukeActivity() {
                                         )
                                     }
                                 ),
-                                SettingsItemData(
-                                    title = uiResources.getString(R.string.ui_palette_style),
-                                    subtitle = uiResources.getString(when (paletteStyleState) {
-                                        "Vibrant" -> R.string.ui_vibrant
-                                        "Expressive" -> R.string.ui_expressive
-                                        "Rainbow" -> R.string.ui_rainbow
-                                        "Fruit Salad" -> R.string.ui_fruit_salad
-                                        "Fidelity" -> R.string.ui_fidelity
-                                        "Content" -> R.string.ui_content
-                                        "Neutral" -> R.string.ui_neutral
-                                        "Monochrome" -> R.string.ui_monochrome
-                                        else -> R.string.ui_tonal_spot
-                                    }),
+                                if (manual) SettingsItemData(
+                                    title = stringResource(R.string.ui_palette_style),
+                                    subtitle = stringResource((styles.firstOrNull { it.first == paletteStyleState } ?: styles.first()).second),
                                     icon = { Icon(Icons.Default.Palette, null, tint = MaterialTheme.colorScheme.primary) },
-                                    onClick = { showPaletteDialog = true }
-                                )
-                            )
+                                    onClick = { chooseStyle = true }
+                                ) else null
+                            ).filterNotNull()
                         )
-                        
-                        if (showPaletteDialog) {
-                            AlertDialog(
-                                onDismissRequest = { showPaletteDialog = false },
-                                title = { Text(stringResource(R.string.ui_palette_style)) },
-                                text = {
-                                    Column {
-                                        listOf("Tonal Spot" to R.string.ui_tonal_spot, "Vibrant" to R.string.ui_vibrant, "Expressive" to R.string.ui_expressive, "Rainbow" to R.string.ui_rainbow, "Fruit Salad" to R.string.ui_fruit_salad, "Fidelity" to R.string.ui_fidelity, "Content" to R.string.ui_content, "Neutral" to R.string.ui_neutral, "Monochrome" to R.string.ui_monochrome).forEach { (option, label) ->
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                modifier = Modifier.fillMaxWidth().clickable { 
-                                                    paletteStyleState = option
-                                                    sharedPrefs.edit { putString("palette_style", option) }
-                                                    showPaletteDialog = false 
-                                                }.padding(vertical = 8.dp)
-                                            ) {
-                                                RadioButton(selected = option == paletteStyleState, onClick = null)
-                                                Spacer(Modifier.width(16.dp))
-                                                Text(stringResource(label))
-                                            }
-                                        }
-                                    }
-                                },
-                                confirmButton = {
-                                    TextButton(onClick = { showPaletteDialog = false }) { Text(stringResource(R.string.ui_confirm)) }
-                                },
-                                dismissButton = {
-                                    TextButton(onClick = { showPaletteDialog = false }) { Text(stringResource(R.string.ui_cancel)) }
-                                }
-                            )
-                        }
-                        
+
                         SettingsCardGroup(
                             title = uiResources.getString(R.string.ui_additional_settings),
                             items = listOf(

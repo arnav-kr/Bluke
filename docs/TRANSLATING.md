@@ -1,6 +1,6 @@
 # Contributing translations
 
-Bluke uses Android string resources. English lives in `app/src/main/res/values/strings.xml`. Simplified Chinese uses `values-b+zh+Hans/strings.xml` and Traditional Chinese uses `values-b+zh+Hant/strings.xml`. The Chinese translations were adapted from shui-tiao’s PR #56.
+Bluke uses Android string resources. English lives in `app/src/main/res/values/strings.xml`. Spanish uses `values-es/strings.xml` and Portuguese uses `values-pt/strings.xml`. Simplified Chinese uses `values-b+zh+Hans/strings.xml` and Traditional Chinese uses `values-b+zh+Hant/strings.xml`. The Chinese translations were adapted from shui-tiao’s PR #56.
 
 ## Improve an existing language
 

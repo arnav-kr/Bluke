@@ -4,7 +4,16 @@ import android.content.Context
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onRoot
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.*
+import androidx.compose.ui.unit.dp
+import org.junit.Assert.assertTrue
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -34,6 +43,51 @@ class MediaPresentationScreenshotTest {
     @After
     fun closeManager() {
         manager.close()
+    }
+
+    @Test
+    fun rotatingThePadRemapsBothPointerAxesAndRestoresLandscape() {
+        val portrait = androidx.compose.runtime.mutableStateOf(false)
+        val samples = mutableMapOf<Long, MutableList<Offset>>()
+        composeTestRule.setContent {
+            Box(Modifier.size(240.dp, 140.dp).testTag("outer")) {
+                Box(Modifier.fillMaxSize().then(if (portrait.value) Modifier.uprightMedia() else Modifier)
+                    .pointerInput(Unit) {
+                        awaitPointerEventScope {
+                            while (true) awaitPointerEvent().changes.forEach {
+                                samples.getOrPut(it.id.value) { mutableListOf() }.add(it.position)
+                            }
+                        }
+                    })
+            }
+        }
+        for (upright in listOf(false, true, false)) {
+            composeTestRule.runOnIdle { portrait.value = upright }
+            composeTestRule.waitForIdle()
+            for (horizontal in listOf(true, false)) {
+                composeTestRule.runOnIdle { samples.clear() }
+                composeTestRule.onNodeWithTag("outer").performTouchInput {
+                    down(0, center - Offset(20f, 20f))
+                    down(1, center + Offset(20f, 20f))
+                    val delta = if (horizontal) Offset(32f, 0f) else Offset(0f, -32f)
+                    updatePointerBy(0, delta)
+                    updatePointerBy(1, delta)
+                    move()
+                    up(1)
+                    up(0)
+                }
+                composeTestRule.runOnIdle {
+                    val expected = if (upright) {
+                        if (horizontal) Offset(0f, 32f) else Offset(32f, 0f)
+                    } else if (horizontal) Offset(32f, 0f) else Offset(0f, -32f)
+                    assertTrue(samples.size == 2)
+                    samples.values.forEach { points ->
+                        val delta = points.last() - points.first()
+                        assertTrue("Expected $expected, got $delta", (delta - expected).getDistance() < 0.1f)
+                    }
+                }
+            }
+        }
     }
 
     @Test

@@ -17,7 +17,7 @@ On Windows use `.\gradlew.bat`. Save the full test report under `app/build/repor
 - `RecoveryMatrixTest` checks 48,384 combinations across nine Bluetooth states, twelve lifecycle samples, six boolean flags and seven system choices. The modifier test checks 256 left/right modifier combinations in each of three modes with overlapping arrow keys. These counts cover the sampled inputs and release order only.
 - In `VisualMatrixTest`, verify Live and Draft, unsupported characters, an interrupted send, a successful retry, the six navigation buttons, Ctrl latch states, the layout picker and Help recovery. The emulator settings journey changes both shortcut preferences and checks them after activity recreation.
 - Visual profiles cover English portrait and landscape, narrow dark at 160% text, RTL direction, Simplified Chinese tablet and Traditional Chinese phone. Compare startup, permission, unsupported, offline, scanning, connected, stalled and recovery states. Separate images cover seven keyboard geometries, gamepad, media, touchpad and the phone keyboard. Test the dialog before saving, then check the actual key labels and echo on the narrow phone. The system keyboard itself is outside the app screenshot.
-- `BlukeJourneyTest` runs on disposable emulators with permissions pre-granted. It covers onboarding through language settings, back navigation and recreation of 14 screens. Run the branch workflow for the emulator matrix. Do not use a generic connected-device Gradle task on a machine with a personal phone attached.
+- `BlukeJourneyTest` runs on disposable emulators with permissions pre-granted. It covers onboarding through language settings, back navigation and recreation of 15 screens. Run the branch workflow for the emulator matrix. Do not use a generic connected-device Gradle task on a machine with a personal phone attached.
 
 ## Physical host checks before claiming compatibility
 
@@ -31,7 +31,9 @@ Use an empty note and synthetic text. Record Android build, host OS, keyboard la
 
 ## Local verification on this branch
 
-The local suite covers 367 JVM tests, including rendering tests, and a separate comparison against 179 reference images. The shortcut editor tests cover key replacement, navigation remapping, row editing, 1,024 seeded layout round trips, and selected and locked keys at the edges in both themes. A 320 dp preview at 160% font size checks the last shortcut stays visible. A migration test covers the former six navigation slots, including six full custom rows. The default now has two rows of seven.
+The local suite covers 374 JVM tests, including rendering tests, and a separate comparison against 182 reference images. The modifier pages cover Spanish, Portuguese and English in light, dark and full dark. The color picker test checks that a second pointer cannot steal a drag and a gray selection preserves the hue. The shortcut editor tests cover key replacement, navigation remapping, row editing, 1,024 seeded layout round trips, and selected and locked keys at the edges in both themes. A 320 dp preview at 160% font size checks the last shortcut stays visible. A migration test covers the former six navigation slots, including six full custom rows. The default now has two rows of seven.
+
+The Multimedia regression moves two contacts on both axes, rotates the gesture layer into portrait and returns to landscape. It checks coordinates at the gesture layer. Physical pointer acceleration and system gesture interception still require a host.
 
 The Android controller test compares all 4,096 combinations of twelve buttons with all sixteen direction masks against the button positions used by the Android 16 emulator’s Generic.kl. This covers report encoding. It does not establish how a particular TV, browser or game interprets a composite Bluetooth device.
 
@@ -39,7 +41,7 @@ Phone previews use 393 × 852 dp and 412 × 915 dp. Expanded windows cover 673 �
 
 The five Android journeys cover navigation, recreation, keyboard preferences, shortcut remapping, and switching between Live and Draft during a simulated disconnect and retry. On the disposable Android 16 emulator, pass `-e inspectIme true` to PhoneTypingJourneyTest with Gboard enabled to capture Live, Draft, return and offline screens using synthetic text. This is an optional local check. It does not verify dictation, physical folding hardware or a Bluetooth host.
 
-For local UI review, run the settings recreation test with `-e inspectSettings true` on the disposable emulator. It captures the initial viewport of 14 screens after recreation to app-private files. Check both system bar themes, long labels, touch targets, selected states and icon contrast. The Help tests check text against its surface, icon pairs, and the filled action against its surroundings. They do not cover every wallpaper palette.
+For local UI review, run the settings recreation test with `-e inspectSettings true` on the disposable emulator. It captures 15 recreated screens plus phone keyboard settings and both editors to app-private files. For full dark, enable system night mode and add `-e fullDark true`. Check both system bar themes, long labels, touch targets, selected states and icon contrast. The Help tests check text against its surface, icon pairs, and the filled action against its surroundings. They do not cover every wallpaper palette.
 
 Android lint reports one version notice for the Compose compiler plugin. Kotlin 2.2.10 stays aligned with the bundled Kotlin Gradle plugin.
 

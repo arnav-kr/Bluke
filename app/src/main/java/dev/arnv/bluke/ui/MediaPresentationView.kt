@@ -10,7 +10,6 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.view.KeyEvent
 import android.view.OrientationEventListener
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,7 +44,6 @@ import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Vibration
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -60,7 +58,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -507,6 +506,7 @@ private fun MultimediaPointerDeck(
                 verticalArrangement = Arrangement.spacedBy(gap),
             ) {
                 MultimediaTouchpad(
+                    posture,
                     btManager,
                     sensitivity,
                     scrollSensitivity,
@@ -525,6 +525,7 @@ private fun MultimediaPointerDeck(
             ) {
                 SlideNavigationRow(btManager, Modifier.fillMaxWidth().height(mouseThickness), gap, triggerVibration)
                 MultimediaTouchpad(
+                    posture,
                     btManager,
                     sensitivity,
                     scrollSensitivity,
@@ -539,6 +540,7 @@ private fun MultimediaPointerDeck(
 
 @Composable
 private fun MultimediaTouchpad(
+    posture: MultimediaPosture,
     btManager: BluetoothKeyboardManager,
     sensitivity: Float,
     scrollSensitivity: Float,
@@ -551,14 +553,18 @@ private fun MultimediaTouchpad(
             .background(RemoteTouchpadColor)
             .testTag("multimedia_touchpad"),
     ) {
-        TouchGestureLayer(
-            btManager = btManager,
-            sensitivity = sensitivity,
-            scrollSensitivity = scrollSensitivity,
-            buttonMode = TrackpadButtonMode.CLICKPAD,
-            triggerVibration = triggerVibration,
-            showNumpadLed = false,
-        )
+        Box(Modifier.fillMaxSize().then(
+            if (posture == MultimediaPosture.PORTRAIT_HELD) Modifier.uprightMedia() else Modifier
+        )) {
+            TouchGestureLayer(
+                btManager = btManager,
+                sensitivity = sensitivity,
+                scrollSensitivity = scrollSensitivity,
+                buttonMode = TrackpadButtonMode.CLICKPAD,
+                triggerVibration = triggerVibration,
+                showNumpadLed = false,
+            )
+        }
     }
 }
 
@@ -772,87 +778,40 @@ private fun MultimediaUprightBar(
     val uiResources = androidx.compose.ui.platform.LocalResources.current
     val context = LocalContext.current
     val hostStatusDescription = if (isConnected) uiResources.getString(R.string.ui_host_connected) else uiResources.getString(R.string.ui_host_offline)
-    Column(
-        modifier = Modifier
-            .width(42.dp)
-            .fillMaxHeight()
-            .background(Color.Black.copy(alpha = 0.45f))
-            .padding(horizontal = 4.dp, vertical = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        UprightToolbarButton(androidx.compose.ui.platform.LocalResources.current.getString(R.string.ui_close_multimedia), onClose) {
-            Icon(Icons.Default.Close, null, tint = Color.White, modifier = Modifier.size(13.dp))
-        }
-        UprightToolbarButton(androidx.compose.ui.platform.LocalResources.current.getString(R.string.ui_switch_input_mode), onModeChange, configure = true) {
-            Icon(Icons.Default.PlayArrow, null, tint = Color.White, modifier = Modifier.size(13.dp))
-        }
-        Box(
-            Modifier
-                .size(8.dp)
-                .clip(CircleShape)
-                .background(if (isConnected) Color(0xFF39FF14) else Color(0xFFFF9800))
-                .semantics {
-                    contentDescription = hostStatusDescription
-                },
-        )
-        ReconnectHostButton(btManager, iconOnly = true)
-        Spacer(Modifier.weight(1f))
-        UprightToolbarButton(uiResources.getString(R.string.ui_pointer_sensitivity_sx, sensitivity.toString()), onSensitivityChange) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Icons.Default.Speed, null, tint = Color.White, modifier = Modifier.size(10.dp))
-                Text("${sensitivity}x", color = Color.White, fontSize = 7.sp, fontWeight = FontWeight.Bold)
+    Box(Modifier.width(38.dp).fillMaxHeight().uprightMedia()) {
+        CompactInputToolbar {
+            ToolbarPill(onClick = onClose) {
+                Icon(Icons.Default.Close, uiResources.getString(R.string.ui_close_multimedia), Modifier.size(ToolbarIconSize), Color.White)
             }
-        }
-        UprightToolbarButton(uiResources.getString(R.string.ui_scroll_sensitivity_sx, scrollSensitivity.toString()), onScrollSensitivityChange) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Icons.Default.KeyboardArrowUp, null, tint = Color.White, modifier = Modifier.size(10.dp))
-                Text("${scrollSensitivity}x", color = Color.White, fontSize = 7.sp, fontWeight = FontWeight.Bold)
-            }
-        }
-        UprightToolbarButton(
-            if (isVibrationEnabled) androidx.compose.ui.platform.LocalResources.current.getString(R.string.ui_disable_vibration) else androidx.compose.ui.platform.LocalResources.current.getString(R.string.ui_enable_vibration),
-            onToggleVibration,
-        ) {
-            VibrationIcon(isVibrationEnabled, Modifier.size(16.dp))
-        }
-    }
-}
-
-@Composable
-private fun UprightToolbarButton(
-    description: String,
-    onClick: () -> Unit,
-    configure: Boolean = false,
-    content: @Composable () -> Unit,
-) {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    Surface(
-        modifier = Modifier
-            .size(34.dp)
-            .combinedClickable(onClick = onClick, onLongClick = if (!configure) null else ({
+            ToolbarPill(onClick = onModeChange, onLongClick = {
                 context.startActivity(Intent(context, QuickCycleActivity::class.java))
-            }))
-            .semantics { contentDescription = description },
-        color = Color.White.copy(alpha = 0.15f),
-        shape = RoundedCornerShape(7.dp),
-    ) {
-        Box(
-            modifier = Modifier.graphicsLayer { rotationZ = -90f },
-            contentAlignment = Alignment.Center,
-        ) {
-            content()
+            }) {
+                Icon(Icons.Default.PlayArrow, uiResources.getString(R.string.ui_switch_input_mode), Modifier.size(ToolbarIconSize), Color.White)
+            }
+            Box(Modifier.padding(horizontal = 4.dp).size(8.dp).clip(CircleShape)
+                .background(if (isConnected) Color(0xFF39FF14) else Color(0xFFFF9800))
+                .semantics { contentDescription = hostStatusDescription })
+            ReconnectHostButton(btManager, iconOnly = true)
+            MediaAdjustments(sensitivity, onSensitivityChange, scrollSensitivity, onScrollSensitivityChange,
+                isVibrationEnabled, onToggleVibration)
         }
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+// The activity stays landscape. Rotate the measured child so Compose also maps every
+// pointer (including scroll, drag and hit testing) into the visible control's axes.
+internal fun Modifier.uprightMedia(): Modifier = layout { measurable, bounds ->
+    val child = measurable.measure(Constraints(
+        minWidth = bounds.minHeight, maxWidth = bounds.maxHeight,
+        minHeight = bounds.minWidth, maxHeight = bounds.maxWidth,
+    ))
+    layout(child.height, child.width) {
+        child.placeWithLayer((child.height - child.width) / 2, (child.width - child.height) / 2) {
+            rotationZ = -90f
+        }
+    }
+}
+
 @Composable
 private fun MultimediaTopBar(
     btManager: BluetoothKeyboardManager,
@@ -880,10 +839,10 @@ private fun MultimediaTopBar(
     CompactInputToolbar {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(ToolbarGap),
         ) {
             ToolbarPill(onClick = onClose) {
-                Icon(Icons.Default.Close, uiResources.getString(R.string.ui_close), tint = Color.White, modifier = Modifier.size(12.dp))
+                Icon(Icons.Default.Close, uiResources.getString(R.string.ui_close), tint = Color.White, modifier = Modifier.size(ToolbarIconSize))
                 Spacer(Modifier.width(4.dp))
                 Text(uiResources.getString(R.string.ui_close), color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }
@@ -897,7 +856,7 @@ private fun MultimediaTopBar(
                     context.startActivity(Intent(context, QuickCycleActivity::class.java))
                 },
             ) {
-                Icon(Icons.Default.PlayArrow, uiResources.getString(R.string.ui_switch_mode_action), tint = Color.White, modifier = Modifier.size(12.dp))
+                Icon(Icons.Default.PlayArrow, uiResources.getString(R.string.ui_switch_mode_action), tint = Color.White, modifier = Modifier.size(ToolbarIconSize))
                 Spacer(Modifier.width(4.dp))
                 Text(uiResources.getString(R.string.ui_multimedia), color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }
@@ -913,35 +872,42 @@ private fun MultimediaTopBar(
             Text(hostLabel, modifier = Modifier.widthIn(max = 128.dp), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             ReconnectHostButton(btManager, iconOnly = true)
             if (!isConnected) {
-                Text(androidx.compose.ui.platform.LocalResources.current.getString(R.string.ui_offline_marker), color = Color.White.copy(alpha = 0.45f), fontSize = 9.sp)
+                Text(androidx.compose.ui.platform.LocalResources.current.getString(R.string.ui_offline_marker), color = Color.White.copy(alpha = 0.72f), fontSize = 9.sp)
             }
         }
 
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(ToolbarGap),
         ) {
-            ToolbarPill(onClick = onSensitivityChange) {
-                Icon(Icons.Default.Speed, "Sensitivity", tint = Color.White, modifier = Modifier.size(12.dp))
-                Spacer(Modifier.width(4.dp))
-                Text("${sensitivity}x", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-            }
-            ToolbarPill(onClick = onScrollSensitivityChange) {
-                Icon(Icons.Default.KeyboardArrowUp, androidx.compose.ui.platform.LocalResources.current.getString(R.string.ui_scroll_speed), tint = Color.White, modifier = Modifier.size(12.dp))
-                Spacer(Modifier.width(4.dp))
-                Text("${scrollSensitivity}x", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-            }
-            Surface(
-                onClick = onToggleVibration,
-                modifier = Modifier.size(28.dp),
-                shape = RoundedCornerShape(8.dp),
-                color = Color.White.copy(alpha = 0.15f),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    VibrationIcon(isVibrationEnabled, Modifier.size(16.dp))
-                }
-            }
+            MediaAdjustments(sensitivity, onSensitivityChange, scrollSensitivity, onScrollSensitivityChange,
+                isVibrationEnabled, onToggleVibration)
         }
+    }
+}
+
+@Composable
+private fun MediaAdjustments(
+    sensitivity: Float,
+    onSensitivityChange: () -> Unit,
+    scrollSensitivity: Float,
+    onScrollSensitivityChange: () -> Unit,
+    isVibrationEnabled: Boolean,
+    onToggleVibration: () -> Unit,
+) {
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
+    ToolbarPill(onClick = onSensitivityChange) {
+        Icon(Icons.Default.Speed, uiResources.getString(R.string.ui_pointer_sensitivity_sx, sensitivity.toString()),
+            Modifier.size(ToolbarIconSize), Color.White)
+        Text("${sensitivity}x", Modifier.padding(start = 4.dp), color = Color.White, fontSize = 11.sp)
+    }
+    ToolbarPill(onClick = onScrollSensitivityChange) {
+        Icon(Icons.Default.KeyboardArrowUp, uiResources.getString(R.string.ui_scroll_sensitivity_sx, scrollSensitivity.toString()),
+            Modifier.size(ToolbarIconSize), Color.White)
+        Text("${scrollSensitivity}x", Modifier.padding(start = 4.dp), color = Color.White, fontSize = 11.sp)
+    }
+    ToolbarPill(onClick = onToggleVibration) {
+        VibrationIcon(isVibrationEnabled, Modifier.size(ToolbarIconSize))
     }
 }
 

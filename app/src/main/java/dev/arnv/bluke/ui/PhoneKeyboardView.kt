@@ -28,7 +28,6 @@ import android.content.SharedPreferences
 import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.material3.IconButton
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -422,11 +421,28 @@ fun PhoneKeyboardView(
         .windowInsetsPadding(WindowInsets.safeDrawing).windowInsetsPadding(keyboardInsets)
         .testTag("phone_keyboard_view_root")) {
         val short = maxHeight < 264.dp && maxWidth >= 560.dp
+        val modeName = stringResource(R.string.ui_phone_keyboard)
+        val labelStyle = MaterialTheme.typography.labelSmall.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+        val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        val labelWidth = remember(modeName, labelStyle, measurer, density) {
+            with(density) { measurer.measure(modeName, labelStyle).size.width.toDp() }
+        }
+        val centerWidth = if (short) 302.dp else 8.dp
+        val actionCount = when {
+            draft.editing -> 3
+            touchpad == null -> 4
+            else -> 5
+        }
+        // Two navigation buttons, the action group, and a gap on each side of the center.
+        val buttonWidth = ToolbarIconSize + ToolbarPillInset * 2
+        val requiredWidth = ToolbarEdge * 2 + (buttonWidth + ToolbarGap) * (actionCount + 2) + centerWidth
+        val showName = maxWidth >= requiredWidth + 4.dp + labelWidth
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             CompactInputToolbar(Modifier.testTag("phone_toolbar")) {
-                Row(Modifier.testTag("phone_toolbar_navigation"), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.testTag("phone_toolbar_navigation"), horizontalArrangement = Arrangement.spacedBy(ToolbarGap)) {
                     ToolbarPill(onClick = { softwareKeyboard?.hide(); onClose() }) {
-                        Icon(Icons.Default.Close, stringResource(R.string.ui_close), Modifier.size(18.dp), Color.White)
+                        Icon(Icons.Default.Close, stringResource(R.string.ui_close), Modifier.size(ToolbarIconSize), Color.White)
                     }
                     ToolbarPill(onLongClick = { context.startActivity(Intent(context, QuickCycleActivity::class.java)) },
                         onClick = {
@@ -437,25 +453,26 @@ fun PhoneKeyboardView(
                                 onModeChange(enabled[next].id)
                             }
                         }) {
-                        Icon(Icons.Default.PhoneAndroid, stringResource(R.string.ui_switch_mode_action), Modifier.size(18.dp), Color.White)
+                        Icon(Icons.Default.PhoneAndroid, stringResource(R.string.ui_switch_mode_action), Modifier.size(ToolbarIconSize), Color.White)
+                        if (showName) Text(modeName, Modifier.padding(start = 4.dp), Color.White, maxLines = 1, style = labelStyle)
                     }
                 }
-                if (short) modes(Modifier.width(302.dp).padding(vertical = 5.dp))
-                else Spacer(Modifier.width(8.dp))
-                Row(Modifier.testTag("phone_toolbar_actions"), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (short) modes(Modifier.width(centerWidth).padding(vertical = 5.dp))
+                else Spacer(Modifier.width(centerWidth))
+                Row(Modifier.testTag("phone_toolbar_actions"), horizontalArrangement = Arrangement.spacedBy(ToolbarGap)) {
                     if (!draft.editing && touchpad != null) {
-                        ToolbarPill(modifier = Modifier.testTag("live_pad_toggle"), selected = padActive, onClick = {
+                        ToolbarPill(modifier = Modifier.testTag("live_pad_toggle"), onClick = {
                             usePad = !usePad
                             sharedPrefs.edit { putBoolean("ime_touchpad", usePad) }
                             if (usePad && short) inputView.hideKeyboard()
                         }) {
-                            Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_touchpad),
-                                stringResource(if (usePad) R.string.desk_hide else R.string.desk_show), Modifier.size(18.dp), Color.White)
+                            Icon(androidx.compose.ui.res.painterResource(if (usePad) R.drawable.ic_touchpad else R.drawable.ic_touchpad_off),
+                                stringResource(if (usePad) R.string.desk_hide else R.string.desk_show), Modifier.size(ToolbarIconSize), Color.White)
                         }
                     }
                     if (!draft.editing) ToolbarPill(onClick = { sendClipboard(); feedback() }) {
                         Icon(Icons.Default.ContentPasteGo, stringResource(R.string.ui_type_the_clipboard_on_the_host),
-                            Modifier.size(18.dp).testTag("phone_keyboard_paste"), Color.White)
+                            Modifier.size(ToolbarIconSize).testTag("phone_keyboard_paste"), Color.White)
                     }
                     ToolbarPill(onClick = {
                         isSoundEnabled = !isSoundEnabled
@@ -464,18 +481,18 @@ fun PhoneKeyboardView(
                     }) {
                         Icon(if (isSoundEnabled) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff,
                             stringResource(if (isSoundEnabled) R.string.ui_key_sounds_on else R.string.ui_key_sounds_off),
-                            Modifier.size(18.dp).testTag("phone_keyboard_sound_toggle"), Color.White)
+                            Modifier.size(ToolbarIconSize).testTag("phone_keyboard_sound_toggle"), Color.White)
                     }
                     ToolbarPill(onClick = {
                         isVibrationEnabled = !isVibrationEnabled
                         sharedPrefs.edit { putBoolean(PHONE_KEYBOARD_VIBRATION_PREFERENCE, isVibrationEnabled) }
                         if (isVibrationEnabled) view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                     }) {
-                        VibrationIcon(isVibrationEnabled, Modifier.size(18.dp).testTag("phone_keyboard_vibration_toggle"), Color.White)
+                        VibrationIcon(isVibrationEnabled, Modifier.size(ToolbarIconSize).testTag("phone_keyboard_vibration_toggle"), Color.White)
                     }
                     ToolbarPill(onClick = {
                         context.startActivity(Intent(context, dev.arnv.bluke.KeyboardSettingsActivity::class.java).putExtra("phone_keyboard", true))
-                    }) { Icon(Icons.Default.Settings, stringResource(R.string.ui_settings), Modifier.size(18.dp), Color.White) }
+                    }) { Icon(Icons.Default.Settings, stringResource(R.string.ui_settings), Modifier.size(ToolbarIconSize), Color.White) }
                 }
             }
             if (draft.editing) {

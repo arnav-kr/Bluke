@@ -4,6 +4,7 @@ import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.material3.darkColorScheme
@@ -116,15 +117,8 @@ fun MyApplicationTheme(
       onDispose { sharedPrefs.unregisterOnSharedPreferenceChangeListener(listener) }
   }
 
-  val isMonochrome = paletteStyle == "Monochrome"
-  val isVibrant = paletteStyle == "Vibrant"
-
-  val baseColor = if (isMonochrome) {
-      if (themeMode == 2 || (themeMode == 0 && darkTheme)) Color(0xFF6E6E6E) else Color(0xFF424242)
-  } else {
-      AccentColors.getOrElse(accentColorIndex) { AccentColors.first() }
-  }
-
+  val seed = AccentColors.getOrElse(accentColorIndex) { AccentColors.first() }
+  val baseColor = if (paletteStyle == "Monochrome") Color(0xFF555555) else seed
   val useDarkTheme = forceDark || when (themeMode) {
       1 -> false // Off
       2 -> true  // On
@@ -143,7 +137,6 @@ fun MyApplicationTheme(
           primary = androidx.compose.ui.graphics.lerp(baseColor, Color.White, 0.68f),
           primaryContainer = lerp(Color(0xFF141218), baseColor, 0.25f),
           onPrimaryContainer = Color.White,
-          secondary = if (isVibrant) Color(0xFFE8DEF8) else if (isMonochrome) Color.LightGray else DarkColorScheme.secondary,
           background = if (highContrastMode) Color.Black else DarkColorScheme.background,
           surface = if (highContrastMode) Color.Black else DarkColorScheme.surface,
           surfaceVariant = if (highContrastMode) Color(0xFF1C1C1E) else DarkColorScheme.surfaceVariant
@@ -151,10 +144,14 @@ fun MyApplicationTheme(
       else -> LightColorScheme.copy(
           primary = accessibleAccent(baseColor),
           primaryContainer = lerp(Color.White, baseColor, 0.15f),
-          onPrimaryContainer = lerp(baseColor, Color.Black, 0.60f),
-          secondary = if (isVibrant) Color(0xFF625B71) else if (isMonochrome) Color.DarkGray else LightColorScheme.secondary
+          onPrimaryContainer = lerp(baseColor, Color.Black, 0.60f)
       )
     }
+
+  val scheme = androidx.compose.runtime.remember(colorScheme, paletteStyle, baseColor, useDarkTheme, dynamicColor) {
+      if (dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) colorScheme
+      else colorScheme.withAccents(baseColor, paletteStyle, useDarkTheme)
+  }
 
   val activity = androidx.activity.compose.LocalActivity.current
   val view = androidx.compose.ui.platform.LocalView.current
@@ -171,9 +168,38 @@ fun MyApplicationTheme(
   }
 
   androidx.compose.material3.MaterialExpressiveTheme(
-      colorScheme = colorScheme,
+      colorScheme = scheme,
       motionScheme = androidx.compose.material3.MotionScheme.expressive(),
       typography = Typography,
       content = content
   )
+}
+
+// Keep the chosen primary and neutral surfaces stable. The palette changes the
+// supporting accents as pairs so a container never inherits a mismatched foreground.
+internal fun androidx.compose.material3.ColorScheme.withAccents(seed: Color, style: String, dark: Boolean): androidx.compose.material3.ColorScheme {
+    if (style == "Tonal Spot") return this
+    val hsv = FloatArray(3)
+    android.graphics.Color.colorToHSV(seed.toArgb(), hsv)
+    fun hue(offset: Float, saturation: Float) = Color.hsv((hsv[0] + offset + 360f) % 360f, saturation, 0.78f)
+    val (second, third) = when (style) {
+        "Vibrant" -> hue(15f, .78f) to hue(35f, .92f)
+        "Expressive" -> hue(45f, .56f) to hue(120f, .65f)
+        "Rainbow" -> hue(120f, .72f) to hue(240f, .78f)
+        "Fruit Salad" -> hue(-50f, .65f) to hue(30f, .70f)
+        "Fidelity" -> seed to hue(180f, hsv[1])
+        "Content" -> hue(0f, hsv[1] * .45f) to hue(30f, hsv[1] * .65f)
+        "Neutral" -> hue(0f, .08f) to hue(30f, .12f)
+        "Monochrome" -> Color.Gray to Color.Gray
+        else -> return this
+    }
+    fun accent(color: Color) = if (dark) lerp(color, Color.White, .68f) else accessibleAccent(color)
+    fun container(color: Color) = lerp(surface, color, if (dark) .28f else .16f)
+    val ink = if (dark) Color.Black else Color.White
+    return copy(
+        secondary = accent(second), onSecondary = ink,
+        secondaryContainer = container(second), onSecondaryContainer = onSurface,
+        tertiary = accent(third), onTertiary = ink,
+        tertiaryContainer = container(third), onTertiaryContainer = onSurface,
+    )
 }

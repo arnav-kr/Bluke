@@ -87,7 +87,6 @@ fun ShortcutScreen(
         dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.keys_keep)) } })
     val scroll = rememberScrollState()
     LaunchedEffect(adding, replacing, row, slot) { scroll.scrollTo(0) }
-    dev.arnv.bluke.ui.theme.MyApplicationTheme(forceDark = true) {
     Scaffold(topBar = {
         TopAppBar(title = { Text(stringResource(R.string.ui_extra_keys)) },
             navigationIcon = { IconButton(onClick = ::back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.ui_back)) } })
@@ -242,5 +241,4 @@ fun ShortcutScreen(
             }
         }
     }
-}
 }

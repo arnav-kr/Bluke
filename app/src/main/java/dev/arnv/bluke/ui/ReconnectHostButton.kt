@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Icon
@@ -40,16 +39,14 @@ internal fun ReconnectHostButton(btManager: BluetoothKeyboardManager, iconOnly: 
     val enabled = lifecycle !is HidLifecycleState.Connecting &&
         lifecycle !is HidLifecycleState.Registering && lifecycle !is HidLifecycleState.BindingProxy
     Row(
-        modifier = Modifier.height(28.dp)
-            .clip(RoundedCornerShape(6.dp))
-            .background(Color.White.copy(alpha = if (enabled) 0.15f else 0.08f))
+        modifier = Modifier.toolbarSurface(enabled = enabled)
             .clickable(enabled = enabled) { btManager.connectDevice(target) }
-            .padding(horizontal = 8.dp)
+            .padding(horizontal = ToolbarPillInset)
             .testTag("reconnect_host_btn"),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Icon(Icons.Default.Refresh, uiResources.getString(R.string.ui_reconnect_to_last_host), tint = Color.White, modifier = Modifier.size(12.dp))
+        Icon(Icons.Default.Refresh, uiResources.getString(R.string.ui_reconnect_to_last_host), tint = Color.White, modifier = Modifier.size(ToolbarIconSize))
         if (!iconOnly) Text(stringResource(R.string.ui_reconnect), color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
     }
 }

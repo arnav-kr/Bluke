@@ -71,11 +71,15 @@ class BlukeJourneyTest {
         val space = prefs.getInt("space_mode", 0)
         try {
             ActivityScenario.launch(KeyboardSettingsActivity::class.java).use { scenario ->
+                ui.onNode(text(R.string.ui_caps_lock)).performScrollTo().performClick()
+                await(text(R.string.ui_host_controlled)).assertIsDisplayed()
+                instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+                await(text(R.string.ui_caps_lock)).assertIsDisplayed()
                 ui.onNode(text(R.string.mod_keys)).performScrollTo().performClick()
-                await(text(R.string.mod_once) and hasAnyAncestor(isDialog())).performClick()
+                await(text(R.string.mod_once)).performClick()
                 ui.waitForIdle()
                 ui.onNode(text(R.string.space_shortcut)).performScrollTo().performClick()
-                await(text(R.string.space_remote) and hasAnyAncestor(isDialog())).performClick()
+                await(text(R.string.space_remote)).performClick()
                 ui.waitForIdle()
                 scenario.recreate()
                 ui.onNode(text(R.string.mod_once)).performScrollTo().assertIsDisplayed()
@@ -101,7 +105,37 @@ class BlukeJourneyTest {
     }
 
     @Test fun settingsSurviveActivityRecreation() {
+        val prefs = app.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
+        val previous = prefs.getBoolean("high_contrast_mode", false)
+        val inspect = InstrumentationRegistry.getArguments().getString("inspectSettings") == "true"
+        try {
+            if (inspect) prefs.edit().putBoolean("high_contrast_mode",
+                InstrumentationRegistry.getArguments().getString("fullDark") == "true").apply()
+            inspectScreens()
+            if (inspect) {
+                ActivityScenario.launch(KeyboardThemesActivity::class.java).use {
+                    await(hasText(app.getString(R.string.ui_create_from_s, "").trim(), substring = true)).performClick()
+                    await(text(R.string.ui_theme_name))
+                    captureSettings("ThemeEditorActivity")
+                }
+                val intent = android.content.Intent(app, KeyboardSettingsActivity::class.java)
+                    .putExtra("phone_keyboard", true).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                ActivityScenario.launch<KeyboardSettingsActivity>(intent).use {
+                    await(text(R.string.ui_phone_keyboard))
+                    captureSettings("PhoneSettingsActivity")
+                    ui.onNode(text(R.string.ui_extra_keys)).performScrollTo().performClick()
+                    await(hasTestTag("save_key_rows_btn"))
+                    captureSettings("PhoneEditorActivity")
+                }
+            }
+        } finally {
+            if (inspect) prefs.edit().putBoolean("high_contrast_mode", previous).apply()
+        }
+    }
+
+    private fun inspectScreens() {
         val screens = listOf(
+            DeveloperOptionsActivity::class.java to R.string.ui_developer_options_title,
             SettingsActivity::class.java to R.string.ui_settings,
             LanguageActivity::class.java to R.string.ui_language,
             LookAndFeelActivity::class.java to R.string.ui_look_feel,

@@ -599,20 +599,18 @@ fun GamepadView(
             CompactInputToolbar {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(ToolbarGap)
                 ) {
                     // Close
                     Row(
                         modifier = Modifier
-                            .height(28.dp)
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(Color.White.copy(alpha = 0.15f))
+                            .toolbarSurface()
                             .clickable { onClose() }
-                            .padding(horizontal = 8.dp)
+                            .padding(horizontal = ToolbarPillInset)
                             .testTag("exit_gamepad_btn"),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Default.Close, uiResources.getString(R.string.ui_exit), tint = Color.White, modifier = Modifier.size(10.dp))
+                        Icon(Icons.Default.Close, uiResources.getString(R.string.ui_exit), tint = Color.White, modifier = Modifier.size(ToolbarIconSize))
                         Spacer(Modifier.width(4.dp))
                         Text(stringResource(R.string.ui_close), color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                     }
@@ -620,9 +618,7 @@ fun GamepadView(
                     // Mode cycle
                     Row(
                         modifier = Modifier
-                            .height(28.dp)
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(Color.White.copy(alpha = 0.15f))
+                            .toolbarSurface()
                             .combinedClickable(
                                 onClickLabel = uiResources.getString(R.string.ui_next_input_mode),
                                 onLongClickLabel = uiResources.getString(R.string.ui_configure_input_mode_cycle),
@@ -636,12 +632,12 @@ fun GamepadView(
                                     context.startActivity(Intent(context, QuickCycleActivity::class.java))
                                 },
                             )
-                            .padding(horizontal = 8.dp)
+                            .padding(horizontal = ToolbarPillInset)
                             .testTag("gamepad_mode_cycle_btn"),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Icon(Icons.Default.SportsEsports, uiResources.getString(R.string.ui_switch_mode), tint = Color.White, modifier = Modifier.size(11.dp))
+                        Icon(Icons.Default.SportsEsports, uiResources.getString(R.string.ui_switch_mode), tint = Color.White, modifier = Modifier.size(ToolbarIconSize))
                         Text(stringResource(R.string.ui_gamepad_mode), color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                     }
 
@@ -653,15 +649,13 @@ fun GamepadView(
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(ToolbarGap)
                 ) {
                     // Output profile selector. All profiles share one descriptor, so
                     // Native, Android and Web switch live without HID re-registration.
                     Row(
                         modifier = Modifier
-                            .height(28.dp)
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(Color.White.copy(alpha = 0.15f))
+                            .toolbarSurface()
                             .combinedClickable(
                                 enabled = !modeSwitchBusy,
                                 onClickLabel = uiResources.getString(R.string.ui_switch_controller_compatibility),
@@ -674,7 +668,7 @@ fun GamepadView(
                                     context.startActivity(Intent(context, ControllerSettingsActivity::class.java))
                                 },
                             )
-                            .padding(horizontal = 8.dp)
+                            .padding(horizontal = ToolbarPillInset)
                             .testTag("dpad_output_mode_toggle"),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -687,7 +681,7 @@ fun GamepadView(
                             },
                             contentDescription = null,
                             tint = Color.White,
-                            modifier = Modifier.size(11.dp)
+                            modifier = Modifier.size(ToolbarIconSize)
                         )
                         Text(
                             text = uiResources.getString(dpadOutputMode.labelResource),
@@ -702,15 +696,15 @@ fun GamepadView(
                         Row(
                             modifier = Modifier
                                 .height(28.dp)
-                                .clip(RoundedCornerShape(6.dp))
+                                .clip(RoundedCornerShape(8.dp))
                                 .background(Color(0xFFEF5350).copy(alpha = 0.35f))
                                 .clickable { resetDefaults() }
-                                .padding(horizontal = 8.dp)
+                                .padding(horizontal = ToolbarPillInset)
                                 .testTag("reset_layout_defaults_btn"),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Icon(Icons.Default.Refresh, uiResources.getString(R.string.ui_reset_defaults), tint = Color.White, modifier = Modifier.size(11.dp))
+                            Icon(Icons.Default.Refresh, uiResources.getString(R.string.ui_reset_defaults), tint = Color.White, modifier = Modifier.size(ToolbarIconSize))
                             Text(stringResource(R.string.ui_reset_defaults), color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                         }
                     }
@@ -718,15 +712,13 @@ fun GamepadView(
                     // Edit Layout toggle
                     Row(
                         modifier = Modifier
-                            .height(28.dp)
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(Color.White.copy(alpha = 0.15f))
+                            .toolbarSurface()
                             .clickable {
                                 commitLayoutPrefs()
                                 isEditMode = !isEditMode
                                 triggerVibration(30)
                             }
-                            .padding(horizontal = 8.dp)
+                            .padding(horizontal = ToolbarPillInset)
                             .testTag("edit_layout_toggle_btn"),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -735,7 +727,7 @@ fun GamepadView(
                             imageVector = if (isEditMode) Icons.Default.Check else Icons.Default.Edit,
                             contentDescription = uiResources.getString(R.string.ui_edit_layout),
                             tint = Color.White,
-                            modifier = Modifier.size(12.dp)
+                            modifier = Modifier.size(ToolbarIconSize)
                         )
                         Text(
                             text = if (isEditMode) uiResources.getString(R.string.ui_done) else uiResources.getString(R.string.ui_edit_layout),
@@ -748,19 +740,17 @@ fun GamepadView(
                     // Console layout selector
                     Row(
                         modifier = Modifier
-                            .height(28.dp)
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(Color.White.copy(alpha = 0.15f))
+                            .toolbarSurface()
                             .clickable {
                                 commitLayoutPrefs()
                                 selectedIndex = (selectedIndex + 1) % CONSOLES.size
                                 triggerVibration(15)
                             }
-                            .padding(horizontal = 8.dp)
+                            .padding(horizontal = ToolbarPillInset)
                             .testTag("console_selector_pill"),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Default.SportsEsports, uiResources.getString(R.string.ui_consoles), tint = Color.White, modifier = Modifier.size(11.dp))
+                        Icon(Icons.Default.SportsEsports, uiResources.getString(R.string.ui_consoles), tint = Color.White, modifier = Modifier.size(ToolbarIconSize))
                         Spacer(Modifier.width(4.dp))
                         Text(config.name, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                     }
@@ -768,9 +758,7 @@ fun GamepadView(
                     // Vibration toggle
                     Box(
                         modifier = Modifier
-                            .size(28.dp)
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(Color.White.copy(alpha = 0.15f))
+                            .width(36.dp).toolbarSurface()
                             .clickable {
                                 val active = !isVibrationEnabled
                                 isVibrationEnabled = active
@@ -780,7 +768,7 @@ fun GamepadView(
                             .testTag("vibration_gamepad_toggle"),
                         contentAlignment = Alignment.Center
                     ) {
-                        VibrationIcon(isVibrationEnabled, Modifier.size(16.dp))
+                        VibrationIcon(isVibrationEnabled, Modifier.size(ToolbarIconSize))
                     }
                 }
             }

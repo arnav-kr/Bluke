@@ -740,16 +740,14 @@ fun HomeScreen(
                             // Left Section: Exit, Connection status and Reconnect Button
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                horizontalArrangement = Arrangement.spacedBy(ToolbarGap)
                             ) {
                                 // Exit Button (Pill style to match other buttons)
                                 Row(
                                     modifier = Modifier
-                                        .height(InputToolbarButtonSize)
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .background(Color.White.copy(alpha = 0.15f))
+                                        .toolbarSurface()
                                         .clickable { isKeyboardActive = false }
-                                        .padding(horizontal = 8.dp)
+                                        .padding(horizontal = ToolbarPillInset)
                                         .testTag("exit_keyboard_btn"),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -757,7 +755,7 @@ fun HomeScreen(
                                         imageVector = Icons.Default.Close,
                                         contentDescription = uiResources.getString(R.string.ui_exit),
                                         tint = Color.White,
-                                        modifier = Modifier.size(10.dp)
+                                        modifier = Modifier.size(ToolbarIconSize)
                                     )
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text(
@@ -772,17 +770,15 @@ fun HomeScreen(
                                     includePad = !includePad
                                     sharedPrefs.edit { putBoolean("keyboard_touchpad", includePad) }
                                 }) {
-                                    Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_touchpad), stringResource(if (includePad) R.string.desk_hide else R.string.desk_show),
-                                        Modifier.size(16.dp), tint = Color.White)
+                                    Icon(androidx.compose.ui.res.painterResource(if (includePad) R.drawable.ic_touchpad else R.drawable.ic_touchpad_off), stringResource(if (includePad) R.string.desk_hide else R.string.desk_show),
+                                        Modifier.size(ToolbarIconSize), tint = Color.White)
                                     Spacer(Modifier.width(4.dp))
                                     Text(stringResource(R.string.ui_touchpad), color = Color.White, style = MaterialTheme.typography.labelSmall)
                                 }
                                 // Rotating Mode Switcher
                                 Row(
                                     modifier = Modifier
-                                        .height(InputToolbarButtonSize)
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .background(Color.White.copy(alpha = 0.15f))
+                                        .toolbarSurface()
                                         .combinedClickable(
                                             onClickLabel = uiResources.getString(R.string.ui_next_input_mode),
                                             onLongClickLabel = uiResources.getString(R.string.ui_configure_input_mode_cycle),
@@ -800,7 +796,7 @@ fun HomeScreen(
                                                 context.startActivity(Intent(context, QuickCycleActivity::class.java))
                                             },
                                         )
-                                        .padding(horizontal = 8.dp)
+                                        .padding(horizontal = ToolbarPillInset)
                                         .testTag("keyboard_mode_cycle_btn"),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -809,7 +805,7 @@ fun HomeScreen(
                                         imageVector = Icons.Default.Keyboard,
                                         contentDescription = uiResources.getString(R.string.ui_switch_mode),
                                         tint = Color.White,
-                                        modifier = Modifier.size(11.dp)
+                                        modifier = Modifier.size(ToolbarIconSize)
                                     )
                                     Text(
                                         text = uiResources.getString(R.string.ui_keyboard_mode),
@@ -852,10 +848,8 @@ fun HomeScreen(
                                 // 1. Keyboard Status Lock LEDs Panel
                                 Row(
                                     modifier = Modifier
-                                        .height(InputToolbarButtonSize)
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .background(Color.White.copy(alpha = 0.15f))
-                                        .padding(horizontal = 8.dp),
+                                        .toolbarSurface()
+                                        .padding(horizontal = ToolbarPillInset),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
@@ -974,9 +968,7 @@ fun HomeScreen(
                                 // 2. Layout Selector Pill
                                 Row(
                                     modifier = Modifier
-                                        .height(InputToolbarButtonSize)
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .background(Color.White.copy(alpha = 0.15f))
+                                        .toolbarSurface()
                                         .combinedClickable(
                                             onClickLabel = uiResources.getString(R.string.ui_next_keyboard_layout),
                                             onLongClickLabel = uiResources.getString(R.string.ui_configure_keyboard_layout_cycle),
@@ -997,14 +989,14 @@ fun HomeScreen(
                                                 context.startActivity(Intent(context, KeyboardLayoutsActivity::class.java))
                                             },
                                         )
-                                        .padding(horizontal = 8.dp),
+                                        .padding(horizontal = ToolbarPillInset),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Keyboard,
                                         contentDescription = uiResources.getString(R.string.ui_layout),
                                         tint = Color.White.copy(alpha = 0.9f),
-                                        modifier = Modifier.size(10.dp)
+                                        modifier = Modifier.size(ToolbarIconSize)
                                     )
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text(
@@ -1021,9 +1013,7 @@ fun HomeScreen(
                                 // 3. Switch Selector Pill
                                 Row(
                                     modifier = Modifier
-                                        .height(InputToolbarButtonSize)
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .background(Color.White.copy(alpha = 0.15f))
+                                        .toolbarSurface()
                                         .combinedClickable(
                                             onClickLabel = uiResources.getString(R.string.ui_next_key_sound),
                                             onLongClickLabel = uiResources.getString(R.string.ui_manage_key_sounds),
@@ -1042,14 +1032,14 @@ fun HomeScreen(
                                                 context.startActivity(Intent(context, SoundPacksActivity::class.java))
                                             },
                                         )
-                                        .padding(horizontal = 8.dp),
+                                        .padding(horizontal = ToolbarPillInset),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.MusicNote,
                                         contentDescription = uiResources.getString(R.string.ui_switch),
                                         tint = Color.White.copy(alpha = 0.9f),
-                                        modifier = Modifier.size(10.dp)
+                                        modifier = Modifier.size(ToolbarIconSize)
                                     )
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text(
@@ -1063,9 +1053,7 @@ fun HomeScreen(
                                 // 4. Keyboard Theme Selector Pill
                                 Row(
                                     modifier = Modifier
-                                        .height(InputToolbarButtonSize)
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .background(Color.White.copy(alpha = 0.15f))
+                                        .toolbarSurface()
                                         .combinedClickable(
                                             onClickLabel = uiResources.getString(R.string.ui_next_keyboard_theme),
                                             onLongClickLabel = uiResources.getString(R.string.ui_customize_keyboard_themes),
@@ -1100,7 +1088,7 @@ fun HomeScreen(
                                                 )
                                             },
                                         )
-                                        .padding(horizontal = 8.dp),
+                                        .padding(horizontal = ToolbarPillInset),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Box(
@@ -1125,9 +1113,7 @@ fun HomeScreen(
                                 // 5. Mute Speaker Button
                                 Box(
                                     modifier = Modifier
-                                        .size(InputToolbarButtonSize)
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .background(Color.White.copy(alpha = 0.15f))
+                                        .width(36.dp).toolbarSurface()
                                         .clickable {
                                             val muted = !isMuted
                                             isMuted = muted
@@ -1141,7 +1127,7 @@ fun HomeScreen(
                                         imageVector = if (isMuted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
                                         contentDescription = uiResources.getString(R.string.ui_mute),
                                         tint = Color.White,
-                                        modifier = Modifier.size(14.dp)
+                                        modifier = Modifier.size(ToolbarIconSize)
                                     )
                                 }
                             }

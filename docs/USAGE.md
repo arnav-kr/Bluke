@@ -104,6 +104,8 @@ A dedicated remote for couch media browsing and presentations.
 
 ### Keyboard shortcuts
 
+**Settings > Language** changes the app interface. Choose English, Spanish, Portuguese, Simplified Chinese, Traditional Chinese or the system language. Choose the layout used by the receiving device separately under **Keyboard > Phone Keyboard > Host keyboard layout**.
+
 In **Settings > Keyboard > Modifier keys**, choose to hold Ctrl, Alt, Shift and Windows, tap once for the next key, or tap to turn them on and off. For example, with one-shot enabled, tap Ctrl, Windows, then Left. The modifiers release when the last regular key comes up.
 
 **Shift + Space** cycles Bluke’s typing layout by default. Tap a layout in the popup to choose it directly. If your computer uses that shortcut to change languages, choose **Send to the connected device** in Keyboard settings. Adding Ctrl or Alt also passes the shortcut through.

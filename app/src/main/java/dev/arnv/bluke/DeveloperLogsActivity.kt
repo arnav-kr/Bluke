@@ -67,12 +67,12 @@ class DeveloperLogsActivity : BlukeActivity() {
                     }
                 }
 
-                val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
+                val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
 
                 Scaffold(
                     modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
                     topBar = {
-                        TopAppBar(
+                        LargeTopAppBar(
                             title = { Text(stringResource(R.string.ui_developer_logs)) },
                             navigationIcon = {
                                 IconButton(onClick = { finish() }) {
@@ -126,7 +126,7 @@ class DeveloperLogsActivity : BlukeActivity() {
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text(stringResource(R.string.ui_autosave_for_adb_files_bluke_dev_logs_txt), style = MaterialTheme.typography.bodyMedium)
+                            Text(stringResource(R.string.ui_autosave_for_adb_files_bluke_dev_logs_txt), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                             Switch(
                                 checked = isAutoSaveEnabled,
                                 onCheckedChange = { 
@@ -138,7 +138,8 @@ class DeveloperLogsActivity : BlukeActivity() {
                         }
                         
                         // Search bar
-                        OutlinedTextField(
+                        TextField(
+                            shape = MaterialTheme.shapes.extraLarge,
                             value = searchQuery,
                             onValueChange = { searchQuery = it },
                             modifier = Modifier
@@ -155,8 +156,9 @@ class DeveloperLogsActivity : BlukeActivity() {
                             state = listState,
                             modifier = Modifier
                                 .fillMaxSize()
-                                .background(MaterialTheme.colorScheme.surfaceVariant),
-                            contentPadding = PaddingValues(8.dp)
+                                .padding(horizontal = 16.dp)
+                                .background(MaterialTheme.colorScheme.surfaceContainerLow, MaterialTheme.shapes.large),
+                            contentPadding = PaddingValues(16.dp)
                         ) {
                             items(filteredLogs) { logEntry ->
                                 val color = when (logEntry.type) {

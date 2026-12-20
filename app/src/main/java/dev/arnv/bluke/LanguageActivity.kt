@@ -11,6 +11,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.arnv.bluke.i18n.AppLanguage
@@ -47,9 +48,12 @@ internal fun LanguageSettingsScreen(onBack: () -> Unit) {
             .edit { remove("app_language") }
         LanguagePreferences.set(language)
     }
+    val behavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
+        modifier = Modifier.nestedScroll(behavior.nestedScrollConnection),
         topBar = {
-            TopAppBar(
+            LargeTopAppBar(
+                scrollBehavior = behavior,
                 title = { Text(stringResource(R.string.ui_language)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -59,18 +63,15 @@ internal fun LanguageSettingsScreen(onBack: () -> Unit) {
             )
         }
     ) { padding ->
-        Column(Modifier.padding(padding).verticalScroll(rememberScrollState())) {
-            Text(
-                stringResource(R.string.ui_choose_the_language_used_by_the_app),
-                modifier = Modifier.padding(24.dp)
-            )
+        Column(Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(vertical = 16.dp)) {
             SettingsCardGroup(items = AppLanguage.entries.map { language ->
                 SettingsItemData(
                     title = languageTitle(language),
+                    selected = selection.value == language,
                     action = {
                         RadioButton(
                             selected = selection.value == language,
-                            onClick = { choose(language) }
+                            onClick = null
                         )
                     },
                     onClick = { choose(language) }

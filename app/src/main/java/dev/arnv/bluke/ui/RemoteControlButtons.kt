@@ -238,6 +238,20 @@ internal fun RemoteIconHoldButton(
 }
 
 internal val InputToolbarButtonSize = 28.dp
+internal val ToolbarIconSize = 18.dp
+internal val ToolbarGap = 6.dp
+internal val ToolbarPillInset = 9.dp
+internal val ToolbarEdge = 8.dp
+
+// Reserve space even when long labels make the row scroll.
+private object ToolbarArrangement : Arrangement.Horizontal by Arrangement.SpaceBetween {
+    override val spacing = ToolbarGap
+}
+
+internal fun Modifier.toolbarSurface(selected: Boolean = false, enabled: Boolean = true) = this
+    .height(InputToolbarButtonSize)
+    .clip(RoundedCornerShape(8.dp))
+    .background(Color.White.copy(alpha = if (!enabled) 0.08f else if (selected) 0.32f else 0.15f))
 
 @Composable
 internal fun CompactInputToolbar(
@@ -250,8 +264,8 @@ internal fun CompactInputToolbar(
             .height(38.dp)
             .background(Color.Black.copy(alpha = 0.45f))
             .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 8.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
+            .padding(horizontal = ToolbarEdge),
+        horizontalArrangement = ToolbarArrangement,
         verticalAlignment = Alignment.CenterVertically,
         content = content,
     )
@@ -268,9 +282,7 @@ internal fun ToolbarPill(
 ) {
     Row(
         modifier = modifier
-            .height(28.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .background(Color.White.copy(alpha = if (selected) 0.32f else 0.15f))
+            .toolbarSurface(selected)
             .then(
                 if (onLongClick == null) {
                     Modifier.clickable(onClick = onClick)
@@ -282,7 +294,7 @@ internal fun ToolbarPill(
                     )
                 },
             )
-            .padding(horizontal = 9.dp),
+            .padding(horizontal = ToolbarPillInset),
         verticalAlignment = Alignment.CenterVertically,
         content = content,
     )

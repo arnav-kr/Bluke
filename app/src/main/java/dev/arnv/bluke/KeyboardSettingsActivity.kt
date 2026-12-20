@@ -22,7 +22,6 @@ import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Translate
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -32,7 +31,6 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -64,7 +62,7 @@ class KeyboardSettingsActivity : BlukeActivity() {
         val preferences = getSharedPreferences("app_prefs", MODE_PRIVATE)
         setContent {
             val uiResources = androidx.compose.ui.platform.LocalResources.current
-            MyApplicationTheme(forceDark = intent.getBooleanExtra("phone_keyboard", false)) {
+            MyApplicationTheme {
                 var keySensitivity by remember { mutableFloatStateOf(preferences.getFloat("key_sensitivity", 6f)) }
                 var modifiers by remember { androidx.compose.runtime.mutableIntStateOf(dev.arnv.bluke.ui.ModifierMode.read(preferences).ordinal) }
                 var shortcut by remember { androidx.compose.runtime.mutableIntStateOf(preferences.getInt("space_mode", 0)) }
@@ -84,6 +82,8 @@ class KeyboardSettingsActivity : BlukeActivity() {
                 val phone = intent.getBooleanExtra("phone_keyboard", false)
                 var dialog by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<KeyboardDialog?>(null) }
                 fun closeEditor() { dialog = null }
+                val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+                val pageScroll = rememberScrollState()
                 if (dialog == KeyboardDialog.EXTRA_KEYS) {
                     ShortcutScreen(keyBarRows, ::closeEditor) { rows ->
                         ImeKeyBar.save(preferences, rows)
@@ -92,9 +92,8 @@ class KeyboardSettingsActivity : BlukeActivity() {
                     }
                     return@MyApplicationTheme
                 }
-                val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
-                if (dialog !in listOf(KeyboardDialog.TYPING_LAYOUT, KeyboardDialog.HOST_LAYOUT, KeyboardDialog.UNICODE_ENTRY)) Scaffold(
+                if (dialog == null) Scaffold(
                     modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
                     topBar = {
                         LargeTopAppBar(
@@ -109,7 +108,7 @@ class KeyboardSettingsActivity : BlukeActivity() {
                     },
                 ) { padding ->
                     Column(
-                        modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()),
+                        modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(pageScroll),
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
                         Spacer(Modifier.height(8.dp))
@@ -243,7 +242,7 @@ class KeyboardSettingsActivity : BlukeActivity() {
                         },
                         onDismiss = { dialog = null },
                     )
-                    KeyboardDialog.MODIFIERS -> ChoiceDialog(
+                    KeyboardDialog.MODIFIERS -> ChoiceScreen(
                         title = uiResources.getString(R.string.mod_keys),
                         explanation = uiResources.getString(R.string.mod_hint),
                         choices = modifierChoices,
@@ -255,7 +254,7 @@ class KeyboardSettingsActivity : BlukeActivity() {
                         },
                         onDismiss = { dialog = null },
                     )
-                    KeyboardDialog.SPACE -> ChoiceDialog(
+                    KeyboardDialog.SPACE -> ChoiceScreen(
                         title = uiResources.getString(R.string.space_shortcut),
                         explanation = uiResources.getString(R.string.space_hint),
                         choices = spaceChoices,
@@ -267,7 +266,7 @@ class KeyboardSettingsActivity : BlukeActivity() {
                         },
                         onDismiss = { dialog = null },
                     )
-                    KeyboardDialog.CAPS_LOCK -> ChoiceDialog(
+                    KeyboardDialog.CAPS_LOCK -> ChoiceScreen(
                         title = uiResources.getString(R.string.ui_caps_lock),
                         explanation = uiResources.getString(R.string.ui_choose_where_lock_key_state_is_controlled),
                         choices = listOf(uiResources.getString(R.string.ui_host_controlled), uiResources.getString(R.string.ui_local_on_this_phone)),
@@ -312,43 +311,6 @@ class KeyboardSettingsActivity : BlukeActivity() {
 
 private enum class KeyboardDialog { MODIFIERS, SPACE, TYPING_LAYOUT, CAPS_LOCK, HOST_LAYOUT, UNICODE_ENTRY, EXTRA_KEYS }
 
-@Composable
-internal fun ChoiceDialog(
-    title: String,
-    explanation: String,
-    choices: List<String>,
-    selectedIndex: Int,
-    onSelect: (Int) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val uiResources = androidx.compose.ui.platform.LocalResources.current
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            Column(
-                modifier = Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Text(explanation, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                choices.forEachIndexed { index, choice ->
-                    SettingsCardGroup(
-                        items = listOf(
-                            SettingsItemData(
-                                title = choice,
-                                action = { RadioButton(selected = index == selectedIndex, onClick = { onSelect(index) }) },
-                                onClick = { onSelect(index) },
-                            ),
-                        ),
-                    )
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.ui_cancel)) } },
-    )
-}
-
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ChoiceScreen(
@@ -360,8 +322,10 @@ internal fun ChoiceScreen(
     onDismiss: () -> Unit,
 ) {
     androidx.activity.compose.BackHandler(onBack = onDismiss)
-    Scaffold(topBar = {
-        androidx.compose.material3.TopAppBar(
+    val behavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    Scaffold(modifier = Modifier.nestedScroll(behavior.nestedScrollConnection), topBar = {
+        LargeTopAppBar(
+            scrollBehavior = behavior,
             title = { Text(title) },
             navigationIcon = {
                 IconButton(onClick = onDismiss) {
@@ -370,11 +334,12 @@ internal fun ChoiceScreen(
             }
         )
     }) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
+        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text(explanation, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (explanation.isNotEmpty()) Text(explanation, Modifier.padding(horizontal = 24.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             SettingsCardGroup(items = choices.mapIndexed { index, choice ->
                 SettingsItemData(
+                    selected = index == selectedIndex,
                     title = choice.substringBefore(" · "),
                     subtitle = choice.substringAfter(" · ", "").ifEmpty { null },
                     action = { RadioButton(selected = index == selectedIndex, onClick = null) },

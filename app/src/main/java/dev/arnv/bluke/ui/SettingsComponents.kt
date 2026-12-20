@@ -14,9 +14,11 @@ data class SettingsItemData(
     val subtitle: String? = null,
     val icon: @Composable (() -> Unit)? = null,
     val action: @Composable (() -> Unit)? = null,
+    val selected: Boolean? = null,
     val onClick: (() -> Unit)? = null
 )
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SettingsCardGroup(
     title: String? = null,
@@ -31,54 +33,31 @@ fun SettingsCardGroup(
                 modifier = Modifier.padding(start = 16.dp, bottom = 8.dp, top = 8.dp)
             )
         }
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        val colors = ListItemDefaults.segmentedColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+            selectedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            selectedSupportingContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
             items.forEachIndexed { index, item ->
-                val topRadius = if (index == 0) 28.dp else 4.dp
-                val bottomRadius = if (index == items.size - 1) 28.dp else 4.dp
-                Surface(
-                    shape = RoundedCornerShape(
-                        topStart = topRadius,
-                        topEnd = topRadius,
-                        bottomStart = bottomRadius,
-                        bottomEnd = bottomRadius
-                    ),
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    val modifier = if (item.onClick != null) {
-                        Modifier.clickable { item.onClick.invoke() }
-                    } else Modifier
-                    
-                    val paddingVertical = if (item.subtitle == null) 8.dp else 12.dp
-                    Row(
-                        modifier = modifier.heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = paddingVertical),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        if (item.icon != null) {
-                            Box(
-                                modifier = Modifier.padding(end = 16.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                item.icon.invoke()
-                            }
-                        }
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(text = item.title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-                            if (item.subtitle != null) {
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(
-                                    text = item.subtitle,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                        if (item.action != null) {
-                            Box(modifier = Modifier.padding(start = 16.dp)) {
-                                item.action.invoke()
-                            }
-                        }
-                    }
+                val shapes = ListItemDefaults.segmentedShapes(index, items.size)
+                val supporting: (@Composable () -> Unit)? = item.subtitle?.let { { Text(it) } }
+                val row = Modifier.fillMaxWidth().heightIn(min = if (supporting == null) 56.dp else 72.dp)
+                when {
+                    item.onClick == null -> SegmentedListItem(
+                        colors = colors, shapes = shapes, modifier = row, leadingContent = item.icon,
+                        supportingContent = supporting, trailingContent = item.action,
+                    ) { Text(item.title) }
+                    item.selected != null -> SegmentedListItem(
+                        selected = item.selected, onClick = item.onClick, colors = colors, shapes = shapes,
+                        modifier = row, leadingContent = item.icon, supportingContent = supporting,
+                        trailingContent = item.action,
+                    ) { Text(item.title) }
+                    else -> SegmentedListItem(
+                        onClick = item.onClick, colors = colors, shapes = shapes, modifier = row,
+                        leadingContent = item.icon, supportingContent = supporting, trailingContent = item.action,
+                    ) { Text(item.title) }
                 }
             }
         }
@@ -127,7 +106,7 @@ fun SettingsItem(
         modifier = Modifier
             .fillMaxWidth()
             .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
-            .heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 12.dp),
+            .heightIn(min = if (subtitle == null) 56.dp else 72.dp).padding(horizontal = 16.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (icon != null) {

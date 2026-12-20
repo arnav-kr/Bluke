@@ -135,16 +135,14 @@ fun TouchpadView(
                 // Left side actions: close and switch modes
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(ToolbarGap)
                 ) {
                     // Exit Button
                     Row(
                         modifier = Modifier
-                            .height(InputToolbarButtonSize)
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(Color.White.copy(alpha = 0.15f))
+                            .toolbarSurface()
                             .clickable { onClose() }
-                            .padding(horizontal = 8.dp)
+                            .padding(horizontal = ToolbarPillInset)
                             .testTag("exit_touchpad_btn"),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -152,7 +150,7 @@ fun TouchpadView(
                             imageVector = Icons.Default.Close,
                             contentDescription = uiResources.getString(R.string.ui_exit),
                             tint = Color.White,
-                            modifier = Modifier.size(10.dp)
+                            modifier = Modifier.size(ToolbarIconSize)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
@@ -166,9 +164,7 @@ fun TouchpadView(
                     // Rotating Mode Switcher (cycles active connection modes)
                     Row(
                         modifier = Modifier
-                            .height(InputToolbarButtonSize)
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(Color.White.copy(alpha = 0.15f))
+                            .toolbarSurface()
                             .combinedClickable(
                                 onClickLabel = uiResources.getString(R.string.ui_next_input_mode),
                                 onLongClickLabel = uiResources.getString(R.string.ui_configure_input_mode_cycle),
@@ -184,7 +180,7 @@ fun TouchpadView(
                                     context.startActivity(Intent(context, QuickCycleActivity::class.java))
                                 },
                             )
-                            .padding(horizontal = 8.dp)
+                            .padding(horizontal = ToolbarPillInset)
                             .testTag("touchpad_mode_cycle_btn"),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -193,7 +189,7 @@ fun TouchpadView(
                             imageVector = Icons.Default.Mouse,
                             contentDescription = uiResources.getString(R.string.ui_switch_mode),
                             tint = Color.White,
-                            modifier = Modifier.size(11.dp)
+                            modifier = Modifier.size(ToolbarIconSize)
                         )
                         Text(
                             text = uiResources.getString(R.string.ui_touchpad_mode),
@@ -228,13 +224,11 @@ fun TouchpadView(
                 // Right side configurations: Trackpad Button layout, Numpad LED toggle, Case Color, Sensitivity, Vibration haptics
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(ToolbarGap)
                 ) {
                     Row(
                         modifier = Modifier
-                            .height(InputToolbarButtonSize)
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(Color.White.copy(alpha = 0.15f))
+                            .toolbarSurface()
                             .clickable {
                                 modifierPosition = modifierPosition.next()
                                 sharedPrefs.edit {
@@ -245,12 +239,12 @@ fun TouchpadView(
                                 }
                                 triggerVibration(15)
                             }
-                            .padding(horizontal = 8.dp)
+                            .padding(horizontal = ToolbarPillInset)
                             .testTag("touchpad_modifier_position"),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        Icon(Icons.Default.Keyboard, uiResources.getString(R.string.ui_modifier_key_position), tint = Color.White, modifier = Modifier.size(12.dp))
+                        Icon(Icons.Default.Keyboard, uiResources.getString(R.string.ui_modifier_key_position), tint = Color.White, modifier = Modifier.size(ToolbarIconSize))
                         Text(
                             uiResources.getString(modifierPosition.displayName),
                             color = Color.White,
@@ -261,14 +255,12 @@ fun TouchpadView(
 
                     Row(
                         modifier = Modifier
-                            .height(InputToolbarButtonSize)
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(Color.White.copy(alpha = 0.15f))
+                            .toolbarSurface()
                             .clickable {
                                 showNumpadLed = !showNumpadLed
                                 triggerVibration(30)
                             }
-                            .padding(horizontal = 8.dp)
+                            .padding(horizontal = ToolbarPillInset)
                             .testTag("led_numpad_toggle"),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -278,14 +270,14 @@ fun TouchpadView(
                                 imageVector = Icons.Default.Dialpad,
                                 contentDescription = uiResources.getString(R.string.ui_led_pad),
                                 tint = Color.White,
-                                modifier = Modifier.size(12.dp)
+                                modifier = Modifier.size(ToolbarIconSize)
                             )
                         } else {
                             Icon(
                                 painter = painterResource(id = R.drawable.ic_dialpad_off),
                                 contentDescription = uiResources.getString(R.string.ui_led_pad),
                                 tint = Color.White,
-                                modifier = Modifier.size(12.dp)
+                                modifier = Modifier.size(ToolbarIconSize)
                             )
                         }
                         Text(
@@ -299,9 +291,7 @@ fun TouchpadView(
                     // Button Partition Mode selector
                     Row(
                         modifier = Modifier
-                            .height(InputToolbarButtonSize)
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(Color.White.copy(alpha = 0.15f))
+                            .toolbarSurface()
                             .clickable {
                                 val values = TrackpadButtonMode.entries
                                 val nextMode = values[(buttonMode.ordinal + 1) % values.size]
@@ -309,7 +299,7 @@ fun TouchpadView(
                                 sharedPrefs.edit { putInt("touchpad_click_layout", nextMode.ordinal) }
                                 triggerVibration(15)
                             }
-                            .padding(horizontal = 8.dp),
+                            .padding(horizontal = ToolbarPillInset),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
@@ -317,7 +307,7 @@ fun TouchpadView(
                             imageVector = Icons.Default.Mouse,
                             contentDescription = uiResources.getString(R.string.ui_button_mode),
                             tint = Color.White,
-                            modifier = Modifier.size(12.dp)
+                            modifier = Modifier.size(ToolbarIconSize)
                         )
                         Text(
                             text = uiResources.getString(buttonMode.displayName),
@@ -330,16 +320,14 @@ fun TouchpadView(
                     // Mouse Sensitivity pill rotation (1.0x, 1.5x, 2.0x, 2.5x)
                     Row(
                         modifier = Modifier
-                            .height(InputToolbarButtonSize)
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(Color.White.copy(alpha = 0.15f))
+                            .toolbarSurface()
                             .clickable {
                                 val currentSens = nextTouchpadSpeed(sensitivity)
                                 sensitivity = currentSens
                                 sharedPrefs.edit { putFloat("touchpad_sensitivity", currentSens) }
                                 triggerVibration(15)
                             }
-                            .padding(horizontal = 8.dp),
+                            .padding(horizontal = ToolbarPillInset),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
@@ -347,7 +335,7 @@ fun TouchpadView(
                             imageVector = Icons.Default.Speed,
                             contentDescription = uiResources.getString(R.string.ui_sensitivity),
                             tint = Color.White,
-                            modifier = Modifier.size(12.dp)
+                            modifier = Modifier.size(ToolbarIconSize)
                         )
                         Text(
                             text = "${sensitivity}x",
@@ -360,16 +348,14 @@ fun TouchpadView(
                     // Scroll Speed pill rotation (1.0x, 1.5x, 2.0x, 2.5x)
                     Row(
                         modifier = Modifier
-                            .height(InputToolbarButtonSize)
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(Color.White.copy(alpha = 0.15f))
+                            .toolbarSurface()
                             .clickable {
                                 val currentScroll = nextTouchpadSpeed(scrollSensitivity)
                                 scrollSensitivity = currentScroll
                                 sharedPrefs.edit { putFloat("touchpad_scroll_sensitivity", currentScroll) }
                                 triggerVibration(15)
                             }
-                            .padding(horizontal = 8.dp),
+                            .padding(horizontal = ToolbarPillInset),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
@@ -377,7 +363,7 @@ fun TouchpadView(
                             imageVector = Icons.Default.KeyboardDoubleArrowUp,
                             contentDescription = uiResources.getString(R.string.ui_scroll_speed_title),
                             tint = Color.White,
-                            modifier = Modifier.size(12.dp)
+                            modifier = Modifier.size(ToolbarIconSize)
                         )
                         Text(
                             text = "${scrollSensitivity}x",
@@ -390,9 +376,7 @@ fun TouchpadView(
                     // Vibration Toggle
                     Box(
                         modifier = Modifier
-                            .size(InputToolbarButtonSize)
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(Color.White.copy(alpha = 0.15f))
+                            .width(36.dp).toolbarSurface()
                             .clickable {
                                 val active = !isVibrationEnabled
                                 isVibrationEnabled = active
@@ -404,7 +388,7 @@ fun TouchpadView(
                             .testTag("vibration_toggle"),
                         contentAlignment = Alignment.Center
                     ) {
-                        VibrationIcon(isVibrationEnabled, Modifier.size(16.dp))
+                        VibrationIcon(isVibrationEnabled, Modifier.size(ToolbarIconSize))
                     }
                 }
             }

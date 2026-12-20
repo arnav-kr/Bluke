@@ -21,6 +21,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,14 +48,30 @@ fun VisualColorPicker(
     onColorChange: (Int) -> Unit,
 ) {
     val uiResources = androidx.compose.ui.platform.LocalResources.current
-    val initialHsv = remember(color) {
-        FloatArray(3).also { android.graphics.Color.colorToHSV(color, it) }
-    }
-    var hue by remember(color) { mutableFloatStateOf(initialHsv[0]) }
-    var saturation by remember(color) { mutableFloatStateOf(initialHsv[1]) }
-    var brightness by remember(color) { mutableFloatStateOf(initialHsv[2]) }
+    val currentChange by rememberUpdatedState(onColorChange)
+    val hsv = remember { FloatArray(3).also { android.graphics.Color.colorToHSV(color, it) } }
+    var hue by remember { mutableFloatStateOf(hsv[0]) }
+    var saturation by remember { mutableFloatStateOf(hsv[1]) }
+    var brightness by remember { mutableFloatStateOf(hsv[2]) }
     var hexText by remember(color) { mutableStateOf(formatOpaqueHexColor(color)) }
     var showPreciseInput by remember { mutableStateOf(false) }
+    // A drag can pass through gray or black. RGB cannot encode the hue there.
+    // Only import a new HSV value for edits from outside the current gesture.
+    androidx.compose.runtime.LaunchedEffect(color) {
+        if (android.graphics.Color.HSVToColor(hsv) != color) {
+            android.graphics.Color.colorToHSV(color, hsv)
+            hue = hsv[0]
+            saturation = hsv[1]
+            brightness = hsv[2]
+        }
+    }
+
+    fun publish() {
+        hsv[0] = hue
+        hsv[1] = saturation
+        hsv[2] = brightness
+        currentChange(android.graphics.Color.HSVToColor(hsv))
+    }
 
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -76,56 +99,34 @@ fun VisualColorPicker(
             .fillMaxWidth()
             .height(148.dp)
             .clip(MaterialTheme.shapes.medium)
-            .background(Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, 1f, 1f))))
-            .pointerInput(hue) {
-                awaitPointerEventScope {
-                    while (true) {
-                        val change = awaitPointerEvent().changes.firstOrNull() ?: continue
-                        if (change.pressed) {
-                            saturation = (change.position.x / size.width).coerceIn(0f, 1f)
-                            brightness = (1f - (change.position.y / size.height)).coerceIn(0f, 1f)
-                            onColorChange(
-                                android.graphics.Color.HSVToColor(
-                                    floatArrayOf(hue, saturation, brightness),
-                                ),
-                            )
-                            change.consume()
-                        }
-                    }
+            .testTag("color_plane_$label")
+            .pointerInput(Unit) {
+                trackColor { x, y ->
+                    saturation = x
+                    brightness = 1f - y
+                    publish()
                 }
             },
     ) {
+        drawRect(Color.hsv(hue, 1f, 1f))
         drawRect(Brush.horizontalGradient(listOf(Color.White, Color.Transparent)))
         drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black)))
-        drawCircle(
-            color = Color.White,
-            radius = 9.dp.toPx(),
-            center = Offset(saturation * size.width, (1f - brightness) * size.height),
-            style = Stroke(width = 2.dp.toPx()),
-        )
+        drawMarker(Offset(saturation * size.width, (1f - brightness) * size.height))
     }
 
     Canvas(
         modifier = Modifier
             .fillMaxWidth()
-            .height(28.dp)
-            .clip(CircleShape)
-            .pointerInput(saturation, brightness) {
-                awaitPointerEventScope {
-                    while (true) {
-                        val change = awaitPointerEvent().changes.firstOrNull() ?: continue
-                        if (change.pressed) {
-                            hue = (change.position.x / size.width).coerceIn(0f, 1f) * 360f
-                            onColorChange(
-                                android.graphics.Color.HSVToColor(
-                                    floatArrayOf(hue, saturation, brightness),
-                                ),
-                            )
-                            change.consume()
-                        }
-                    }
+            .height(48.dp)
+            .testTag("color_hue_$label")
+            .pointerInput(Unit) {
+                trackColor { x, _ ->
+                    hue = x * 360f
+                    publish()
                 }
-            },
+            }
+            .padding(vertical = 10.dp)
+            .clip(CircleShape),
     ) {
         drawRect(
             Brush.horizontalGradient(
@@ -140,12 +141,7 @@ fun VisualColorPicker(
                 ),
             ),
         )
-        drawCircle(
-            color = Color.White,
-            radius = 8.dp.toPx(),
-            center = Offset((hue / 360f) * size.width, size.height / 2f),
-            style = Stroke(width = 2.dp.toPx()),
-        )
+        drawMarker(Offset((hue / 360f) * size.width, size.height / 2f))
     }
 
     TextButton(onClick = { showPreciseInput = !showPreciseInput }) {
@@ -176,4 +172,30 @@ fun VisualColorPicker(
             modifier = Modifier.fillMaxWidth(),
         )
     }
+}
+
+// Only the initiating pointer owns a drag. Lifting it cannot transfer the color
+// to a second finger, and hover or a gesture that started elsewhere is ignored.
+private suspend fun PointerInputScope.trackColor(update: (Float, Float) -> Unit) {
+    awaitEachGesture {
+        var point = awaitFirstDown()
+        while (point.pressed && !point.isConsumed) {
+            if (size.width > 0 && size.height > 0) {
+                update((point.position.x / size.width).coerceIn(0f, 1f),
+                    (point.position.y / size.height).coerceIn(0f, 1f))
+            }
+            point.consume()
+            val owner = point.id
+            point = awaitPointerEvent().changes.firstOrNull { it.id == owner } ?: break
+        }
+    }
+}
+
+private fun DrawScope.drawMarker(position: Offset) {
+    val inset = minOf(11.dp.toPx(), size.minDimension / 2f)
+    val center = Offset(position.x.coerceIn(inset, size.width - inset),
+        position.y.coerceIn(inset, size.height - inset))
+    val radius = 8.dp.toPx()
+    drawCircle(Color.Black, radius, center, style = Stroke(width = 4.dp.toPx()))
+    drawCircle(Color.White, radius, center, style = Stroke(width = 2.dp.toPx()))
 }

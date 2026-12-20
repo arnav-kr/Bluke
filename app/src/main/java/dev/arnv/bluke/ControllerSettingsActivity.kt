@@ -70,6 +70,7 @@ class ControllerSettingsActivity : BlukeActivity() {
                             items = GamepadDpadOutputMode.entries.map { mode ->
                                 SettingsItemData(
                                     title = stringResource(mode.labelResource),
+                                    selected = mode == dpadMode,
                                     subtitle = stringResource(mode.descriptionResource),
                                     action = { androidx.compose.material3.RadioButton(selected = mode == dpadMode, onClick = null) },
                                     onClick = {

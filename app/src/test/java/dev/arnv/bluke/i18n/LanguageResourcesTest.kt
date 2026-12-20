@@ -28,6 +28,18 @@ class LanguageResourcesTest {
     }
 
     @Test
+    fun spanishAndPortugueseSupportRegionalTagsAndFormatting() {
+        assertEquals(AppLanguage.SPANISH, AppLanguage.fromStorage("es-MX"))
+        assertEquals(AppLanguage.PORTUGUESE, AppLanguage.fromStorage("pt-BR"))
+        assertEquals("Ajustes", context("es-ES").getString(R.string.ui_settings))
+        assertEquals("Configurações", context("pt-PT").getString(R.string.ui_settings))
+        assertEquals("¿Eliminar PC?", context("es-MX").getString(R.string.ui_delete_s, "PC"))
+        assertEquals("Excluir PC?", context("pt-BR").getString(R.string.ui_delete_s, "PC"))
+        assertEquals("1 dispositivo", context("es").resources.getQuantityString(R.plurals.ui_d_devices, 1, 1))
+        assertEquals("2 dispositivos", context("pt").resources.getQuantityString(R.plurals.ui_d_devices, 2, 2))
+    }
+
+    @Test
     fun unsupportedLanguageFallsBackToEnglish() {
         assertEquals("Settings", context("fr-FR").getString(R.string.ui_settings))
     }

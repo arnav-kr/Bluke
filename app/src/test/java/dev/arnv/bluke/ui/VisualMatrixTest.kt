@@ -90,11 +90,76 @@ class VisualMatrixTest {
                     check(ratio(onPrimary, primary) >= 4.5)
                     check(ratio(primary, surfaceContainer) >= 4.5)
                     check(ratio(onErrorContainer, errorContainer) >= 3)
-                    check(ratio(onPrimaryContainer, primaryContainer) >= 3)
-                    check(ratio(onTertiaryContainer, tertiaryContainer) >= 3)
+                    check(ratio(onPrimaryContainer, primaryContainer) >= 4.5)
+                    val styles = listOf("Tonal Spot", "Vibrant", "Expressive", "Rainbow", "Fruit Salad",
+                        "Fidelity", "Content", "Neutral", "Monochrome")
+                    for (seed in AccentColors) for (style in styles) {
+                        with(withAccents(seed, style, night)) {
+                            check(ratio(onSecondary, secondary) >= 4.5) { style }
+                            check(ratio(onSecondaryContainer, secondaryContainer) >= 4.5) { style }
+                            check(ratio(onTertiary, tertiary) >= 4.5) { style }
+                            check(ratio(onTertiaryContainer, tertiaryContainer) >= 4.5) { style }
+                        }
+                    }
                 }
             }
         }
+    }
+
+    @Test @Config(qualifiers = "es-rES-w393dp-h852dp-port-mdpi")
+    fun spanishChoicePage() = choicePage("es-light", false, false)
+
+    @Test @Config(qualifiers = "pt-rBR-w412dp-h915dp-port-mdpi")
+    fun portugueseChoicePage() = choicePage("pt-dark", true, false)
+
+    @Test @Config(qualifiers = "en-rUS-w320dp-h640dp-port-mdpi")
+    fun blackChoicePage() = choicePage("en-black", true, true)
+
+    private fun choicePage(profile: String, night: Boolean, black: Boolean) {
+        prefs.edit().putBoolean("dynamic_color", false).putBoolean("high_contrast_mode", black)
+            .putInt("theme_mode", if (night) 2 else 1).commit()
+        var selection by mutableIntStateOf(1)
+        val choices = listOf(R.string.mod_hold, R.string.mod_once, R.string.mod_lock).map { app.getString(it) }
+        ui.setContent {
+            MyApplicationTheme {
+                dev.arnv.bluke.ChoiceScreen(app.getString(R.string.mod_keys), app.getString(R.string.mod_hint),
+                    choices, selection, { selection = it }, {})
+            }
+        }
+        val rows = choices.map { ui.onNodeWithText(it).assertIsDisplayed().fetchSemanticsNode().boundsInRoot }
+        check(rows.all { it.left == 16f && it.right == rows.first().right && it.height >= 56f })
+        check(rows.zipWithNext().all { (a, b) -> b.top > a.bottom })
+        ui.onNodeWithText(choices[1]).assertIsSelected()
+        capture("modifiers-$profile")
+        ui.onNodeWithText(choices[0]).activate()
+        ui.onNodeWithText(choices[0]).assertIsSelected()
+        ui.onNodeWithText(choices[1]).assertIsNotSelected()
+    }
+
+    @Test fun colorPickerPreservesHueThroughGrayAndIgnoresAnotherFinger() {
+        var color by mutableIntStateOf(android.graphics.Color.WHITE)
+        ui.setContent {
+            MyApplicationTheme {
+                Column { VisualColorPicker("key", color) { color = it } }
+            }
+        }
+        ui.onNodeWithTag("color_hue_key").performTouchInput { click(percentOffset(2f / 3f, .5f)) }
+        val plane = ui.onNodeWithTag("color_plane_key")
+        plane.performTouchInput {
+            down(0, percentOffset(.9f, .1f))
+            down(1, percentOffset(.05f, .9f))
+            up(0)
+            moveTo(1, center)
+            up(1)
+        }
+        fun checkBlue() = ui.runOnIdle {
+            check(android.graphics.Color.blue(color) > 200 && android.graphics.Color.red(color) < 40)
+        }
+        checkBlue()
+        plane.performTouchInput { click(percentOffset(0f, .5f)) }
+        ui.runOnIdle { check(android.graphics.Color.red(color) == android.graphics.Color.blue(color)) }
+        plane.performTouchInput { click(percentOffset(.9f, .1f)) }
+        checkBlue()
     }
 
     @Test fun allAccentsAllowWhiteButtonText() {
