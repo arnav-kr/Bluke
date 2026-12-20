@@ -184,3 +184,53 @@ class PhoneKeyboardBridge(
         }
     }
 }
+
+/** Each finger owns a separate set of keys. Shared modifiers stay down until
+ * their last owner releases. Releases are bound to the original host epoch. */
+internal class HeldShortcuts {
+    private val owners = mutableMapOf<Any, List<Int>>()
+    private val down = linkedMapOf<Int, () -> Unit>()
+    val keys get() = down.keys.toList()
+
+    fun press(epoch: Long, keys: List<Int>, send: (Long, Int, Boolean) -> Boolean): (() -> Unit)? {
+        if (keys.isEmpty() || (down.keys + keys).count { it !in 0xe0..0xe7 } > 6) return null
+        val owner = Any()
+        owners[owner] = keys.distinct()
+        for (code in keys) {
+            if (code in down) continue
+            if (!send(epoch, code, true)) {
+                release(owner)
+                return null
+            }
+            down[code] = { send(epoch, code, false) }
+        }
+        return { release(owner) }
+    }
+
+    private fun release(owner: Any) {
+        val codes = owners.remove(owner) ?: return
+        for (code in codes.asReversed()) {
+            if (owners.values.none { code in it }) down.remove(code)?.invoke()
+        }
+    }
+
+    fun clear() {
+        owners.clear()
+        val releases = down.values.toList().asReversed()
+        down.clear()
+        releases.forEach { it() }
+    }
+}
+
+internal fun ImeKeyBar.Action.holdCodes(layout: HostLayouts.HostLayout): List<Int> = when (this) {
+    is ImeKeyBar.Action.Key -> listOf(keyCode)
+    is ImeKeyBar.Action.Modifier -> listOf(keyCode)
+    is ImeKeyBar.Action.Combo -> modifiers + keyCode
+    is ImeKeyBar.Action.Char -> {
+        val events = HidCharMap.translate(char.toString(), layout, UnicodeEntry.UnicodeEntryMode.OFF).events
+        val press = events.takeWhile { it.isPress }.map { it.keyCode }
+        // A dead key or composed character is a sequence, never one physical hold.
+        if (press.size * 2 == events.size && events.drop(press.size).none { it.isPress }) press else emptyList()
+    }
+    else -> emptyList()
+}

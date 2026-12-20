@@ -54,11 +54,20 @@ class BlukeJourneyTest {
                     await(hasTestTag("phone_keyboard_key_$replacement"))
                     current = replacement
                 }
+                await(hasTestTag("phone_keyboard_key_f2")).performClick()
+                ui.onNodeWithTag("key_widen").performScrollTo().performClick()
+                ui.onNodeWithTag("key_widen").performScrollTo().performClick()
+                ui.onNodeWithTag("key_narrow").performScrollTo().performClick()
+                ui.onNodeWithText(app.getString(R.string.keys_done)).performScrollTo().performClick()
                 scenario.recreate()
                 await(hasTestTag("phone_keyboard_key_f2"))
                 await(hasTestTag("save_key_rows_btn")).performClick()
                 await(text(R.string.ui_extra_keys)).performClick()
-                await(hasTestTag("phone_keyboard_key_f2"))
+                ui.onNodeWithTag("gap_0_6").performScrollTo().assertIsDisplayed()
+                val wide = ui.onNodeWithTag("phone_keyboard_key_f2").performScrollTo().fetchSemanticsNode().boundsInRoot
+                val normal = ui.onNodeWithTag("phone_keyboard_key_esc").performScrollTo().fetchSemanticsNode().boundsInRoot
+                check(wide.width > 1.8f * normal.width)
+                captureSettings("SavedSlotsActivity")
             }
         } finally {
             prefs.edit().putString("ime_key_bar_layout", prior).putString("ime_navigation_keys", legacy).putString("ime_key_bar_rows", rows).apply()

@@ -6,8 +6,6 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.hardware.SensorManager
 import android.os.SystemClock
-import android.os.VibrationEffect
-import android.os.Vibrator
 import android.view.KeyEvent
 import android.view.OrientationEventListener
 import androidx.compose.foundation.background
@@ -156,6 +154,7 @@ internal fun MediaPresentationView(
     sharedPrefs: SharedPreferences,
     isConnected: Boolean,
     postureOverride: MultimediaPosture? = null,
+    feedback: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -171,19 +170,16 @@ internal fun MediaPresentationView(
     var scrollSensitivity by remember {
         mutableFloatStateOf(sharedPrefs.getFloat("touchpad_scroll_sensitivity", 1f))
     }
-    var isVibrationEnabled by remember {
-        mutableStateOf(sharedPrefs.getBoolean("touchpad_vibration_enabled", true))
+    val view = androidx.compose.ui.platform.LocalView.current
+    var isVibrationEnabled by remember(sharedPrefs) {
+        mutableStateOf(sharedPrefs.getBoolean("multimedia_vibration_enabled", sharedPrefs.getBoolean("haptics_enabled", true)))
     }
-
-    @Suppress("DEPRECATION")
-    fun triggerVibration(milliseconds: Long) {
-        if (!isVibrationEnabled) return
-        runCatching {
-            val vibrator = context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
-            vibrator?.vibrate(
-                VibrationEffect.createOneShot(milliseconds, VibrationEffect.DEFAULT_AMPLITUDE),
-            )
-        }
+    val performFeedback by androidx.compose.runtime.rememberUpdatedState(feedback ?: {
+        view.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
+        Unit
+    })
+    fun triggerVibration(@Suppress("UNUSED_PARAMETER") milliseconds: Long) {
+        if (isVibrationEnabled) performFeedback()
     }
 
     DisposableEffect(context, postureOverride) {
@@ -247,7 +243,7 @@ internal fun MediaPresentationView(
     }
     val toggleVibration = {
         isVibrationEnabled = !isVibrationEnabled
-        sharedPrefs.edit { putBoolean("touchpad_vibration_enabled", isVibrationEnabled) }
+        sharedPrefs.edit { putBoolean("multimedia_vibration_enabled", isVibrationEnabled) }
         triggerVibration(35)
     }
     val rootModifier = Modifier

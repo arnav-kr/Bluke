@@ -1,6 +1,9 @@
 package dev.arnv.bluke
 
 import dev.arnv.bluke.ui.ImeKeyBar
+import dev.arnv.bluke.ui.HeldShortcuts
+import dev.arnv.bluke.ui.holdCodes
+import dev.arnv.bluke.ui.HostLayouts
 import dev.arnv.bluke.ui.KeyboardLayouts
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -13,6 +16,49 @@ import org.junit.Test
  * comes back shorter than it went in) and unusable keys reaching the renderer.
  */
 class ImeKeyBarTest {
+    @Test fun sharedHoldsReleaseOnlyTheLastOwnerAndNeverCrossSessions() {
+        val holds = HeldShortcuts()
+        val events = mutableListOf<Triple<Long, Int, Boolean>>()
+        fun send(epoch: Long, code: Int, down: Boolean): Boolean {
+            events.add(Triple(epoch, code, down))
+            return code != 99
+        }
+        val ctrl = checkNotNull(holds.press(1, listOf(224), ::send))
+        val chord = checkNotNull(holds.press(1, listOf(224, 227), ::send))
+        ctrl()
+        assertEquals(listOf(224, 227), holds.keys)
+        holds.clear()
+        assertEquals(listOf(224, 227, 227, 224), events.map { it.second })
+        assertEquals(listOf(true, true, false, false), events.map { it.third })
+        val newer = checkNotNull(holds.press(2, listOf(224), ::send))
+        chord()
+        assertEquals(listOf(224), holds.keys)
+        newer()
+        assertNull(holds.press(2, listOf(225, 99), ::send))
+        assertTrue(holds.keys.isEmpty())
+        assertEquals(Triple(2L, 225, false), events.last())
+        ImeKeyBar.CATALOG.filterNot { it.action is ImeKeyBar.Action.Special }.forEach {
+            assertTrue(it.id, it.action.holdCodes(HostLayouts.DEFAULT).isNotEmpty())
+        }
+    }
+
+    @Test fun spansAndGapsSurviveRepeatedSavesAndRemainBounded() {
+        var row = listOf("esc", "~", "~", "tab", "~", "mod_ctrl")
+        val random = kotlin.random.Random(490)
+        repeat(1024) {
+            val index = random.nextInt(row.size)
+            row = ImeKeyBar.resize(row, index, if (random.nextBoolean()) 1 else -1)
+            val stored = ImeKeyBar.serialize(listOf(row))
+            assertEquals(listOf(row), ImeKeyBar.deserialize(stored))
+            val resolved = ImeKeyBar.resolve(listOf(row)).single()
+            assertEquals(listOf("esc", "tab", "mod_ctrl"), resolved.filter { it.action != ImeKeyBar.Action.Empty }.map { it.id })
+            assertTrue(resolved.sumOf { it.span } in 6..10)
+        }
+        assertEquals(listOf(listOf("tab:9", "esc")), ImeKeyBar.deserialize("tab:9,esc:8,enter"))
+        assertEquals(listOf(listOf("tab", "esc")), ImeKeyBar.deserialize("tab:-1,tab:2,esc:9999999999999"))
+        assertEquals(ImeKeyBar.DEFAULT_ROWS, ImeKeyBar.deserialize("~,~,~"))
+    }
+
     @Test fun legacyArrowEditsAreOrdinarySlotsWithoutLosingFullRows() {
         assertEquals(listOf(7, 7), ImeKeyBar.migrate(null, null).map { it.size })
         val rows = ImeKeyBar.migrate("tab|enter", "home,f2,end,left,down,right")

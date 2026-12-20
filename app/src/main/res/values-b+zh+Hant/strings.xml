@@ -570,7 +570,6 @@
     <string name="keys_add">新增按鍵</string>
     <string name="keys_search">搜尋按鍵</string>
     <string name="keys_empty">沒有相符的按鍵</string>
-    <string name="keys_limit">已滿</string>
     <string name="keys_done">完成</string>
     <string name="keys_remove">移除按鍵</string>
     <string name="keys_delete">刪除列</string>
@@ -578,7 +577,7 @@
     <string name="keys_move_down">下移一列</string>
     <string name="keys_prev">向左移動按鍵</string>
     <string name="keys_next">向右移動按鍵</string>
-    <string name="keys_hint">點按更改按鍵，長按拖曳調整位置。</string>
+    <string name="keys_hint">點按編輯，長按拖曳。在「編輯列」中新增空位。</string>
     <string name="keys_confirm">捨棄快速鍵變更？</string>
     <string name="keys_discard">捨棄</string>
     <string name="keys_keep">繼續編輯</string>
@@ -626,4 +625,11 @@
     <string name="undo_keys">復原</string>
     <string name="add_to_row">新增至第 %1$d 列</string>
     <string name="touchpad_summary">指標速度、捲動和按鈕</string>
+    <string name="empty_key_slot">第 %1$d 列，空位 %2$d</string>
+    <string name="key_slots_count">格數：%1$d</string>
+    <string name="remove_slot">刪除空位</string>
+    <string name="add_slot">新增空位</string>
+    <string name="key_width">按鍵寬度：%1$d×</string>
+    <string name="narrow_key">縮小按鍵</string>
+    <string name="widen_key">加寬按鍵</string>
 </resources>

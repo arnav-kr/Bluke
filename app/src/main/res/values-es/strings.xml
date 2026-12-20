@@ -551,7 +551,6 @@
     <string name="keys_add">Añadir tecla</string>
     <string name="keys_search">Buscar teclas</string>
     <string name="keys_empty">No se encontraron teclas</string>
-    <string name="keys_limit">Llena</string>
     <string name="keys_done">Listo</string>
     <string name="keys_remove">Quitar tecla</string>
     <string name="keys_delete">Eliminar fila</string>
@@ -559,7 +558,7 @@
     <string name="keys_move_down">Bajar fila</string>
     <string name="keys_prev">Mover tecla a la izquierda</string>
     <string name="keys_next">Mover tecla a la derecha</string>
-    <string name="keys_hint">Toca una tecla para cambiarla. Mantén pulsado y arrastra para moverla.</string>
+    <string name="keys_hint">Toca para editar. Mantén pulsado y arrastra para mover. Añade espacios en Editar filas.</string>
     <string name="keys_confirm">¿Descartar los cambios en los atajos?</string>
     <string name="keys_discard">Descartar</string>
     <string name="keys_keep">Seguir editando</string>
@@ -637,4 +636,11 @@
     <string name="undo_keys">Deshacer</string>
     <string name="add_to_row">Añadir a la fila %1$d</string>
     <string name="touchpad_summary">Velocidad del puntero, desplazamiento y botones</string>
+    <string name="empty_key_slot">Fila %1$d, espacio vacío %2$d</string>
+    <string name="key_slots_count">Espacios: %1$d</string>
+    <string name="remove_slot">Quitar espacio vacío</string>
+    <string name="add_slot">Añadir espacio vacío</string>
+    <string name="key_width">Ancho: %1$d×</string>
+    <string name="narrow_key">Reducir ancho</string>
+    <string name="widen_key">Aumentar ancho</string>
 </resources>

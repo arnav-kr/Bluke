@@ -217,7 +217,7 @@ class KeyboardSettingsActivity : BlukeActivity() {
                                     items = listOf(
                                         SettingsItemData(
                                             title = uiResources.getString(R.string.ui_extra_keys),
-                                            subtitle = uiResources.getString(R.string.ime_key_count, keyBarRows.sumOf { it.size }, keyBarRows.size),
+                                            subtitle = uiResources.getString(R.string.ime_key_count, keyBarRows.sumOf { row -> row.count { it != ImeKeyBar.GAP } }, keyBarRows.size),
                                             onClick = { dialog = KeyboardDialog.EXTRA_KEYS },
                                         ),
                                         SettingsItemData(

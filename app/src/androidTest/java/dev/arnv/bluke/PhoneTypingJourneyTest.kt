@@ -39,6 +39,60 @@ class PhoneTypingJourneyTest {
         } finally { screen.recycle() }
     }
 
+    @Test fun holdShortcutUntilReleaseOrCancellation() {
+        check(Build.HARDWARE in setOf("ranchu", "goldfish") || Build.FINGERPRINT.contains("generic"))
+        val prefs = app.getSharedPreferences("hold_journey", Context.MODE_PRIVATE)
+        val events = mutableListOf<Pair<Int, Boolean>>()
+        val sound = KeyboardSoundSynthesizer(app)
+        var online by mutableStateOf(true)
+        try {
+            ui.setContent {
+                MyApplicationTheme(darkTheme = true) {
+                    PhoneKeyboardView(online, prefs, sound, InputMode.PHONE_KEYBOARD.id, {}, {},
+                        { if (online) 7L else null }, { epoch, code, down ->
+                            check(epoch == 7L)
+                            events.add(code to down)
+                            true
+                        }, {})
+                }
+            }
+            fun key(id: String) = ui.onNodeWithTag("phone_keyboard_key_$id")
+            fun hold(id: String) {
+                key(id).performScrollTo().performTouchInput { down(center) }
+                ui.mainClock.advanceTimeBy(1200)
+                ui.waitForIdle()
+            }
+            key("mod_ctrl").performClick()
+            hold("super")
+            ui.runOnIdle { check(events == listOf(224 to true, 227 to true)) { events.toString() } }
+            key("super").performTouchInput { up() }
+            ui.runOnIdle {
+                check(events == listOf(224 to true, 227 to true, 227 to false, 224 to false)) { events.toString() }
+                events.clear()
+            }
+            hold("backspace")
+            ui.runOnIdle { check(events == listOf(42 to true)) }
+            key("backspace").performTouchInput { cancel() }
+            ui.runOnIdle {
+                check(events == listOf(42 to true, 42 to false))
+                events.clear()
+            }
+            hold("left")
+            ui.runOnIdle { online = false }
+            ui.waitForIdle()
+            key("left").performTouchInput { up() }
+            ui.runOnIdle {
+                check(events == listOf(80 to true, 80 to false))
+                events.clear()
+                online = true
+            }
+            hold("backspace")
+            ui.onNodeWithText(app.getString(R.string.ime_draft)).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+            ui.onRoot().performTouchInput { up() }
+            ui.runOnIdle { check(events == listOf(42 to true, 42 to false)) }
+        } finally { sound.release() }
+    }
+
     @Test fun editSwitchDisconnectAndRetry() {
         check(Build.HARDWARE in setOf("ranchu", "goldfish") || Build.FINGERPRINT.contains("generic"))
         val prefs = app.getSharedPreferences("typing_journey", Context.MODE_PRIVATE)

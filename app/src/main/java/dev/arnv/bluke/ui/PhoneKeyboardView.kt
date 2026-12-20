@@ -1,6 +1,11 @@
 package dev.arnv.bluke.ui
 
 import androidx.compose.ui.res.stringResource
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.expandVertically
@@ -188,6 +193,14 @@ fun PhoneKeyboardView(
     // Admit entire batches on the main thread so a full buffer never splits a down/up pair.
     val capacity = 32768
     var generation by remember { mutableLongStateOf(0L) }
+    // The matching release always uses the original host epoch. A stale pointer-up
+    // must never release a newer press, even if the same device has reconnected.
+    val holds = remember { HeldShortcuts() }
+    var heldKeys by remember { mutableStateOf(emptyList<Int>()) }
+    fun releaseShortcut() {
+        holds.clear()
+        heldKeys = emptyList()
+    }
     val strokeQueue = remember { Channel<QueuedStroke>(capacity) }
     // pendingStrokes counts strokes queued but not yet sent. Everything that touches it runs on
     // the main thread.
@@ -223,6 +236,7 @@ fun PhoneKeyboardView(
     /** Drops whatever has not gone out yet, such as the rest of a long clipboard send. */
     val editor = remember { androidx.compose.runtime.mutableStateOf<HidInputView?>(null) }
     fun stopSending() {
+        releaseShortcut()
         editor.value?.let {
             it.discardComposition()
             if (it.isAttachedToWindow) context.getSystemService(android.view.inputmethod.InputMethodManager::class.java)?.restartInput(it)
@@ -249,7 +263,7 @@ fun PhoneKeyboardView(
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         val focusListener = android.view.ViewTreeObserver.OnWindowFocusChangeListener { focused ->
-            if (!focused && pendingStrokes > 0) stopSending()
+            if (!focused && (pendingStrokes > 0 || heldKeys.isNotEmpty())) stopSending()
         }
         view.viewTreeObserver.addOnWindowFocusChangeListener(focusListener)
         onDispose {
@@ -264,6 +278,7 @@ fun PhoneKeyboardView(
             unicodeMode = { unicodeMode },
             modifiers = latch,
             emit = { strokes ->
+                releaseShortcut()
                 val epoch = inputEpoch()
                 droppedNotice = null
                 statusNotice = when {
@@ -287,6 +302,7 @@ fun PhoneKeyboardView(
     }
 
     fun queueText(epoch: Long, text: String) {
+        releaseShortcut()
         if (text.length > 4096 || pendingStrokes > 0) {
             statusNotice = uiResources.getString(if (draft.editing) R.string.ime_limit else R.string.input_clip_limit)
             return
@@ -362,6 +378,7 @@ fun PhoneKeyboardView(
 
     DisposableEffect(Unit) {
         onDispose {
+            releaseShortcut()
             strokeQueue.close()
             // A latched or mid-burst modifier must not stay held on the host after we leave.
             latch.clear()
@@ -369,9 +386,36 @@ fun PhoneKeyboardView(
         }
     }
 
+    fun holdKey(def: ImeKeyBar.KeyDef): (() -> Unit)? {
+        if (draft.editing || !view.hasWindowFocus() || pendingStrokes != 0) return null
+        val epoch = inputEpoch() ?: return null
+        inputView.flushComposition()
+        if (pendingStrokes != 0) return null
+        val keys = def.action.holdCodes(hostLayout)
+        if (keys.isEmpty()) {
+            if (def.action is ImeKeyBar.Action.Char) bridge.typeText(def.action.char.toString())
+            return null
+        }
+        val release = holds.press(epoch, latch.active() + keys, sendKey) ?: return null
+        heldKeys = holds.keys
+        latch.consumeOnce()
+        latchRevision++
+        feedback()
+        return {
+            release()
+            heldKeys = holds.keys
+        }
+    }
+    LaunchedEffect(isConnected) { if (!isConnected) releaseShortcut() }
+
     fun onKeyBarPress(def: ImeKeyBar.KeyDef) {
+        if (heldKeys.isNotEmpty() && def.action !is ImeKeyBar.Action.Special) {
+            holdKey(def)?.invoke()
+            return
+        }
         inputView.flushComposition()
         when (val action = def.action) {
+            ImeKeyBar.Action.Empty -> Unit
             is ImeKeyBar.Action.Key -> bridge.tapKey(action.keyCode)
             is ImeKeyBar.Action.Combo -> bridge.tapKey(action.keyCode, action.modifiers)
             is ImeKeyBar.Action.Char -> bridge.typeText(action.char.toString())
@@ -428,6 +472,7 @@ fun PhoneKeyboardView(
                             contentPadding = PaddingValues(horizontal = 4.dp),
                             onCheckedChange = {
                             if (!selected) {
+                                releaseShortcut()
                                 inputView.discardComposition()
                                 latch.clear()
                                 latchRevision++
@@ -695,7 +740,7 @@ fun PhoneKeyboardView(
                     fadeOut(motion.fastEffectsSpec()),
             ) {
                 val latchStates = remember(latchRevision) { latch.snapshot() }
-                ShortcutRail(keyRows, latchStates) { _, _, def ->
+                ShortcutRail(keyRows, latchStates, holdKey = ::holdKey, heldKeys = heldKeys) { _, _, def ->
                     if (!draft.editing) onKeyBarPress(def)
                 }
             }
@@ -715,13 +760,16 @@ internal fun ShortcutRail(
     latchStates: Map<Int, ModifierLatch.State> = emptyMap(),
     selectedRow: Int = -2,
     selectedKey: Int = -1,
+    holdKey: ((ImeKeyBar.KeyDef) -> (() -> Unit)?)? = null,
+    heldKeys: List<Int> = emptyList(),
     onKey: (Int, Int, ImeKeyBar.KeyDef) -> Unit,
 ) {
     CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
         Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 4.dp)
             .verticalScroll(rememberScrollState())) {
             rows.forEachIndexed { index, keys ->
-                KeyBarRow(keys, latchStates, if (selectedRow == index) selectedKey else -1) { col, def ->
+                KeyBarRow(keys, latchStates, if (selectedRow == index) selectedKey else -1,
+                    holdKey = holdKey, heldKeys = heldKeys) { col, def ->
                     onKey(index, col, def)
                 }
             }
@@ -768,6 +816,9 @@ internal fun KeyBarRow(
     selected: Int,
     scroll: androidx.compose.foundation.ScrollState = rememberScrollState(),
     cell: (Int) -> Modifier = { Modifier },
+    emptySlot: (@Composable (Modifier, Int) -> Unit)? = null,
+    holdKey: ((ImeKeyBar.KeyDef) -> (() -> Unit)?)? = null,
+    heldKeys: List<Int> = emptyList(),
     onPress: (Int, ImeKeyBar.KeyDef) -> Unit,
 ) {
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
@@ -775,14 +826,14 @@ internal fun KeyBarRow(
     val density = androidx.compose.ui.platform.LocalDensity.current
     val minimums = remember(keys, density, style, measurer) {
         keys.map { key ->
-            if (shortcutIcon(key.id) != null) 40.dp else with(density) {
-                maxOf(40.dp, measurer.measure(key.label, style).size.width.toDp() + 8.dp)
+            if (shortcutIcon(key.id) != null) 40.dp * key.span else with(density) {
+                maxOf(40.dp * key.span, measurer.measure(key.label, style).size.width.toDp() + 8.dp)
             }
         }
     }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         // A long name should not force every short key to grow and push the last key off screen.
-        val uniform = minimums.max() * keys.size <= maxWidth
+        val uniform = keys.indices.maxOf { minimums[it] / keys[it].span } * keys.sumOf { it.span } <= maxWidth
         val rowWidth = maxOf(maxWidth, minimums.fold(0.dp) { sum, width -> sum + width })
         val indicator = MaterialTheme.colorScheme.onSurfaceVariant
         Row(Modifier.drawWithContent {
@@ -796,8 +847,41 @@ internal fun KeyBarRow(
         }.horizontalScroll(scroll).width(rowWidth),
             horizontalArrangement = Arrangement.Start) {
             for ((index, def) in keys.withIndex()) {
-                val state = if (index == selected) ModifierLatch.State.ONCE else (def.action as? ImeKeyBar.Action.Modifier)?.let { latchStates[it.keyCode] }
-                KeyBarKey(def.label, state ?: ModifierLatch.State.OFF, Modifier.weight(if (uniform) 1f else minimums[index].value).then(cell(index)), def.id) { onPress(index, def) }
+                val code = when (val action = def.action) {
+                    is ImeKeyBar.Action.Modifier -> action.keyCode
+                    is ImeKeyBar.Action.Key -> action.keyCode
+                    is ImeKeyBar.Action.Combo -> action.keyCode
+                    else -> null
+                }
+                val state = when {
+                    index == selected || code in heldKeys -> ModifierLatch.State.ONCE
+                    else -> if (def.action is ImeKeyBar.Action.Modifier) latchStates[code] else null
+                }
+                val slot = Modifier.weight(if (uniform) def.span.toFloat() else minimums[index].value).then(cell(index))
+                if (def.action == ImeKeyBar.Action.Empty) {
+                    if (emptySlot != null) emptySlot(slot, index) else Spacer(slot.height(48.dp))
+                } else {
+                    val key = if (holdKey != null && def.action !is ImeKeyBar.Action.Special) {
+                        val begin by rememberUpdatedState(holdKey)
+                        slot.pointerInput(def.id) {
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false)
+                                val longPress = awaitLongPressOrCancellation(down.id) ?: return@awaitEachGesture
+                                if (longPress.id != down.id) return@awaitEachGesture
+                                val end = begin(def)
+                                try {
+                                    while (true) {
+                                        val change = awaitPointerEvent(PointerEventPass.Initial).changes
+                                            .firstOrNull { it.id == down.id } ?: break
+                                        change.consume()
+                                        if (!change.pressed) break
+                                    }
+                                } finally { end?.invoke() }
+                            }
+                        }
+                    } else slot
+                    KeyBarKey(def.label, state ?: ModifierLatch.State.OFF, key, def.id) { onPress(index, def) }
+                }
             }
         }
     }

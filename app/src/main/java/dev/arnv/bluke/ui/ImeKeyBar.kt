@@ -18,6 +18,8 @@ object ImeKeyBar {
 
     /** What pressing a catalog entry does. */
     sealed interface Action {
+        data object Empty : Action
+
         /** Tap a single HID scancode. */
         data class Key(val keyCode: Int) : Action
 
@@ -48,7 +50,8 @@ object ImeKeyBar {
         val id: String,
         val label: String,
         val category: String,
-        val action: Action
+        val action: Action,
+        val span: Int = 1,
     )
 
     private const val CAT_SYMBOLS = "Symbols"
@@ -211,6 +214,31 @@ object ImeKeyBar {
     )
     const val MAX_ROWS = 8
     const val MAX_KEYS_PER_ROW = 10
+    // Old rows contain bare ids. Only a wide key needs a suffix. A gap is one
+    // editable slot, never a key that can emit host input.
+    const val GAP = "~"
+    fun id(token: String) = token.substringBefore(':')
+    fun span(token: String) = token.substringAfter(':', "").toIntOrNull()?.takeIf { it in 2..MAX_KEYS_PER_ROW } ?: 1
+    fun token(id: String, width: Int) = if (width <= 1 || id == GAP) id else "$id:$width"
+    fun columns(row: List<String>) = row.sumOf(::span)
+
+    fun resize(row: List<String>, slot: Int, delta: Int): List<String> {
+        val key = row.getOrNull(slot) ?: return row
+        if (key == GAP || delta !in listOf(-1, 1)) return row
+        val width = span(key) + delta
+        if (width !in 1..MAX_KEYS_PER_ROW) return row
+        val next = row.toMutableList()
+        if (delta < 0) next.add(slot + 1, GAP)
+        else if (row.getOrNull(slot + 1) == GAP) next.removeAt(slot + 1)
+        else if (row.getOrNull(slot - 1) == GAP) {
+            next[slot] = token(id(key), width)
+            next.removeAt(slot - 1)
+            return next
+        } else if (columns(row) >= MAX_KEYS_PER_ROW) return row
+        next[slot] = token(id(key), width)
+        return next
+    }
+
     private const val LEGACY_BLOCK = "ime_navigation_keys"
     private val legacyNavigation = listOf("home", "up", "end", "left", "down", "right")
     internal const val PREF_KEY = "ime_key_bar_layout"
@@ -234,13 +262,21 @@ object ImeKeyBar {
         if (stored.isNullOrBlank()) return DEFAULT_ROWS
         val rows = stored.split(ROW_SEPARATOR)
             .map { row ->
-                row.split(KEY_SEPARATOR)
-                    .map { it.trim() }
-                    .filter { BY_ID.containsKey(it) }
-                    .distinct()
-                    .take(MAX_KEYS_PER_ROW)
+                val used = mutableSetOf<String>()
+                var left = MAX_KEYS_PER_ROW
+                buildList {
+                    for (raw in row.split(KEY_SEPARATOR)) {
+                        if (left == 0) break
+                        val value = raw.trim()
+                        val key = id(value)
+                        if (key != GAP && (key !in BY_ID || !used.add(key))) continue
+                        val width = if (key == GAP) 1 else span(value).coerceAtMost(left)
+                        add(token(key, width))
+                        left -= width
+                    }
+                }
             }
-            .filter { it.isNotEmpty() }
+            .filter { row -> row.any { it != GAP } }
             .take(MAX_ROWS)
         // An empty result means the stored value was entirely unusable; fall back rather than
         // leaving the user with no keys and no obvious way to get them back.
@@ -271,5 +307,10 @@ object ImeKeyBar {
 
     /** Resolves stored ids to definitions, skipping ids this build does not know. */
     fun resolve(rows: List<List<String>>): List<List<KeyDef>> =
-        rows.map { row -> row.mapNotNull { BY_ID[it] } }.filter { it.isNotEmpty() }
+        rows.map { row ->
+            row.mapNotNull { value ->
+                if (value == GAP) KeyDef(GAP, "", "", Action.Empty)
+                else BY_ID[id(value)]?.copy(span = span(value))
+            }
+        }.filter { it.isNotEmpty() }
 }

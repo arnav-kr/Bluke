@@ -576,7 +576,6 @@
     <string name="keys_add">Add key</string>
     <string name="keys_search">Search keys</string>
     <string name="keys_empty">No matching keys</string>
-    <string name="keys_limit">Full</string>
     <string name="keys_done">Done</string>
     <string name="keys_remove">Remove key</string>
     <string name="keys_delete">Delete row</string>
@@ -584,7 +583,7 @@
     <string name="keys_move_down">Move row down</string>
     <string name="keys_prev">Move key left</string>
     <string name="keys_next">Move key right</string>
-    <string name="keys_hint">Tap to change a key. Hold and drag to move it.</string>
+    <string name="keys_hint">Tap to edit. Hold and drag to move. Add slots in Edit rows.</string>
     <string name="keys_confirm">Discard shortcut changes?</string>
     <string name="keys_discard">Discard</string>
     <string name="keys_keep">Keep editing</string>
@@ -632,4 +631,11 @@
     <string name="undo_keys">Undo</string>
     <string name="add_to_row">Add to row %1$d</string>
     <string name="touchpad_summary">Pointer speed, scrolling and buttons</string>
+    <string name="empty_key_slot">Row %1$d, empty slot %2$d</string>
+    <string name="key_slots_count">Slots: %1$d</string>
+    <string name="remove_slot">Remove empty slot</string>
+    <string name="add_slot">Add empty slot</string>
+    <string name="key_width">Key width: %1$d×</string>
+    <string name="narrow_key">Make key narrower</string>
+    <string name="widen_key">Make key wider</string>
 </resources>

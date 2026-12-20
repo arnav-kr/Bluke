@@ -93,6 +93,8 @@ class MediaPresentationScreenshotTest {
     @Test
     fun multimediaMatchesLandscapeControlLayout() {
         val preferences = context.getSharedPreferences("multimedia-landscape-screenshot", Context.MODE_PRIVATE)
+        preferences.edit().putBoolean("touchpad_vibration_enabled", false).apply()
+        var pulses = 0
         composeTestRule.setContent {
             MyApplicationTheme {
                 MediaPresentationView(
@@ -103,6 +105,7 @@ class MediaPresentationScreenshotTest {
                     sharedPrefs = preferences,
                     isConnected = false,
                     postureOverride = MultimediaPosture.LANDSCAPE,
+                    feedback = { pulses++ },
                 )
             }
         }
@@ -113,8 +116,17 @@ class MediaPresentationScreenshotTest {
         composeTestRule.onRoot().captureRoboImage(
             filePath = "src/test/screenshots/multimedia-landscape.png",
         )
+        fun volumeTap() {
+            composeTestRule.onNodeWithContentDescription(context.getString(R.string.ui_volume_up)).performTouchInput { click() }
+            composeTestRule.onNodeWithContentDescription(context.getString(R.string.ui_volume_down)).performClick()
+            composeTestRule.waitForIdle()
+        }
+        volumeTap()
+        check(pulses == 2)
         composeTestRule.onAllNodesWithContentDescription(context.getString(R.string.ui_disable_vibration))[0]
             .performSemanticsAction(SemanticsActions.OnClick)
+        volumeTap()
+        check(pulses == 2)
         composeTestRule.mainClock.advanceTimeBy(600)
         composeTestRule.onRoot().captureRoboImage(filePath = "src/test/screenshots/multimedia-landscape-off.png")
     }

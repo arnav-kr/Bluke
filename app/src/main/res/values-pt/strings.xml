@@ -551,7 +551,6 @@
     <string name="keys_add">Adicionar tecla</string>
     <string name="keys_search">Buscar teclas</string>
     <string name="keys_empty">Nenhuma tecla encontrada</string>
-    <string name="keys_limit">Cheia</string>
     <string name="keys_done">Concluído</string>
     <string name="keys_remove">Remover tecla</string>
     <string name="keys_delete">Excluir linha</string>
@@ -559,7 +558,7 @@
     <string name="keys_move_down">Mover linha para baixo</string>
     <string name="keys_prev">Mover tecla para a esquerda</string>
     <string name="keys_next">Mover tecla para a direita</string>
-    <string name="keys_hint">Toque para alterar uma tecla. Pressione e arraste para movê-la.</string>
+    <string name="keys_hint">Toque para editar. Pressione e arraste para mover. Adicione espaços em Editar linhas.</string>
     <string name="keys_confirm">Descartar alterações nos atalhos?</string>
     <string name="keys_discard">Descartar</string>
     <string name="keys_keep">Continuar editando</string>
@@ -637,4 +636,11 @@
     <string name="undo_keys">Desfazer</string>
     <string name="add_to_row">Adicionar à linha %1$d</string>
     <string name="touchpad_summary">Velocidade do ponteiro, rolagem e botões</string>
+    <string name="empty_key_slot">Linha %1$d, espaço vazio %2$d</string>
+    <string name="key_slots_count">Espaços: %1$d</string>
+    <string name="remove_slot">Remover espaço vazio</string>
+    <string name="add_slot">Adicionar espaço vazio</string>
+    <string name="key_width">Largura: %1$d×</string>
+    <string name="narrow_key">Diminuir largura</string>
+    <string name="widen_key">Aumentar largura</string>
 </resources>

@@ -296,6 +296,27 @@ class VisualMatrixTest {
         capture("shortcut-edge-states")
     }
 
+    @Test fun liveSlotsPreserveWidthAndGapsCannotSendInput() {
+        var taps = 0
+        ui.setContent {
+            MyApplicationTheme {
+                ShortcutRail(ImeKeyBar.resolve(ImeKeyBar.deserialize("esc,~,tab:2,enter"))) { _, _, _ -> taps++ }
+            }
+        }
+        fun bounds(id: String) = ui.onNodeWithTag("phone_keyboard_key_$id").fetchSemanticsNode().boundsInRoot
+        val esc = bounds("esc")
+        val tab = bounds("tab")
+        check(kotlin.math.abs(tab.width - 2 * esc.width) <= 2f)
+        check(kotlin.math.abs(tab.left - esc.right - esc.width) <= 2f)
+        ui.onRoot().performTouchInput {
+            click(androidx.compose.ui.geometry.Offset((esc.right + tab.left) / 2f, esc.center.y))
+        }
+        ui.runOnIdle { check(taps == 0) }
+        ui.onNodeWithTag("phone_keyboard_key_tab").performClick()
+        ui.runOnIdle { check(taps == 1) }
+        capture("shortcut-spans")
+    }
+
     @Test fun fullShortcutEditor() {
         var saved: List<List<String>>? = null
         ui.setContent { MyApplicationTheme { ShortcutScreen(ImeKeyBar.DEFAULT_ROWS, {}) { rows -> saved = rows } } }
@@ -321,7 +342,7 @@ class VisualMatrixTest {
         val swapped = moveShortcut(sample, first, across)
         check(swapped[0] == listOf("f1") && swapped[1] == listOf("esc") + full.drop(1))
         check(moveShortcut(swapped, first, across) == sample)
-        check(moveShortcut(listOf(listOf("esc"), listOf("tab")), first, KeySlot(1, 1)) == listOf(listOf("tab", "esc")))
+        check(moveShortcut(listOf(listOf("esc"), listOf("tab", ImeKeyBar.GAP)), first, KeySlot(1, 1)) == listOf(listOf("tab", "esc")))
         val duplicate = listOf(listOf("esc", "f1"), full)
         check(moveShortcut(duplicate, first, across) == duplicate)
         check(moveShortcut(duplicate, KeySlot(0, 1), across) == duplicate)
@@ -337,16 +358,21 @@ class VisualMatrixTest {
         ui.onNodeWithTag("phone_keyboard_key_mod_ctrl").activate()
         capture("shortcut-selected")
         ui.onNodeWithText(app.getString(R.string.keys_done)).activate()
-        ui.onNodeWithTag("add_key_to_row_0").performScrollTo().activate()
+        ui.onNodeWithTag("manage_rows").activate()
+        ui.onNodeWithTag("more_slots_0").activate()
+        ui.onNodeWithText(app.getString(R.string.keys_done)).activate()
+        ui.onNodeWithTag("gap_0_7").performScrollTo().activate()
         capture("shortcut-picker")
-        ui.onNodeWithTag("key_category").activate()
-        ui.onNodeWithText(app.getString(R.string.keys_navigation)).performScrollTo().activate()
-        ui.onNodeWithTag("key_category").activate()
-        ui.onNodeWithText(app.getString(R.string.keys_modifiers)).performScrollTo().activate()
+        ui.onNodeWithText(app.getString(R.string.keys_navigation)).assertExists()
+        ui.onNodeWithText(app.getString(R.string.keys_modifiers)).assertExists()
         ui.onNodeWithTag("pick_mod_cmd").performScrollTo().performClick()
         ui.onNodeWithTag("phone_keyboard_key_mod_cmd").performScrollTo().performClick()
+        ui.onNodeWithTag("key_widen").activate()
+        ui.onNodeWithTag("key_narrow").activate()
+        ui.onNodeWithTag("gap_0_8").assertExists()
+        ui.onNodeWithTag("key_widen").activate()
         ui.onNodeWithContentDescription(app.getString(R.string.keys_prev)).performClick()
-        ui.onNodeWithTag("phone_keyboard_key_up").performClick()
+        ui.onNodeWithTag("phone_keyboard_key_up").performScrollTo().performClick()
         ui.onNodeWithTag("key_search").performTextInput("f1")
         ui.onNodeWithTag("pick_f1").performScrollTo().performClick()
         ui.onNodeWithTag("phone_keyboard_key_f1").assertExists()
@@ -360,7 +386,7 @@ class VisualMatrixTest {
         ui.onNodeWithTag("remove_row_2").performScrollTo().activate()
         ui.onNodeWithText(app.getString(R.string.keys_done)).activate()
         ui.onNodeWithTag("save_key_rows_btn").performClick()
-        ui.runOnIdle { check(saved!!.first().takeLast(2) == listOf("mod_cmd", "end")) }
+        ui.runOnIdle { check(saved!!.first().takeLast(2) == listOf("mod_cmd:2", "end")) }
     }
 
     @Test fun commandShortcutsUseTheSamePicker() {
