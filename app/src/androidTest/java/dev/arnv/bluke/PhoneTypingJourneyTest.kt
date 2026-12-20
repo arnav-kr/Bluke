@@ -117,8 +117,8 @@ class PhoneTypingJourneyTest {
                 }
             }
             fun tap(id: Int) = ui.onNodeWithText(app.getString(id)).performClick()
-            val field = ui.onNodeWithTag("phone_draft")
-            val send = ui.onNodeWithText(app.getString(R.string.ime_send))
+            // Compose interactions cache node IDs. Switching to Live disposes the editor.
+            fun draftField() = ui.onNodeWithTag("phone_draft")
             if (InstrumentationRegistry.getArguments().getString("palettes") != null) {
                 if (!prefs.getBoolean("ime_touchpad", false)) ui.onNodeWithTag("live_pad_toggle").performClick()
                 ui.onNodeWithTag("pad_settings").assertIsDisplayed()
@@ -143,13 +143,16 @@ class PhoneTypingJourneyTest {
             }
             inspect("live")
             tap(R.string.ime_draft)
-            field.assertIsDisplayed().assertIsFocused().performTextInput("Hello")
-            field.performTextInputSelection(androidx.compose.ui.text.TextRange(2))
+            draftField().assertIsDisplayed().assertIsFocused().performTextInput("Hello")
+            draftField().performTextInputSelection(androidx.compose.ui.text.TextRange(2))
             inspect("draft")
             tap(R.string.ime_live)
+            draftField().assertDoesNotExist()
             inspect("return")
             tap(R.string.ime_draft)
-            field.assertTextContains("Hello")
+            val field = draftField()
+            val send = ui.onNodeWithText(app.getString(R.string.ime_send))
+            field.assertIsDisplayed().assertIsFocused().assertTextContains("Hello")
             ui.runOnIdle {
                 check(draft.value.selection.start == 2)
                 host = null
