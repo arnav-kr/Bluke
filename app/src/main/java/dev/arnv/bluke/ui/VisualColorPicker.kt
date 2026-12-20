@@ -42,10 +42,10 @@ import dev.arnv.bluke.ui.theme.formatOpaqueHexColor
 import dev.arnv.bluke.ui.theme.parseOpaqueHexColor
 
 @Composable
-fun VisualColorPicker(
+internal fun VisualColorPicker(
     label: String,
     color: Int,
-    fieldModifier: Modifier = Modifier,
+    editorFocus: EditorFocus? = null,
     onValidityChange: (Boolean) -> Unit = {},
     onColorChange: (Int) -> Unit,
 ) {
@@ -180,7 +180,7 @@ fun VisualColorPicker(
                         .background(Color(color)),
                 )
             },
-            modifier = fieldModifier.fillMaxWidth(),
+            modifier = (editorFocus?.field ?: Modifier).fillMaxWidth(),
         )
     }
 }

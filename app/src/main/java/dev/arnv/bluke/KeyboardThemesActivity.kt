@@ -795,7 +795,7 @@ private fun ThemeColorRow(
             text = {
                 val hexFocus = rememberEditorFocus()
                 Column(hexFocus.container.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    VisualColorPicker(label, draft, fieldModifier = hexFocus.field, onValidityChange = { valid = it }) { draft = it }
+                    VisualColorPicker(label, draft, editorFocus = hexFocus, onValidityChange = { valid = it }) { draft = it }
                 }
             },
             confirmButton = {
