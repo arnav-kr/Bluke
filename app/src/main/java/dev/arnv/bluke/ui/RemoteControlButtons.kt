@@ -261,14 +261,16 @@ internal fun CompactInputToolbar(
 @Composable
 internal fun ToolbarPill(
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    selected: Boolean = false,
     onLongClick: (() -> Unit)? = null,
     content: @Composable RowScope.() -> Unit,
 ) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .height(28.dp)
             .clip(RoundedCornerShape(8.dp))
-            .background(Color.White.copy(alpha = 0.15f))
+            .background(Color.White.copy(alpha = if (selected) 0.32f else 0.15f))
             .then(
                 if (onLongClick == null) {
                     Modifier.clickable(onClick = onClick)

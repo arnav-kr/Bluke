@@ -94,7 +94,7 @@ class PhoneKeyboardBridge(
 
     /** Taps a non-text key (Enter, arrows, F-keys...) with latched and [extraModifiers] held. */
     fun tapKey(keyCode: Int, extraModifiers: List<Int> = emptyList()) {
-        val mods = (modifiers.active() + extraModifiers).distinct()
+        val mods = (modifiers.active() + extraModifiers).distinct().filterNot { it == keyCode }
         emit(withModifiers(mods, listOf(keyCode to true, keyCode to false)))
         echo?.pressed(keyCode, mods)
         modifiers.consumeOnce()

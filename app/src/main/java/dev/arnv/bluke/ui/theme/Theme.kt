@@ -42,14 +42,14 @@ private val DarkColorScheme =
     outline = Color(0xFF938F99)
   )
 
-// Keep the selected hue, darkening only accents that cannot carry white button text.
+// Keep the selected hue, darkening accents for both button labels and primary text on tonal surfaces.
 internal fun accessibleAccent(color: Color): Color {
-    if (color.luminance() <= 0.182f) return color
+    if (color.luminance() <= 0.14f) return color
     var low = 0f
     var high = 1f
     repeat(10) {
         val mid = (low + high) / 2
-        if (lerp(color, Color.Black, mid).luminance() > 0.182f) low = mid else high = mid
+        if (lerp(color, Color.Black, mid).luminance() > 0.14f) low = mid else high = mid
     }
     return lerp(color, Color.Black, high)
 }
@@ -74,9 +74,11 @@ private val LightColorScheme =
     */
   )
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun MyApplicationTheme(
   darkTheme: Boolean = isSystemInDarkTheme(),
+  forceDark: Boolean = false,
   content: @Composable () -> Unit,
 ) {
   val context = LocalContext.current
@@ -123,7 +125,7 @@ fun MyApplicationTheme(
       AccentColors.getOrElse(accentColorIndex) { AccentColors.first() }
   }
 
-  val useDarkTheme = when (themeMode) {
+  val useDarkTheme = forceDark || when (themeMode) {
       1 -> false // Off
       2 -> true  // On
       else -> darkTheme // System
@@ -154,5 +156,24 @@ fun MyApplicationTheme(
       )
     }
 
-  MaterialTheme(colorScheme = colorScheme, typography = Typography, content = content)
+  val activity = androidx.activity.compose.LocalActivity.current
+  val view = androidx.compose.ui.platform.LocalView.current
+  androidx.compose.runtime.DisposableEffect(activity, view, useDarkTheme) {
+      val controller = activity?.window?.let { androidx.core.view.WindowCompat.getInsetsController(it, view) }
+      val previousStatus = controller?.isAppearanceLightStatusBars
+      val previousNavigation = controller?.isAppearanceLightNavigationBars
+      controller?.isAppearanceLightStatusBars = !useDarkTheme
+      controller?.isAppearanceLightNavigationBars = !useDarkTheme
+      onDispose {
+          if (previousStatus != null) controller.isAppearanceLightStatusBars = previousStatus
+          if (previousNavigation != null) controller.isAppearanceLightNavigationBars = previousNavigation
+      }
+  }
+
+  androidx.compose.material3.MaterialExpressiveTheme(
+      colorScheme = colorScheme,
+      motionScheme = androidx.compose.material3.MotionScheme.expressive(),
+      typography = Typography,
+      content = content
+  )
 }

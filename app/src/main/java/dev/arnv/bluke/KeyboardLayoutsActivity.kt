@@ -33,6 +33,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
@@ -114,7 +116,7 @@ class KeyboardLayoutsActivity : BlukeActivity() {
                                     bottomStart = if (index == KeyboardGeometry.entries.lastIndex) 28.dp else 4.dp,
                                     bottomEnd = if (index == KeyboardGeometry.entries.lastIndex) 28.dp else 4.dp,
                                 ),
-                                color = if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .55f),
+                                color = if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp),
@@ -123,10 +125,11 @@ class KeyboardLayoutsActivity : BlukeActivity() {
                                     Icon(Icons.Default.Keyboard, null, tint = MaterialTheme.colorScheme.primary)
                                     Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
                                         Text(androidx.compose.ui.res.stringResource(layout.labelRes), style = MaterialTheme.typography.titleMedium)
-                                        Text(stringResource(R.string.ui_include_in_toolbar_cycle), style = MaterialTheme.typography.bodySmall)
                                     }
                                     if (active) Icon(Icons.Default.Check, uiResources.getString(R.string.ui_selected))
+                                    val include = stringResource(R.string.ui_include_in_toolbar_cycle) + ", " + stringResource(layout.labelRes)
                                     Checkbox(
+                                        modifier = Modifier.semantics { contentDescription = include },
                                         checked = layout.name in cycleSelection,
                                         enabled = layout.name !in cycleSelection || cycleSelection.size > 1,
                                         onCheckedChange = {

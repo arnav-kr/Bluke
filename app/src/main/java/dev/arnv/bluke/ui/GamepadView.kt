@@ -690,9 +690,9 @@ fun GamepadView(
                             modifier = Modifier.size(11.dp)
                         )
                         Text(
-                            text = "Mode: ${dpadOutputMode.label}",
+                            text = uiResources.getString(dpadOutputMode.labelResource),
                             color = Color.White,
-                            fontSize = 9.sp,
+                            style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold
                         )
                     }

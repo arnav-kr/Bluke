@@ -18,7 +18,10 @@ class BlukeJourneyTest {
     private val app = instrumentation.targetContext
 
     private fun await(matcher: SemanticsMatcher): SemanticsNodeInteraction {
-        ui.waitUntil(20_000) { ui.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
+        // There can be no Compose root between finishing one Activity and resuming the next.
+        ui.waitUntil(20_000) {
+            ui.onAllNodes(matcher).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+        }
         return ui.onAllNodes(matcher).onFirst().assertIsDisplayed()
     }
 
@@ -33,18 +36,24 @@ class BlukeJourneyTest {
 
     @Test fun phoneKeyboardSettingsAndRemapping() {
         val prefs = app.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
-        val prior = prefs.getString("ime_navigation_keys", null)
+        val prior = prefs.getString("ime_key_bar_layout", null)
+        val legacy = prefs.getString("ime_navigation_keys", null)
         val rows = prefs.getString("ime_key_bar_rows", null)
         try {
-            prefs.edit().remove("ime_navigation_keys").remove("ime_key_bar_rows").apply()
+            prefs.edit().remove("ime_key_bar_layout").remove("ime_navigation_keys").remove("ime_key_bar_rows").apply()
             val intent = android.content.Intent(app, KeyboardSettingsActivity::class.java)
                 .putExtra("phone_keyboard", true).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
             ActivityScenario.launch<KeyboardSettingsActivity>(intent).use { scenario ->
                 await(text(R.string.ui_phone_keyboard))
                 await(text(R.string.ui_extra_keys)).performClick()
-                await(hasTestTag("phone_keyboard_key_up")).performClick()
-                ui.onNodeWithTag("pick_f2").performScrollTo().performClick()
-                await(hasTestTag("phone_keyboard_key_f2"))
+                var current = "up"
+                for (replacement in listOf("f2", "f3", "up", "f2")) {
+                    await(hasTestTag("phone_keyboard_key_$current")).performClick()
+                    ui.onNodeWithTag("key_search").performScrollTo().performTextInput(replacement)
+                    ui.onNodeWithTag("pick_$replacement").performScrollTo().performClick()
+                    await(hasTestTag("phone_keyboard_key_$replacement"))
+                    current = replacement
+                }
                 scenario.recreate()
                 await(hasTestTag("phone_keyboard_key_f2"))
                 await(hasTestTag("save_key_rows_btn")).performClick()
@@ -52,7 +61,7 @@ class BlukeJourneyTest {
                 await(hasTestTag("phone_keyboard_key_f2"))
             }
         } finally {
-            prefs.edit().putString("ime_navigation_keys", prior).putString("ime_key_bar_rows", rows).apply()
+            prefs.edit().putString("ime_key_bar_layout", prior).putString("ime_navigation_keys", legacy).putString("ime_key_bar_rows", rows).apply()
         }
     }
 
@@ -78,6 +87,19 @@ class BlukeJourneyTest {
         }
     }
 
+    // Local emulator snapshots of public settings screens only. No device list or diagnostic logs.
+    private fun captureSettings(name: String) {
+        if (InstrumentationRegistry.getArguments().getString("inspectSettings") != "true") return
+        ui.waitForIdle()
+        android.os.SystemClock.sleep(600)
+        val bitmap = checkNotNull(InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot())
+        try {
+            app.openFileOutput("review-$name.png", Context.MODE_PRIVATE).use {
+                check(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+            }
+        } finally { bitmap.recycle() }
+    }
+
     @Test fun settingsSurviveActivityRecreation() {
         val screens = listOf(
             SettingsActivity::class.java to R.string.ui_settings,
@@ -100,6 +122,7 @@ class BlukeJourneyTest {
                 await(text(title))
                 scenario.recreate()
                 await(text(title))
+                captureSettings(activity.simpleName)
             }
         }
     }

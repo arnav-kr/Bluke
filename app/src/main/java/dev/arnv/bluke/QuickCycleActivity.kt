@@ -8,7 +8,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.SportsEsports
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -70,7 +70,17 @@ class QuickCycleActivity : BlukeActivity() {
                                         InputMode.MEDIA_PRESENTATION -> R.string.ui_multimedia
                                         InputMode.PHONE_KEYBOARD -> R.string.ui_phone_keyboard
                                     }),
-                                    icon = { Icon(Icons.Default.SportsEsports, null, tint = MaterialTheme.colorScheme.primary) },
+                                    icon = {
+                                        if (mode == InputMode.TOUCHPAD) {
+                                            Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_touchpad), null,
+                                                tint = MaterialTheme.colorScheme.primary)
+                                        } else Icon(when (mode) {
+                                            InputMode.KEYBOARD -> Icons.Default.Keyboard
+                                            InputMode.PHONE_KEYBOARD -> Icons.Default.PhoneAndroid
+                                            InputMode.MEDIA_PRESENTATION -> Icons.Default.PlayCircle
+                                            else -> Icons.Default.SportsEsports
+                                        }, null, tint = MaterialTheme.colorScheme.primary)
+                                    },
                                     action = {
                                         Checkbox(
                                             checked = mode.preferenceKey in selectedModes,

@@ -313,7 +313,7 @@ fun PermissionsPage(isGranted: Boolean, attempts: Int, openSettings: () -> Unit)
         ) {
             // Bluetooth Permission item
             Surface(
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                color = MaterialTheme.colorScheme.surfaceContainer,
                 shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp, bottomStart = 4.dp, bottomEnd = 4.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -331,7 +331,7 @@ fun PermissionsPage(isGranted: Boolean, attempts: Int, openSettings: () -> Unit)
             }
 
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) Surface(
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                color = MaterialTheme.colorScheme.surfaceContainer,
                 shape = RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomStart = 28.dp, bottomEnd = 28.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {

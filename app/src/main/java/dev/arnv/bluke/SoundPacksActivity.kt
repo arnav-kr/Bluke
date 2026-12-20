@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
@@ -28,7 +29,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
@@ -217,26 +217,6 @@ class SoundPacksActivity : BlukeActivity() {
                         )
                     },
                     snackbarHost = { SnackbarHost(snackbarHostState) },
-                    floatingActionButton = {
-                        ExtendedFloatingActionButton(
-                            onClick = {
-                                if (!importing) {
-                                    importer.launch(arrayOf("application/zip", "application/octet-stream"))
-                                }
-                            },
-                            icon = {
-                                if (importing) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(20.dp),
-                                        strokeWidth = 2.dp,
-                                    )
-                                } else {
-                                    Icon(Icons.Default.Add, contentDescription = null)
-                                }
-                            },
-                            text = { Text(if (importing) uiResources.getString(R.string.ui_importing) else uiResources.getString(R.string.ui_import_pack)) },
-                        )
-                    },
                 ) { innerPadding ->
                     Column(
                         modifier = Modifier
@@ -251,6 +231,14 @@ class SoundPacksActivity : BlukeActivity() {
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        androidx.compose.material3.Button(onClick = {
+                            importer.launch(arrayOf("application/zip", "application/octet-stream"))
+                        }, enabled = !importing) {
+                            if (importing) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                            else Icon(Icons.Default.Add, null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(uiResources.getString(if (importing) R.string.ui_importing else R.string.ui_import_pack))
+                        }
                         Text(
                             uiResources.getString(R.string.ui_sound_profiles),
                             style = MaterialTheme.typography.titleSmall,
@@ -297,7 +285,7 @@ class SoundPacksActivity : BlukeActivity() {
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        Spacer(Modifier.height(96.dp))
+                        Spacer(Modifier.height(12.dp))
                     }
                 }
             }
@@ -349,7 +337,7 @@ private fun SoundProfileChoice(
         color = if (selected) {
             MaterialTheme.colorScheme.primaryContainer
         } else {
-            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+            MaterialTheme.colorScheme.surfaceContainer
         },
     ) {
         Row(

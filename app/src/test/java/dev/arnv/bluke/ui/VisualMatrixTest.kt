@@ -63,8 +63,46 @@ class VisualMatrixTest {
         check(navigation.right < actions.left && navigation.top == actions.top)
     }
 
+    @Test fun helpColorPairsAndActionBoundaries() {
+        fun ratio(a: Color, b: Color): Double {
+            val x = a.luminance() + 0.05
+            val y = b.luminance() + 0.05
+            return maxOf(x, y) / minOf(x, y)
+        }
+        var dark by mutableStateOf(false)
+        var scheme: androidx.compose.material3.ColorScheme? = null
+        prefs.edit().putBoolean("dynamic_color", false).putInt("theme_mode", 0).commit()
+        ui.setContent {
+            MyApplicationTheme(darkTheme = dark) {
+                val colors = androidx.compose.material3.MaterialTheme.colorScheme
+                SideEffect { scheme = colors }
+            }
+        }
+        for (night in listOf(false, true)) for (contrast in listOf(false, true)) {
+            ui.runOnIdle {
+                dark = night
+                prefs.edit().putBoolean("high_contrast_mode", contrast).commit()
+            }
+            ui.runOnIdle {
+                with(checkNotNull(scheme)) {
+                    check(ratio(onSurface, surfaceContainer) >= 4.5)
+                    check(ratio(onSurfaceVariant, surfaceContainer) >= 4.5)
+                    check(ratio(onPrimary, primary) >= 4.5)
+                    check(ratio(primary, surfaceContainer) >= 4.5)
+                    check(ratio(onErrorContainer, errorContainer) >= 3)
+                    check(ratio(onPrimaryContainer, primaryContainer) >= 3)
+                    check(ratio(onTertiaryContainer, tertiaryContainer) >= 3)
+                }
+            }
+        }
+    }
+
     @Test fun allAccentsAllowWhiteButtonText() {
-        for (accent in AccentColors) check(1.05f / (accessibleAccent(accent).luminance() + 0.05f) >= 4.5f)
+        for (accent in AccentColors) {
+            val ink = accessibleAccent(accent).luminance() + 0.05f
+            check(1.05f / ink >= 4.5f)
+            check((androidx.compose.material3.lightColorScheme().surfaceContainer.luminance() + 0.05f) / ink >= 4.5f)
+        }
     }
 
     @Test fun shortcutEdgeStates() {
@@ -82,10 +120,10 @@ class VisualMatrixTest {
                                 Surface(shape = androidx.compose.material3.MaterialTheme.shapes.large,
                                     color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer) {
                                     Box(Modifier.padding(vertical = 3.dp)) {
-                                        ShortcutRail(rows, ImeKeyBar.DEFAULT_BLOCK, mapOf(
+                                        ShortcutRail(rows, mapOf(
                                             KeyboardLayouts.MOD_LCTRL to state, KeyboardLayouts.MOD_LALT to state,
                                             KeyboardLayouts.MOD_LSHIFT to state, KeyboardLayouts.MOD_LWIN to state,
-                                        ), selectedRow = -1, selectedKey = 5) { _, _, _ -> }
+                                        ), selectedRow = 1, selectedKey = 3) { _, _, _ -> }
                                     }
                                 }
                             }
@@ -100,7 +138,7 @@ class VisualMatrixTest {
 
     @Test fun fullShortcutEditor() {
         var saved: List<List<String>>? = null
-        ui.setContent { MyApplicationTheme { ShortcutScreen(ImeKeyBar.DEFAULT_ROWS, {}) { rows, _ -> saved = rows } } }
+        ui.setContent { MyApplicationTheme { ShortcutScreen(ImeKeyBar.DEFAULT_ROWS, {}) { rows -> saved = rows } } }
         capture("shortcut-editor")
         ui.onNodeWithTag("phone_keyboard_key_mod_ctrl").activate()
         capture("shortcut-selected")
@@ -110,25 +148,23 @@ class VisualMatrixTest {
         ui.onNodeWithTag("phone_keyboard_key_mod_cmd").performScrollTo().performClick()
         ui.onNodeWithContentDescription(app.getString(R.string.keys_prev)).performClick()
         ui.onNodeWithTag("phone_keyboard_key_up").performClick()
+        ui.onNodeWithTag("key_search").performTextInput("f1")
         ui.onNodeWithTag("pick_f1").performScrollTo().performClick()
         ui.onNodeWithTag("phone_keyboard_key_f1").assertExists()
         ui.onNodeWithTag("save_key_rows_btn").performClick()
-        ui.runOnIdle { check(saved!!.first().takeLast(2) == listOf("mod_cmd", "alt_tab")) }
+        ui.runOnIdle { check(saved!!.first().takeLast(2) == listOf("mod_cmd", "end")) }
     }
 
-    @Test fun appleShortcutRowIsStagedAndSavedOnce() {
+    @Test fun commandShortcutsUseTheSamePicker() {
         var saved: List<List<String>>? = null
-        ui.setContent {
-            MyApplicationTheme {
-                ShortcutScreen(ImeKeyBar.DEFAULT_ROWS, {}) { rows, _ -> saved = rows }
-            }
-        }
-        ui.onNodeWithTag("apple_key_row_btn").performScrollTo().activate()
-        ui.onNodeWithTag("apple_key_row_btn").assertDoesNotExist()
+        ui.setContent { MyApplicationTheme { ShortcutScreen(ImeKeyBar.DEFAULT_ROWS, {}) { saved = it } } }
+        ui.onNodeWithTag("phone_keyboard_key_right").activate()
+        ui.onNodeWithTag("key_search").performTextInput("cmd+")
         capture("apple-keys")
+        ui.onNodeWithTag("pick_cmd_copy").performScrollTo().activate()
         check(saved == null)
         ui.onNodeWithTag("save_key_rows_btn").activate()
-        ui.runOnIdle { check(saved == listOf(ImeKeyBar.APPLE_ROW) + ImeKeyBar.DEFAULT_ROWS) }
+        ui.runOnIdle { check(saved!!.last().last() == "cmd_copy") }
     }
 
     @Test @Config(qualifiers = "en-rUS-w320dp-h640dp-port-mdpi")
@@ -173,7 +209,7 @@ class VisualMatrixTest {
                 }
             }
             ui.onNodeWithText(app.getString(R.string.ime_live)).assertIsDisplayed()
-            val last = ui.onNodeWithTag("phone_keyboard_key_alt_tab").assertIsDisplayed().fetchSemanticsNode()
+            val last = ui.onNodeWithTag("phone_keyboard_key_end").assertIsDisplayed().fetchSemanticsNode()
             check(last.boundsInRoot.width >= 39f)
             capture("large-text-live")
             ui.onNodeWithText(app.getString(R.string.ime_draft)).assertIsDisplayed().activate()
@@ -220,13 +256,20 @@ class VisualMatrixTest {
             ui.onNodeWithTag("phone_keyboard_key_mod_ctrl").activate()
             if (visible || keyboardHeight > 0) ui.onNodeWithText("Show keyboard").assertDoesNotExist()
             else ui.onNodeWithText("Show keyboard").assertIsDisplayed()
+            if (profile == "short-landscape") {
+                val strip = ui.onNodeWithTag("phone_modes").fetchSemanticsNode().boundsInRoot
+                val toolbar = ui.onNodeWithTag("phone_toolbar_navigation").fetchSemanticsNode().boundsInRoot
+                check(strip.top == toolbar.top && strip.bottom == toolbar.bottom)
+            }
             capture("$profile-live")
             ui.onNodeWithText("Draft").activate()
             ui.onNodeWithTag("phone_draft").performTextInput("Meet me at six")
             val field = ui.onNodeWithTag("phone_draft").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
             val modes = ui.onNodeWithTag("phone_modes").fetchSemanticsNode().boundsInRoot
             val height = ui.onRoot().fetchSemanticsNode().boundsInRoot.height
-            check(if (profile == "short-landscape") field.top - modes.bottom == 12f && height - keyboardHeight - field.bottom == 12f
+            val toolbarBounds = ui.onNodeWithTag("phone_toolbar").fetchSemanticsNode().boundsInRoot
+            check(if (profile == "short-landscape") field.top - toolbarBounds.bottom == 12f &&
+                modes.top - toolbarBounds.top == 5f && toolbarBounds.bottom - modes.bottom == 5f && height - keyboardHeight - field.bottom == 12f
                 else modes.top - field.bottom == 12f && height - keyboardHeight - modes.bottom == 8f) {
                 "Unexpected draft margins for $profile: $field / $modes / $height"
             }
@@ -291,6 +334,13 @@ class VisualMatrixTest {
             }
         }
         capture("help-off")
+        ui.onNodeWithText(app.getString(R.string.assist_checks)).activate()
+        capture("help-checks")
+        ui.onNodeWithText(app.getString(R.string.assist_checks)).activate()
+        ui.onNodeWithText(app.getString(R.string.ui_connect_a_new_host)).performScrollTo().activate()
+        capture("help-topic")
+        ui.onNodeWithText(app.getString(R.string.ui_connect_a_new_host)).activate()
+        ui.onNodeWithText(app.getString(R.string.ui_bt_settings)).performScrollTo()
         ui.onNodeWithText(app.getString(R.string.ui_bt_settings)).activate()
         ui.runOnIdle {
             check(action == Fix.RADIO)
@@ -300,6 +350,7 @@ class VisualMatrixTest {
         capture("help-dropped")
         ui.onNodeWithText(app.getString(R.string.assist_next)).performScrollTo().activate()
         ui.onNodeWithText(app.getString(R.string.ui_scan_in_bluke_and_tap_the_host_name)).assertExists()
+        capture("help-second-step")
         ui.runOnIdle { state = state.copy(hidLifecycleState = HidLifecycleState.Error(HidFailure.BINDING_TIMEOUT)) }
         ui.onNodeWithText(app.getString(R.string.ui_restart_hid_service)).activate()
         ui.runOnIdle { check(action == Fix.RESTART) }
@@ -318,14 +369,15 @@ class VisualMatrixTest {
             }
             ui.onNodeWithTag("phone_keyboard_key_mod_ctrl").activate()
             assertPhoneControls()
+            ui.onNodeWithText(app.getString(R.string.ime_once)).assertExists()
             capture("ime-ctrl-once")
             ui.onNodeWithTag("phone_keyboard_key_mod_ctrl").activate()
             capture("ime-ctrl-lock")
             ui.onNodeWithTag("phone_keyboard_key_mod_ctrl").activate()
-            for (key in listOf("backspace", "home", "up", "end", "enter", "left", "down", "right"))
+            for (key in listOf("super", "backspace", "home", "up", "end", "enter", "left", "down", "right"))
                 ui.onNodeWithTag("phone_keyboard_key_$key").assertIsDisplayed().activate()
             ui.mainClock.advanceTimeBy(500)
-            ui.runOnIdle { check(sent == listOf(42, 74, 82, 77, 40, 80, 81, 79)) }
+            ui.runOnIdle { check(sent == listOf(227, 42, 74, 82, 77, 40, 80, 81, 79)) }
             capture("ime-arrow-echo")
         } finally { sound.release() }
     }

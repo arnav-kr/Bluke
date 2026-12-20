@@ -160,7 +160,7 @@ object ImeKeyBar {
 
         // Host shortcuts. Sent to the computer, not to this phone.
         // A bare Super tap opens the launcher on most desktops; the latching Super is in Modifiers.
-        KeyDef("super", "Launcher", CAT_SHORTCUTS, Action.Key(KeyboardLayouts.MOD_LWIN)),
+        KeyDef("super", "Super", CAT_SHORTCUTS, Action.Key(KeyboardLayouts.MOD_LWIN)),
         combo("nav_back", "Back", ALT, KeyboardLayouts.KEY_LEFT),
         combo("nav_fwd", "Fwd", ALT, KeyboardLayouts.KEY_RIGHT),
         combo("alt_tab", "Alt+Tab", ALT, KeyboardLayouts.KEY_TAB),
@@ -204,33 +204,16 @@ object ImeKeyBar {
     /** Categories in catalog order, for grouping the picker. */
     val CATEGORIES: List<String> = CATALOG.map { it.category }.distinct()
 
-    /**
-     * Starting layout: Esc, Tab and the modifiers, then the navigation keys a phone keyboard lacks.
-     *
-     * The arrows are not here: they always sit beside these rows as their own block (see
-     * [ARROW_CLUSTER]). Symbols are left out too - the phone keyboard already has them - but stay in
-     * the catalog for anyone who wants them a tap away.
-     */
-    val DEFAULT_ROWS: List<List<String>> = listOf(
-        listOf("esc", "tab", "mod_ctrl", "mod_alt", "mod_shift", "mod_super", "alt_tab"),
-        listOf("copy", "paste", "del", "backspace"),
-        listOf("pgup", "pgdn", "undo", "enter"),
+    // Arrows are ordinary slots. Keeping both rows equal gives an inverted T by default.
+    val DEFAULT_ROWS = listOf(
+        listOf("esc", "tab", "mod_ctrl", "mod_alt", "home", "up", "end"),
+        listOf("super", "mod_shift", "backspace", "enter", "left", "down", "right"),
     )
-
-    /** The arrow keys, drawn as a fixed inverted-T block next to the configurable rows. */
-    val ARROW_CLUSTER: List<KeyDef> = listOf("up", "left", "down", "right").map { BY_ID.getValue(it) }
-
-    const val MAX_ROWS = 6
+    const val MAX_ROWS = 8
     const val MAX_KEYS_PER_ROW = 10
-
-    internal const val BLOCK_KEY = "ime_navigation_keys"
-    val DEFAULT_BLOCK = listOf("home", "up", "end", "left", "down", "right")
-    fun block(prefs: SharedPreferences): List<String> =
-        prefs.getString(BLOCK_KEY, null)?.split(",")?.takeIf { ids ->
-            ids.size == 6 && ids.all { it in BY_ID }
-        } ?: DEFAULT_BLOCK
-
-    internal const val PREF_KEY = "ime_key_bar_rows"
+    private const val LEGACY_BLOCK = "ime_navigation_keys"
+    private val legacyNavigation = listOf("home", "up", "end", "left", "down", "right")
+    internal const val PREF_KEY = "ime_key_bar_layout"
 
     // Rows are ordered, so a StringSet will not do. Neither delimiter can occur in a key id.
     private const val ROW_SEPARATOR = "|"
@@ -264,14 +247,26 @@ object ImeKeyBar {
         return rows.ifEmpty { DEFAULT_ROWS }
     }
 
-    fun load(prefs: SharedPreferences): List<List<String>> =
-        deserialize(prefs.getString(PREF_KEY, null))
+    fun load(prefs: SharedPreferences): List<List<String>> {
+        prefs.getString(PREF_KEY, null)?.let { return deserialize(it) }
+        return migrate(prefs.getString("ime_key_bar_rows", null), prefs.getString(LEGACY_BLOCK, null))
+    }
 
-    fun save(prefs: SharedPreferences, rows: List<List<String>>, block: List<String> = block(prefs)) {
-        prefs.edit {
-            putString(PREF_KEY, serialize(rows))
-            putString(BLOCK_KEY, block.joinToString(","))
-        }
+    internal fun migrate(oldRows: String?, oldBlock: String?): List<List<String>> {
+        if (oldRows == null && oldBlock == null) return DEFAULT_ROWS
+        val navigation = oldBlock?.split(",")?.takeIf { it.size == 6 && it.all(BY_ID::containsKey) }
+            ?: legacyNavigation
+        val rows = if (oldRows.isNullOrBlank()) DEFAULT_ROWS.map { it.dropLast(3) } else deserialize(oldRows)
+        val tail = rows.takeLast(2)
+        val pairs = navigation.chunked(3)
+        val joined = pairs.mapIndexed { index, arrows -> (tail.getOrNull(index).orEmpty() + arrows).distinct() }
+        // Retain full legacy rows, even if the navigation keys need their own rows.
+        return if (joined.all { it.size <= MAX_KEYS_PER_ROW }) rows.dropLast(2) + joined
+            else rows + pairs
+    }
+
+    fun save(prefs: SharedPreferences, rows: List<List<String>>) {
+        prefs.edit { putString(PREF_KEY, serialize(rows)) }
     }
 
     /** Resolves stored ids to definitions, skipping ids this build does not know. */

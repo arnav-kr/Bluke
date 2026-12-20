@@ -64,7 +64,7 @@ class KeyboardSettingsActivity : BlukeActivity() {
         val preferences = getSharedPreferences("app_prefs", MODE_PRIVATE)
         setContent {
             val uiResources = androidx.compose.ui.platform.LocalResources.current
-            MyApplicationTheme {
+            MyApplicationTheme(forceDark = intent.getBooleanExtra("phone_keyboard", false)) {
                 var keySensitivity by remember { mutableFloatStateOf(preferences.getFloat("key_sensitivity", 6f)) }
                 var modifiers by remember { androidx.compose.runtime.mutableIntStateOf(dev.arnv.bluke.ui.ModifierMode.read(preferences).ordinal) }
                 var shortcut by remember { androidx.compose.runtime.mutableIntStateOf(preferences.getInt("space_mode", 0)) }
@@ -85,8 +85,8 @@ class KeyboardSettingsActivity : BlukeActivity() {
                 var dialog by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<KeyboardDialog?>(null) }
                 fun closeEditor() { dialog = null }
                 if (dialog == KeyboardDialog.EXTRA_KEYS) {
-                    ShortcutScreen(keyBarRows, ::closeEditor, ImeKeyBar.block(preferences)) { rows, block ->
-                        ImeKeyBar.save(preferences, rows, block)
+                    ShortcutScreen(keyBarRows, ::closeEditor) { rows ->
+                        ImeKeyBar.save(preferences, rows)
                         keyBarRows = ImeKeyBar.load(preferences)
                         closeEditor()
                     }

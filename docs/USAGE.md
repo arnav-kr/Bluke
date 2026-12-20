@@ -98,7 +98,7 @@ A dedicated remote for couch media browsing and presentations.
 - **Presentation Controls:** Start a slideshow (F5), navigate slides (Next/Previous), or exit (Escape), with an integrated mini-touchpad for pointing.
 - **Media Controls:** Play/Pause, Next/Previous track, and Volume Up/Down/Mute.
 - **Adaptive Layout:** Automatically rearranges buttons for easy one-handed thumb use whether holding your phone upright (portrait) or sideways (landscape).
-- **Phone Volume Buttons:** Turn on **Settings → Behavior → Volume buttons control host volume** to use the phone rocker while Multimedia is open. Leave it off to adjust the phone volume.
+- **Phone Volume Buttons:** Turn on **Settings → Behavior → Use volume keys for the other device** to use the phone rocker while Multimedia is open. Leave it off to adjust the phone volume.
 
 ---
 
@@ -128,8 +128,8 @@ Open the phone icon and choose how to type.
 - Drafts stay in memory while the home screen is alive. Closing the activity can lose an unsent draft. Your keyboard may use online services for dictation or predictions.
 
 - **Touchpad** uses the space above the shortcuts. Tap the trackpad icon in Live to move the pointer, click or scroll. On a short landscape screen, enabling it hides the software keyboard to make room. Tap **Show keyboard** to bring it back. Draft never moves the pointer.
-- **Extra keys** are customizable. Tap the gear in Phone Keyboard and choose **Extra keys**. Tap any position in the preview, including the six navigation positions, then choose a replacement. Selecting another key in the same row swaps them. Tap a regular key to add another key to its row. Open the row menu to move or delete the row. You can save up to six rows with ten keys each. Wide rows scroll sideways.
-- **Modifiers** include Ctrl, Alt, Shift and Super. Tap once for the next key only, twice to lock (solid fill with a dot), and a third time to release. Add the Apple row for Command shortcuts. Windows and Command use the same modifier, so both labels can light up at once.
+- **Extra keys** are customizable. Tap the gear in Phone Keyboard and choose **Extra keys**. The default has two rows of seven. Tap any key, including an arrow, then pick a replacement or search by name. Selecting another key in the same row swaps them. Tap a key to add another key to its row. Open the row menu to move or delete the row. You can save up to eight rows with ten keys each. Wide rows scroll sideways.
+- **Modifiers** include Ctrl, Alt, Shift and Super. Tap once for the next key only, twice to lock (solid fill with a dot), and a third time to release. Tap the window icon to send Windows by itself. To hold Windows for a shortcut, add **Super for shortcuts**. On a Mac, Super sends Command.
 - **Live preview** briefly shows recent keystrokes. It does not read back the remote screen.
 - **Clipboard:** The Copy and Paste keys in the lower row use shortcuts on the other device. The clipboard button in the toolbar types out your phone's clipboard on the computer, as does your keyboard app's own paste and the optional *Clipboard* extra key. It is typed rather than pasted, so it works in any field and follows the host keyboard layout; Windows line breaks become a single Enter. A long clip shows how much is left, with *Stop* to drop the rest; leaving the app stops it too.
 - **Sound & vibration:** Toggle both from the toolbar. Sound is off by default because your keyboard app usually clicks already.
@@ -253,7 +253,7 @@ Open the phone icon and choose how to type.
 
 Apple host support is experimental. Pair Bluke from [Bluetooth settings on Mac](https://support.apple.com/en-euro/guide/mac-help/blth1004/27/mac/27) or [the Bluetooth device list on iPhone or iPad](https://support.apple.com/en-ph/111804), then try a short line in a blank note. Bluke uses Android’s Bluetooth HID Device profile. It handles host requests for keyboard, pointer, gamepad and media reports, lock indicators and protocol changes. A host that selects boot protocol gets keyboard and basic mouse input only. If you remove the pairing on the host, pair again before reconnecting. Match the host keyboard layout before sending symbols. Pairing, gamepad mappings, media keys and reconnect behavior still need verification on physical Apple devices.
 
-In Bluke, open **Settings → Keyboard → Phone Keyboard → Extra keys**, choose **Add Mac, iPad or iPhone shortcuts**, then **Save**. This adds a row without replacing your existing keys. Use Cmd+A to select all, Cmd+C to copy and Cmd+V to paste the other device’s clipboard. **Phone clipboard** types the text copied on your phone into the focused app. Check the destination before using it. The other device owns the caret and selection. Moving the caret during a send redirects subsequent characters.
+In Bluke, open **Settings → Keyboard → Phone Keyboard → Extra keys**, tap a slot or **Add row**, search for **Cmd**, pick a shortcut and tap **Save**. Use Cmd+A to select all, Cmd+C to copy and Cmd+V to paste the other device’s clipboard. **Phone clipboard** types the text copied on your phone into the focused app. Check the destination before using it. The other device owns the caret and selection. Moving the caret during a send redirects subsequent characters.
 
 On iPhone, turn on [AssistiveTouch](https://support.apple.com/guide/iphone/use-assistivetouch-iph96b21954/ios) in Settings → Accessibility → Touch for pointer input. See Apple’s [iPad shortcuts](https://support.apple.com/en-euro/102393) and [Mac shortcuts](https://support.apple.com/en-la/102650). Shortcut handling varies by app. Leave the Unicode fallback off on iOS and iPadOS. The macOS hex fallback requires the Unicode Hex Input source on the Mac.
 

@@ -31,13 +31,15 @@ Use an empty note and synthetic text. Record Android build, host OS, keyboard la
 
 ## Local verification on this branch
 
-The local suite covers 365 JVM tests, including rendering tests, and a separate comparison against 176 reference images. The shortcut editor tests cover key replacement, navigation remapping, row editing, 1,024 seeded layout round trips, and selected and locked keys at the edges in both themes. A 320 dp preview at 160% font size checks the last shortcut stays visible.
+The local suite covers 367 JVM tests, including rendering tests, and a separate comparison against 179 reference images. The shortcut editor tests cover key replacement, navigation remapping, row editing, 1,024 seeded layout round trips, and selected and locked keys at the edges in both themes. A 320 dp preview at 160% font size checks the last shortcut stays visible. A migration test covers the former six navigation slots, including six full custom rows. The default now has two rows of seven.
 
 The Android controller test compares all 4,096 combinations of twelve buttons with all sixteen direction masks against the button positions used by the Android 16 emulator’s Generic.kl. This covers report encoding. It does not establish how a particular TV, browser or game interprets a composite Bluetooth device.
 
 Phone previews use 393 × 852 dp and 412 × 915 dp. Expanded windows cover 673 × 841 dp and 1280 × 800 dp. Book and tabletop tests inject hinge bounds. The inset tests cover a tall docked keyboard, short landscape viewport, floating keyboard with zero bottom inset and hidden keyboard. The blank region below the controls represents the reserved inset.
 
 The five Android journeys cover navigation, recreation, keyboard preferences, shortcut remapping, and switching between Live and Draft during a simulated disconnect and retry. On the disposable Android 16 emulator, pass `-e inspectIme true` to PhoneTypingJourneyTest with Gboard enabled to capture Live, Draft, return and offline screens using synthetic text. This is an optional local check. It does not verify dictation, physical folding hardware or a Bluetooth host.
+
+For local UI review, run the settings recreation test with `-e inspectSettings true` on the disposable emulator. It captures the initial viewport of 14 screens after recreation to app-private files. Check both system bar themes, long labels, touch targets, selected states and icon contrast. The Help tests check text against its surface, icon pairs, and the filled action against its surroundings. They do not cover every wallpaper palette.
 
 Android lint reports one version notice for the Compose compiler plugin. Kotlin 2.2.10 stays aligned with the bundled Kotlin Gradle plugin.
 

@@ -693,7 +693,7 @@ fun HomeScreen(
                             InputMode.PHONE_KEYBOARD.id -> {
                                 fun configuration() = Triple(sharedPrefs.getString(HOST_LAYOUT_PREFERENCE, null),
                                     sharedPrefs.getString(UNICODE_ENTRY_MODE_PREFERENCE, null),
-                                    sharedPrefs.getString(ImeKeyBar.PREF_KEY, null) to ImeKeyBar.block(sharedPrefs))
+                                    sharedPrefs.getString(ImeKeyBar.PREF_KEY, null))
                                 var config by remember { mutableStateOf(configuration()) }
                                 androidx.lifecycle.compose.LifecycleResumeEffect(sharedPrefs) {
                                     config = configuration()

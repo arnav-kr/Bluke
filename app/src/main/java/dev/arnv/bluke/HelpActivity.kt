@@ -3,6 +3,9 @@ package dev.arnv.bluke
 import androidx.compose.ui.res.stringResource
 import android.os.Bundle
 import androidx.activity.compose.setContent
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.draw.rotate
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -10,6 +13,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.FactCheck
 import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.BluetoothConnected
 import androidx.compose.material.icons.filled.ErrorOutline
@@ -111,7 +116,7 @@ private val topics = listOf(
 fun StepSection(icon: ImageVector, title: String, steps: List<String>, isWarning: Boolean = false) {
     Surface(
         shape = MaterialTheme.shapes.large,
-        color = if (isWarning) MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f) else MaterialTheme.colorScheme.surfaceVariant,
+        color = if (isWarning) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainer,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -149,14 +154,14 @@ fun StepSection(icon: ImageVector, title: String, steps: List<String>, isWarning
                                 .padding(top = 2.dp)
                                 .size(20.dp)
                                 .clip(CircleShape)
-                                .background(if (isWarning) MaterialTheme.colorScheme.error.copy(alpha = 0.2f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)),
+                                .background(if (isWarning) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primaryContainer),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = "${index + 1}",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
-                                color = if (isWarning) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                                color = if (isWarning) MaterialTheme.colorScheme.onError else MaterialTheme.colorScheme.onPrimaryContainer
                             )
                         }
                         Spacer(modifier = Modifier.width(12.dp))
@@ -173,7 +178,7 @@ fun StepSection(icon: ImageVector, title: String, steps: List<String>, isWarning
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun HelpContent(state: HomeUiState, access: Boolean, onBack: () -> Unit, origin: String? = null, act: (Fix) -> Unit) {
     var host by rememberSaveable { mutableStateOf(HostSystem.OTHER) }
@@ -208,14 +213,76 @@ internal fun HelpContent(state: HomeUiState, access: Boolean, onBack: () -> Unit
     }) { insets ->
         Column(Modifier.fillMaxSize().padding(insets).verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Card(shape = MaterialTheme.shapes.extraLarge,
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
-                Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Icon(if (connected) Icons.Default.BluetoothConnected else Icons.Default.Bluetooth, null)
-                        Text(stringResource(R.string.assist_checks), style = MaterialTheme.typography.titleLarge)
+            val palette = MaterialTheme.colorScheme
+            val motion = MaterialTheme.motionScheme
+            val hasProblem = session.phase in listOf(SessionPhase.FAILED, SessionPhase.BLOCKED, SessionPhase.RECOVER)
+            val accent = when {
+                connected -> palette.tertiaryContainer
+                hasProblem -> palette.errorContainer
+                else -> palette.primaryContainer
+            }
+            val showAction = index == 0 && plan.action != Fix.RETURN
+            Card(shape = MaterialTheme.shapes.extraLarge, colors = CardDefaults.cardColors(
+                containerColor = palette.surfaceContainer, contentColor = palette.onSurface)) {
+                Column(Modifier.fillMaxWidth().animateContentSize(motion.defaultSpatialSpec()).padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Surface(shape = CircleShape, color = accent, modifier = Modifier.size(44.dp)) {
+                            Icon(when {
+                            connected -> Icons.Default.BluetoothConnected
+                            state.bluetoothState == BluetoothState.BluetoothOff -> Icons.Default.BluetoothDisabled
+                            !permission -> Icons.Default.Lock
+                            hasProblem -> Icons.Default.ErrorOutline
+                            else -> Icons.Default.Bluetooth
+                        }, null, Modifier.padding(10.dp))
+                        }
+                        Text(stringResource(plan.message), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                            style = MaterialTheme.typography.titleLarge)
                     }
-                    Text(stringResource(plan.message), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                    if (plan.action == Fix.RETURN && state.bluetoothState != BluetoothState.Unsupported) {
+                        TextButton(onClick = { picking = true }) {
+                            Icon(Icons.Default.Devices, null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(host.label.ifEmpty { stringResource(R.string.assist_pick) })
+                            Icon(Icons.Default.ArrowDropDown, null)
+                        }
+                    }
+                    Text(stringResource(plan.steps[index]), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        style = MaterialTheme.typography.bodyLarge)
+                    if (showAction) Button(onClick = {
+                        if (plan.action == Fix.RESTART || plan.action == Fix.CHECK) advance(index + 1)
+                        act(plan.action)
+                    }) { Text(stringResource(when (plan.action) {
+                        Fix.RESTART -> R.string.ui_restart_hid_service
+                        Fix.CHECK -> R.string.assist_retry
+                        Fix.RADIO -> R.string.ui_bt_settings
+                        else -> R.string.ui_open_settings
+                    })) }
+                    val fraction by animateFloatAsState((index + 1f) / plan.steps.size, motion.defaultEffectsSpec(), label = "Help progress")
+                    LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth(),
+                        color = palette.primary, trackColor = palette.surfaceContainerHighest)
+                    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                        itemVerticalAlignment = Alignment.CenterVertically) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (index > 0) IconButton(onClick = { advance(index - 1) }) {
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.assist_back))
+                            }
+                            Text(stringResource(R.string.assist_step, index + 1, plan.steps.size), style = MaterialTheme.typography.labelLarge)
+                        }
+                        val next = { advance((index + 1) % plan.steps.size) }
+                        val nextLabel: @Composable RowScope.() -> Unit = {
+                            Text(stringResource(if (index == plan.steps.lastIndex) R.string.assist_again else R.string.assist_next))
+                            Spacer(Modifier.width(8.dp))
+                            Icon(if (index == plan.steps.lastIndex) Icons.Default.Refresh else Icons.AutoMirrored.Filled.ArrowForward,
+                                null, Modifier.size(18.dp))
+                        }
+                        if (showAction) TextButton(onClick = next, content = nextLabel)
+                        else Button(onClick = next, content = nextLabel)
+                    }
+                }
+            }
+            var details by rememberSaveable { mutableStateOf(false) }
+            HelpDisclosure(R.string.assist_checks, Icons.AutoMirrored.Filled.FactCheck, details, { details = !details }) {
                     listOf(R.string.assist_access to permission, R.string.ui_bluetooth to (permission && radio),
                         R.string.assist_service to (radio && permission && state.registered && session.phase != SessionPhase.RECOVER),
                         R.string.assist_host to connected).forEachIndexed { i, (name, ok) ->
@@ -237,59 +304,52 @@ internal fun HelpContent(state: HomeUiState, access: Boolean, onBack: () -> Unit
                             }
                         }
                     }
-                    if (plan.action != Fix.RETURN) Button(onClick = {
-                        if (plan.action == Fix.RESTART || plan.action == Fix.CHECK) advance(index + 1)
-                        act(plan.action)
-                    }) { Text(stringResource(when (plan.action) {
-                        Fix.RESTART -> R.string.ui_restart_hid_service
-                        Fix.CHECK -> R.string.assist_retry
-                        Fix.RADIO -> R.string.ui_bt_settings
-                        else -> R.string.ui_open_settings
-                    })) }
-                }
             }
-            if (plan.action == Fix.RETURN && state.bluetoothState != BluetoothState.Unsupported) {
-                OutlinedButton(onClick = { picking = true }, modifier = Modifier.fillMaxWidth()) {
-                    Icon(Icons.Default.Devices, null)
-                    Spacer(Modifier.width(10.dp))
-                    Text(host.label.ifEmpty { stringResource(R.string.assist_pick) }, Modifier.weight(1f))
-                    Icon(Icons.Default.ArrowDropDown, null)
-                }
-            }
-            Card(shape = MaterialTheme.shapes.large) {
-                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(stringResource(R.string.assist_step, index + 1, plan.steps.size),
-                        style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                    LinearProgressIndicator(progress = { (index + 1f) / plan.steps.size }, modifier = Modifier.fillMaxWidth())
-                    Text(stringResource(plan.steps[index]), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (index > 0) IconButton(onClick = { advance(index - 1) }) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.assist_back))
-                        }
-                        Spacer(Modifier.weight(1f))
-                        FilledTonalButton(onClick = { advance((index + 1) % plan.steps.size) }) {
-                            Text(stringResource(if (index == plan.steps.lastIndex) R.string.assist_again else R.string.assist_next))
+            Text(stringResource(R.string.assist_topics), style = MaterialTheme.typography.titleSmall,
+                color = palette.primary, modifier = Modifier.padding(start = 16.dp, top = 8.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                topics.sortedByDescending { it.first == initialTopic }.forEach { (title, steps) ->
+                    val open = expanded == title
+                    val icon = when (title) {
+                        R.string.ui_connect_a_new_host -> Icons.Default.AddLink
+                        R.string.ui_repair_a_stale_pairing -> Icons.Default.Sync
+                        R.string.ui_pairing_was_refused -> Icons.Default.LinkOff
+                        R.string.ui_controller_and_browser_games -> Icons.Default.Gamepad
+                        R.string.ui_phone_keyboard -> Icons.Default.Keyboard
+                        else -> Icons.Default.Info
+                    }
+                    HelpDisclosure(title, icon, open, { expanded = if (open) 0 else title }) {
+                        steps.forEachIndexed { i, step ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Text((i + 1).toString(), color = palette.primary, style = MaterialTheme.typography.labelLarge)
+                                Text(stringResource(step), style = MaterialTheme.typography.bodyMedium)
+                            }
                         }
                     }
                 }
             }
-            Text(stringResource(R.string.assist_topics), style = MaterialTheme.typography.titleMedium)
-            topics.sortedByDescending { it.first == initialTopic }.forEach { (title, steps) ->
-                val open = expanded == title
-                Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
-                    Column {
-                        Row(Modifier.fillMaxWidth().clickable { expanded = if (open) 0 else title }.padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically) {
-                            Text(stringResource(title), Modifier.weight(1f))
-                            Icon(if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null)
-                        }
-                        if (open) steps.forEachIndexed { i, step ->
-                            Text("${i + 1}. " + stringResource(step), Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
-                                style = MaterialTheme.typography.bodyMedium)
-                        }
-                    }
-                }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun HelpDisclosure(title: Int, icon: ImageVector, open: Boolean, toggle: () -> Unit,
+    body: @Composable ColumnScope.() -> Unit) {
+    val motion = MaterialTheme.motionScheme
+    val angle by animateFloatAsState(if (open) 180f else 0f, motion.fastSpatialSpec(), label = "Disclosure")
+    val state = stringResource(if (open) R.string.assist_expanded else R.string.assist_collapsed)
+    Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
+        Column(Modifier.fillMaxWidth().animateContentSize(motion.defaultSpatialSpec())) {
+            Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = toggle)
+                .semantics { stateDescription = state }.padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Icon(icon, null, tint = MaterialTheme.colorScheme.primary)
+                Text(stringResource(title), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                Icon(Icons.Default.ExpandMore, null, Modifier.rotate(angle))
             }
+            if (open) Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp), content = body)
         }
     }
 }

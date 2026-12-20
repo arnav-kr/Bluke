@@ -26,9 +26,9 @@ fun SettingsCardGroup(
         if (title != null) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(start = 16.dp, bottom = 8.dp, top = 24.dp)
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(start = 16.dp, bottom = 8.dp, top = 8.dp)
             )
         }
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -42,16 +42,16 @@ fun SettingsCardGroup(
                         bottomStart = bottomRadius,
                         bottomEnd = bottomRadius
                     ),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     val modifier = if (item.onClick != null) {
                         Modifier.clickable { item.onClick.invoke() }
                     } else Modifier
                     
-                    val paddingVertical = if (item.subtitle == null && item.icon == null) 12.dp else 20.dp
+                    val paddingVertical = if (item.subtitle == null) 8.dp else 12.dp
                     Row(
-                        modifier = modifier.padding(horizontal = 24.dp, vertical = paddingVertical),
+                        modifier = modifier.heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = paddingVertical),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         if (item.icon != null) {
@@ -95,9 +95,9 @@ fun SettingsGroup(
         if (title != null) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(start = 32.dp, bottom = 8.dp, top = 24.dp)
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(start = 32.dp, bottom = 8.dp, top = 8.dp)
             )
         }
         Surface(
@@ -105,7 +105,7 @@ fun SettingsGroup(
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp),
             shape = RoundedCornerShape(28.dp),
-            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+            color = MaterialTheme.colorScheme.surfaceContainer
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
@@ -127,7 +127,7 @@ fun SettingsItem(
         modifier = Modifier
             .fillMaxWidth()
             .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
-            .padding(horizontal = 24.dp, vertical = 16.dp),
+            .heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (icon != null) {

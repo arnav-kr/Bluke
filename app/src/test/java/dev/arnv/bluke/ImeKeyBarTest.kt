@@ -13,6 +13,17 @@ import org.junit.Test
  * comes back shorter than it went in) and unusable keys reaching the renderer.
  */
 class ImeKeyBarTest {
+    @Test fun legacyArrowEditsAreOrdinarySlotsWithoutLosingFullRows() {
+        assertEquals(listOf(7, 7), ImeKeyBar.migrate(null, null).map { it.size })
+        val rows = ImeKeyBar.migrate("tab|enter", "home,f2,end,left,down,right")
+        assertEquals(listOf("tab", "home", "f2", "end"), rows.first())
+        assertEquals(listOf("enter", "left", "down", "right"), rows.last())
+        val full = List(6) { (1..10).map { "f$it" } }
+        val migrated = ImeKeyBar.migrate(ImeKeyBar.serialize(full), null)
+        assertEquals(8, migrated.size)
+        assertEquals(migrated, ImeKeyBar.deserialize(ImeKeyBar.serialize(migrated)))
+    }
+
     @Test fun seededLayoutRoundTrips() {
         val random = kotlin.random.Random(7103)
         val ids = ImeKeyBar.CATALOG.map { it.id }

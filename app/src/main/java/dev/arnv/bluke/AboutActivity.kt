@@ -159,16 +159,15 @@ class AboutActivity : BlukeActivity() {
                                 ) {
                                     Icon(
                                         painter = painterResource(id = R.drawable.ic_github),
-                                        contentDescription = uiResources.getString(R.string.ui_github_repository),
+                                        contentDescription = null,
                                         modifier = Modifier.size(18.dp),
                                         tint = MaterialTheme.colorScheme.onPrimaryContainer
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
-                                        text = "GitHub",
+                                        text = uiResources.getString(R.string.ui_github_repository),
                                         fontWeight = FontWeight.Bold,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontSize = 14.sp
+                                        style = MaterialTheme.typography.labelLarge
                                     )
                                 }
                             }
@@ -197,8 +196,7 @@ class AboutActivity : BlukeActivity() {
                                     Text(
                                         text = uiResources.getString(R.string.ui_email),
                                         fontWeight = FontWeight.Bold,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontSize = 14.sp
+                                        style = MaterialTheme.typography.labelLarge
                                     )
                                 }
                             }

@@ -47,7 +47,6 @@ class ControllerSettingsActivity : BlukeActivity() {
                 var dpadMode by remember {
                     mutableStateOf(GamepadDpadOutputMode.fromPreference(preferences.getString(GAMEPAD_DPAD_MODE_PREFERENCE, null)))
                 }
-                var showDialog by remember { mutableStateOf(false) }
                 val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
                 Scaffold(
                     modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -67,31 +66,22 @@ class ControllerSettingsActivity : BlukeActivity() {
                     ) {
                         Spacer(Modifier.height(8.dp))
                         SettingsCardGroup(
-                            title = uiResources.getString(R.string.ui_behaviour),
-                            items = listOf(
+                            title = stringResource(R.string.ui_controller_compatibility),
+                            items = GamepadDpadOutputMode.entries.map { mode ->
                                 SettingsItemData(
-                                    title = uiResources.getString(R.string.ui_controller_compatibility),
-                                    subtitle = uiResources.getString(dpadMode.descriptionResource),
-                                    icon = { Icon(Icons.Default.Gamepad, null, tint = MaterialTheme.colorScheme.primary) },
-                                    onClick = { showDialog = true },
-                                ),
-                            ),
+                                    title = stringResource(mode.labelResource),
+                                    subtitle = stringResource(mode.descriptionResource),
+                                    action = { androidx.compose.material3.RadioButton(selected = mode == dpadMode, onClick = null) },
+                                    onClick = {
+                                        dpadMode = mode
+                                        preferences.edit { putString(GAMEPAD_DPAD_MODE_PREFERENCE, mode.preferenceValue) }
+                                    },
+                                )
+                            },
                         )
+                        Text(stringResource(R.string.help_mixed_gamepad), Modifier.padding(horizontal = 32.dp),
+                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                }
-                if (showDialog) {
-                    ChoiceDialog(
-                        title = uiResources.getString(R.string.ui_controller_compatibility),
-                        explanation = uiResources.getString(R.string.ui_use_native_for_windows_linux_games_android_for_games_on_android_or_web_w),
-                        choices = GamepadDpadOutputMode.entries.map { uiResources.getString(it.labelResource) },
-                        selectedIndex = dpadMode.ordinal,
-                        onSelect = { index ->
-                            dpadMode = GamepadDpadOutputMode.entries[index]
-                            preferences.edit { putString(GAMEPAD_DPAD_MODE_PREFERENCE, dpadMode.preferenceValue) }
-                            showDialog = false
-                        },
-                        onDismiss = { showDialog = false },
-                    )
                 }
             }
         }
