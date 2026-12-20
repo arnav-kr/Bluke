@@ -617,4 +617,9 @@
     <string name="clear_settings_search">Clear search</string>
     <string name="no_settings_found">No matching settings</string>
     <string name="cycle_summary">Choose modes for the toolbar</string>
+    <string name="sound_preview">Preview %1$s</string>
+    <string name="stop_sound_preview">Stop previewing %1$s</string>
+    <string name="sound_preview_failed">Could not play this sound</string>
+    <string name="preview_in">Enlarge keyboard</string>
+    <string name="preview_out">Fit keyboard</string>
 </resources>

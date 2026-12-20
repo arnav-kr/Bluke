@@ -141,6 +141,7 @@ fun KeyCap(
                     Text(
                         text = shiftedLegend,
                         fontSize = shiftFontSize,
+                        lineHeight = shiftFontSize,
                         color = ink,
                         fontWeight = FontWeight.Bold,
                         fontFamily = FontFamily.SansSerif,
@@ -154,6 +155,7 @@ fun KeyCap(
                     Text(
                         text = legend,
                         fontSize = mainFontSize,
+                        lineHeight = mainFontSize,
                         color = ink,
                         fontWeight = FontWeight.Bold,
                         fontFamily = FontFamily.SansSerif,
@@ -170,6 +172,7 @@ fun KeyCap(
                 Text(
                     text = legend,
                     fontSize = mainFontSize,
+                    lineHeight = mainFontSize,
                     color = ink,
                     fontWeight = FontWeight.Bold,
                     fontFamily = FontFamily.SansSerif,

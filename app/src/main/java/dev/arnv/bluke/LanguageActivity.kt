@@ -43,8 +43,9 @@ private fun languageTitle(language: AppLanguage): String =
 @Composable
 internal fun LanguageSettingsScreen(onBack: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    val selection = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(LanguagePreferences.get()) }
+    val selection = androidx.compose.runtime.remember(androidx.compose.ui.platform.LocalConfiguration.current) { androidx.compose.runtime.mutableStateOf(LanguagePreferences.get()) }
     fun choose(language: AppLanguage) {
+        if (selection.value == language) return
         selection.value = language
         context.getSharedPreferences("app_prefs", android.content.Context.MODE_PRIVATE)
             .edit { remove("app_language") }
@@ -56,7 +57,10 @@ internal fun LanguageSettingsScreen(onBack: () -> Unit) {
         topBar = {
             androidx.compose.material3.LargeFlexibleTopAppBar(
                 scrollBehavior = behavior,
-                title = { Text(stringResource(R.string.ui_language)) },
+                title = {
+                    androidx.compose.animation.AnimatedContent(stringResource(R.string.ui_language),
+                        label = "Language title") { Text(it) }
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.ui_back))

@@ -149,9 +149,10 @@ private fun String.searchKey() = java.text.Normalizer.normalize(lowercase(), jav
 @Composable
 internal fun SettingsHome(developer: Boolean, back: () -> Unit, dynamic: Boolean = false, open: (SettingLink) -> Unit) {
     val resources = LocalResources.current
+    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales.toLanguageTags()
     val language = LanguagePreferences.get().nativeName
     val sections = remember(developer) { settingsSections(developer) }
-    val groups = remember(sections, language, resources, open) {
+    val groups = remember(sections, locale, language, resources, open) {
         sections.map { (section, links) ->
             resources.getString(section) to links.map { link ->
                 val subtitle = if (link.title == R.string.ui_language && language != null) language
@@ -210,7 +211,7 @@ internal fun SettingsHome(developer: Boolean, back: () -> Unit, dynamic: Boolean
         }
     }
     ExpandedFullScreenSearchBar(state = search, inputField = input) {
-        val entries = remember(resources, sections, developer, dynamic, open) {
+        val entries = remember(resources, locale, sections, developer, dynamic, open) {
             (sections.flatMap { it.second } + searchableChildren(developer, dynamic)).map { link ->
                 val title = resources.getString(link.title)
                 val subtitle = resources.getString(link.summary)

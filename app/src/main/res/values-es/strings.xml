@@ -622,4 +622,9 @@
     <string name="clear_settings_search">Borrar búsqueda</string>
     <string name="no_settings_found">No hay ajustes coincidentes</string>
     <string name="cycle_summary">Elige los modos de la barra</string>
+    <string name="sound_preview">Escuchar %1$s</string>
+    <string name="stop_sound_preview">Detener la vista previa de %1$s</string>
+    <string name="sound_preview_failed">No se pudo reproducir el sonido</string>
+    <string name="preview_in">Ampliar teclado</string>
+    <string name="preview_out">Ajustar teclado</string>
 </resources>

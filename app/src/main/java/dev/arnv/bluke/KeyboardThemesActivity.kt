@@ -36,6 +36,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.ZoomIn
+import androidx.compose.material.icons.filled.ZoomOut
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
@@ -534,35 +539,37 @@ private fun KeyboardThemeEditor(
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            androidx.compose.material3.TextField(
-                shape = MaterialTheme.shapes.large,
+            val focus = androidx.compose.ui.platform.LocalFocusManager.current
+            androidx.compose.material3.OutlinedTextField(
+                shape = MaterialTheme.shapes.medium,
                 value = name,
                 onValueChange = { name = it.take(40) },
                 label = { Text(stringResource(R.string.ui_theme_name)) },
                 singleLine = true,
+                isError = name.isBlank(),
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                    imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { focus.clearFocus() }),
                 modifier = Modifier.fillMaxWidth(),
             )
+            var enlarged by remember { mutableStateOf(false) }
             ThemeEditorSection(
                 title = uiResources.getString(R.string.ui_live_preview),
                 supportingText = uiResources.getString(R.string.ui_pick_a_geometry_to_preview_this_does_not_change_the_layout_saved_on_the_),
             ) {
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    KeyboardGeometry.entries.forEach { geometry ->
-                        FilterChip(
-                            border = null,
-                            colors = chipColors,
-                            selected = previewGeometry == geometry,
-                            onClick = {
-                                previewGeometry = geometry
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) {
+                        EditorMenu(KeyboardGeometry.entries, previewGeometry, { stringResource(it.labelRes) }) {
+                            if (it != previewGeometry) {
+                                previewGeometry = it
                                 selectedKey = null
                                 if (target == ThemeEditTarget.KEY) target = ThemeEditTarget.ALPHA
-                            },
-                            label = { Text(androidx.compose.ui.res.stringResource(geometry.labelRes)) },
-                        )
+                            }
+                        }
+                    }
+                    IconButton(onClick = { enlarged = !enlarged }) {
+                        Icon(if (enlarged) Icons.Default.ZoomOut else Icons.Default.ZoomIn,
+                            stringResource(if (enlarged) R.string.preview_out else R.string.preview_in))
                     }
                 }
                 Surface(
@@ -570,27 +577,27 @@ private fun KeyboardThemeEditor(
                     shape = MaterialTheme.shapes.large,
                     color = MaterialTheme.colorScheme.surface,
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(180.dp)
-                            .padding(8.dp),
-                    ) {
-                        KeyboardView(
-                            geometry = previewGeometry,
-                            theme = previewTheme,
-                            characterLayout = KeyboardCharacterLayout.US_QWERTY,
-                            activePressedKeys = emptyList(),
-                            isCapsLockActive = false,
-                            isNumLockActive = false,
-                            isScrollLockActive = false,
-                            selectedStyleId = selectedKey?.styleId,
-                            onKeySelected = { key ->
-                                selectedKey = key
-                                target = ThemeEditTarget.KEY
-                            },
-                            onKeyPressChange = { _, _ -> },
-                        )
+                    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().animateContentSize()) {
+                        val width = if (enlarged) maxOf(maxWidth, 780.dp) else maxWidth
+                        val height = if (enlarged) 300.dp else 154.dp
+                        val scroll = rememberScrollState()
+                        Box(Modifier.horizontalScroll(scroll).width(width).height(height)) {
+                            KeyboardView(
+                                geometry = previewGeometry,
+                                theme = previewTheme,
+                                characterLayout = KeyboardCharacterLayout.US_QWERTY,
+                                activePressedKeys = emptyList(),
+                                isCapsLockActive = false,
+                                isNumLockActive = false,
+                                isScrollLockActive = false,
+                                selectedStyleId = selectedKey?.styleId?.takeIf { target == ThemeEditTarget.KEY },
+                                onKeySelected = { key ->
+                                    selectedKey = key
+                                    target = ThemeEditTarget.KEY
+                                },
+                                onKeyPressChange = { _, _ -> },
+                            )
+                        }
                     }
                 }
                 Text(
@@ -604,30 +611,15 @@ private fun KeyboardThemeEditor(
                 title = uiResources.getString(R.string.ui_customize_keys),
                 supportingText = uiResources.getString(R.string.ui_change_the_keyboard_case_background_a_whole_key_group_or_the_selected_ke),
             ) {
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    ThemeEditTarget.entries.forEach { editTarget ->
-                        FilterChip(
-                            border = null,
-                            colors = chipColors,
-                            selected = target == editTarget,
-                            enabled = editTarget != ThemeEditTarget.KEY || selectedKey != null,
-                            onClick = { target = editTarget },
-                            label = {
-                                Text(
-                                    if (editTarget == ThemeEditTarget.KEY && selectedKey != null) {
-                                        uiResources.getString(R.string.ui_key_s, selectedKey?.legend?.ifEmpty { "Space" })
-                                    } else {
-                                        androidx.compose.ui.res.stringResource(editTarget.label)
-                                    },
-                                )
-                            },
-                        )
-                    }
-                }
+                EditorMenu(
+                    ThemeEditTarget.entries.filter { it != ThemeEditTarget.KEY || selectedKey != null },
+                    target,
+                    { part ->
+                        if (part == ThemeEditTarget.KEY) stringResource(R.string.ui_key_s,
+                            selectedKey?.legend?.ifBlank { "Space" }.orEmpty())
+                        else stringResource(part.label)
+                    },
+                ) { target = it }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
                 androidx.compose.runtime.key(target, selectedKey?.styleId) {
@@ -708,7 +700,7 @@ private fun ThemeEditorSection(
         color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
+            modifier = Modifier.animateContentSize().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -720,6 +712,27 @@ private fun ThemeEditorSection(
                 )
             }
             content()
+        }
+    }
+}
+
+@Composable
+private fun <T> EditorMenu(items: List<T>, selected: T, label: @Composable (T) -> String, choose: (T) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    Box {
+        FilledTonalButton(onClick = { focus.clearFocus(); open = true }) {
+            Text(label(selected), Modifier.weight(1f, fill = false))
+            Icon(Icons.Default.ArrowDropDown, null)
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            items.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(label(option)) },
+                    trailingIcon = if (option == selected) ({ Icon(Icons.Default.Check, null) }) else null,
+                    onClick = { open = false; choose(option) },
+                )
+            }
         }
     }
 }

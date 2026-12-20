@@ -12,6 +12,9 @@ import android.view.KeyEvent
 import android.view.OrientationEventListener
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.systemBarsIgnoringVisibility
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -778,22 +781,33 @@ private fun MultimediaUprightBar(
     val uiResources = androidx.compose.ui.platform.LocalResources.current
     val context = LocalContext.current
     val hostStatusDescription = if (isConnected) uiResources.getString(R.string.ui_host_connected) else uiResources.getString(R.string.ui_host_offline)
-    Box(Modifier.width(38.dp).fillMaxHeight().uprightMedia()) {
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val edge = with(density) {
+        maxOf(WindowInsets.displayCutout.getLeft(this, androidx.compose.ui.unit.LayoutDirection.Ltr),
+            WindowInsets.systemBarsIgnoringVisibility.getLeft(this, androidx.compose.ui.unit.LayoutDirection.Ltr)).toDp()
+    }.coerceAtLeast(12.dp)
+    Box(Modifier.padding(start = edge).width(38.dp).fillMaxHeight().uprightMedia()) {
         CompactInputToolbar {
-            ToolbarPill(onClick = onClose) {
-                Icon(Icons.Default.Close, uiResources.getString(R.string.ui_close_multimedia), Modifier.size(ToolbarIconSize), Color.White)
+            Row(horizontalArrangement = Arrangement.spacedBy(ToolbarGap), verticalAlignment = Alignment.CenterVertically) {
+                ToolbarPill(hint = uiResources.getString(R.string.ui_close_multimedia), onClick = onClose) {
+                    Icon(Icons.Default.Close, uiResources.getString(R.string.ui_close_multimedia), Modifier.size(ToolbarIconSize), Color.White)
+                }
+                ToolbarPill(hint = uiResources.getString(R.string.ui_next_input_mode), onClick = onModeChange, onLongClick = {
+                    context.startActivity(Intent(context, QuickCycleActivity::class.java))
+                }) {
+                    Icon(Icons.Default.PlayArrow, uiResources.getString(R.string.ui_switch_input_mode), Modifier.size(ToolbarIconSize), Color.White)
+                }
             }
-            ToolbarPill(onClick = onModeChange, onLongClick = {
-                context.startActivity(Intent(context, QuickCycleActivity::class.java))
-            }) {
-                Icon(Icons.Default.PlayArrow, uiResources.getString(R.string.ui_switch_input_mode), Modifier.size(ToolbarIconSize), Color.White)
+            Row(horizontalArrangement = Arrangement.spacedBy(ToolbarGap), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.padding(horizontal = 4.dp).size(8.dp).clip(CircleShape)
+                    .background(if (isConnected) Color(0xFF39FF14) else Color(0xFFFF9800))
+                    .semantics { contentDescription = hostStatusDescription })
+                ReconnectHostButton(btManager, iconOnly = true)
             }
-            Box(Modifier.padding(horizontal = 4.dp).size(8.dp).clip(CircleShape)
-                .background(if (isConnected) Color(0xFF39FF14) else Color(0xFFFF9800))
-                .semantics { contentDescription = hostStatusDescription })
-            ReconnectHostButton(btManager, iconOnly = true)
-            MediaAdjustments(sensitivity, onSensitivityChange, scrollSensitivity, onScrollSensitivityChange,
-                isVibrationEnabled, onToggleVibration)
+            Row(horizontalArrangement = Arrangement.spacedBy(ToolbarGap), verticalAlignment = Alignment.CenterVertically) {
+                MediaAdjustments(sensitivity, onSensitivityChange, scrollSensitivity, onScrollSensitivityChange,
+                    isVibrationEnabled, onToggleVibration)
+            }
         }
     }
 }
@@ -841,13 +855,12 @@ private fun MultimediaTopBar(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(ToolbarGap),
         ) {
-            ToolbarPill(onClick = onClose) {
+            ToolbarPill(hint = uiResources.getString(R.string.ui_close), onClick = onClose) {
                 Icon(Icons.Default.Close, uiResources.getString(R.string.ui_close), tint = Color.White, modifier = Modifier.size(ToolbarIconSize))
                 Spacer(Modifier.width(4.dp))
                 Text(uiResources.getString(R.string.ui_close), color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }
-            ToolbarPill(
-                onClick = {
+            ToolbarPill(hint = uiResources.getString(R.string.ui_next_input_mode), onClick = {
                     val enabled = sharedPrefs.enabledInputModes()
                     val index = enabled.indexOfFirst { it.id == launchMode }
                     onModeChange(enabled[(index + 1) % enabled.size].id)
@@ -896,17 +909,17 @@ private fun MediaAdjustments(
     onToggleVibration: () -> Unit,
 ) {
     val uiResources = androidx.compose.ui.platform.LocalResources.current
-    ToolbarPill(onClick = onSensitivityChange) {
+    ToolbarPill(hint = uiResources.getString(R.string.ui_pointer_sensitivity_sx, sensitivity.toString()), onClick = onSensitivityChange) {
         Icon(Icons.Default.Speed, uiResources.getString(R.string.ui_pointer_sensitivity_sx, sensitivity.toString()),
             Modifier.size(ToolbarIconSize), Color.White)
         Text("${sensitivity}x", Modifier.padding(start = 4.dp), color = Color.White, fontSize = 11.sp)
     }
-    ToolbarPill(onClick = onScrollSensitivityChange) {
+    ToolbarPill(hint = uiResources.getString(R.string.ui_scroll_sensitivity_sx, scrollSensitivity.toString()), onClick = onScrollSensitivityChange) {
         Icon(Icons.Default.KeyboardArrowUp, uiResources.getString(R.string.ui_scroll_sensitivity_sx, scrollSensitivity.toString()),
             Modifier.size(ToolbarIconSize), Color.White)
         Text("${scrollSensitivity}x", Modifier.padding(start = 4.dp), color = Color.White, fontSize = 11.sp)
     }
-    ToolbarPill(onClick = onToggleVibration) {
+    ToolbarPill(hint = uiResources.getString(if (isVibrationEnabled) R.string.ui_disable_vibration else R.string.ui_enable_vibration), onClick = onToggleVibration) {
         VibrationIcon(isVibrationEnabled, Modifier.size(ToolbarIconSize))
     }
 }

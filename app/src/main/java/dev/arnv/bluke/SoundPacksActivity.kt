@@ -30,7 +30,9 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Stop
+import dev.arnv.bluke.sound.toFolderName
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Checkbox
@@ -92,6 +94,24 @@ class SoundPacksActivity : BlukeActivity() {
                 }
                 val initialPacks = loadedPacks ?: return@MyApplicationTheme
                 var packs by remember { mutableStateOf(initialPacks) }
+                var preview by remember { mutableStateOf<SoundChoice?>(null) }
+                androidx.lifecycle.compose.LifecycleStartEffect(Unit) {
+                    onStopOrDispose { preview = null }
+                }
+                LaunchedEffect(preview) {
+                    val sample = preview ?: return@LaunchedEffect
+                    try {
+                        kotlinx.coroutines.withTimeoutOrNull(3500L) { previewSound(sample) }
+                            ?: error("Sample timed out")
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        android.widget.Toast.makeText(this@SoundPacksActivity,
+                            R.string.sound_preview_failed, android.widget.Toast.LENGTH_SHORT).show()
+                    } finally {
+                        if (preview === sample) preview = null
+                    }
+                }
                 val initialProfileIds = remember {
                     SwitchType.entries.map(::builtInSoundProfileId) + packs.map { customSoundProfileId(it.id) }
                 }
@@ -256,6 +276,8 @@ class SoundPacksActivity : BlukeActivity() {
                             choices.forEachIndexed { index, choice ->
                                 SoundProfileChoice(
                                     title = choice.title,
+                                    playing = preview?.id == choice.id,
+                                    onPreview = { preview = if (preview?.id == choice.id) null else choice },
                                     subtitle = uiResources.getString(choice.subtitle),
                                     selected = selectedProfileId == choice.id,
                                     includedInCycle = choice.id in cycleSelection,
@@ -263,7 +285,7 @@ class SoundPacksActivity : BlukeActivity() {
                                     index = index,
                                     count = choices.size,
                                     onDelete = (choice as? SoundChoice.Imported)?.let {
-                                        { pendingDeletion = it.pack }
+                                        { preview = null; pendingDeletion = it.pack }
                                     },
                                     onSelect = {
                                         val nextCycle = cycleSelection + choice.id
@@ -319,6 +341,8 @@ private sealed interface SoundChoice {
 
 @Composable
 private fun SoundProfileChoice(
+    playing: Boolean,
+    onPreview: () -> Unit,
     title: String,
     subtitle: String,
     selected: Boolean,
@@ -336,7 +360,12 @@ private fun SoundProfileChoice(
         subtitle = subtitle,
         selected = selected,
         onClick = onSelect,
-        icon = { Icon(Icons.Default.GraphicEq, null) },
+        icon = {
+            IconButton(onClick = onPreview) {
+                Icon(if (playing) Icons.Default.Stop else Icons.Default.PlayArrow,
+                    stringResource(if (playing) R.string.stop_sound_preview else R.string.sound_preview, title))
+            }
+        },
         action = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val include = stringResource(R.string.ui_include_in_toolbar_cycle) + ", " + title
@@ -354,4 +383,34 @@ private fun SoundProfileChoice(
             }
         },
     ), index, count)
+}
+
+// A short, isolated audition never changes the keyboard, cycle or mute preference.
+private suspend fun SoundPacksActivity.previewSound(choice: SoundChoice) {
+    val pool = android.media.SoundPool.Builder().setMaxStreams(1)
+        .setAudioAttributes(android.media.AudioAttributes.Builder()
+            .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+            .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build()).build()
+    try {
+        val ready = kotlinx.coroutines.CompletableDeferred<Boolean>()
+        pool.setOnLoadCompleteListener { _, _, status -> ready.complete(status == 0) }
+        val id = withContext(Dispatchers.IO) {
+            when (choice) {
+                is SoundChoice.BuiltIn -> assets.openFd("audio/${choice.switchType.toFolderName()}/press/GENERIC_R0.mp3")
+                    .use { pool.load(it, 1) }
+                is SoundChoice.Imported -> {
+                    val file = choice.pack.defaultPressFiles.firstOrNull()
+                        ?: choice.pack.pressFiles.toSortedMap().values.first { it.isNotEmpty() }.first()
+                    pool.load(file.absolutePath, 1)
+                }
+            }
+        }
+        check(id != 0 && ready.await())
+        repeat(3) {
+            check(pool.play(id, .8f, .8f, 1, 0, 1f) != 0)
+            kotlinx.coroutines.delay(if (it == 2) 420L else 165L)
+        }
+    } finally {
+        pool.release()
+    }
 }

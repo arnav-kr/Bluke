@@ -138,65 +138,69 @@ fun TouchpadView(
                     horizontalArrangement = Arrangement.spacedBy(ToolbarGap)
                 ) {
                     // Exit Button
-                    Row(
-                        modifier = Modifier
-                            .toolbarSurface()
-                            .clickable { onClose() }
-                            .padding(horizontal = ToolbarPillInset)
-                            .testTag("exit_touchpad_btn"),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = uiResources.getString(R.string.ui_exit),
-                            tint = Color.White,
-                            modifier = Modifier.size(ToolbarIconSize)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = uiResources.getString(R.string.ui_close),
-                            color = Color.White,
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Bold
-                        )
+                    ControlHint(uiResources.getString(R.string.ui_close)) {
+                        Row(
+                            modifier = Modifier
+                                .toolbarSurface()
+                                .clickable { onClose() }
+                                .padding(horizontal = ToolbarPillInset)
+                                .testTag("exit_touchpad_btn"),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = uiResources.getString(R.string.ui_exit),
+                                tint = Color.White,
+                                modifier = Modifier.size(ToolbarIconSize)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = uiResources.getString(R.string.ui_close),
+                                color = Color.White,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
 
                     // Rotating Mode Switcher (cycles active connection modes)
-                    Row(
-                        modifier = Modifier
-                            .toolbarSurface()
-                            .combinedClickable(
-                                onClickLabel = uiResources.getString(R.string.ui_next_input_mode),
-                                onLongClickLabel = uiResources.getString(R.string.ui_configure_input_mode_cycle),
-                                onClick = {
-                                    val enabledModes = sharedPrefs.enabledInputModes().map(InputMode::id)
-                                    val currentIndexInEnabled = enabledModes.indexOf(launchMode)
-                                    val nextIndex = (currentIndexInEnabled + 1) % enabledModes.size
-                                    val nextMode = enabledModes[nextIndex]
-                                    onModeChange(nextMode)
-                                    triggerVibration(25)
-                                },
-                                onLongClick = {
-                                    context.startActivity(Intent(context, QuickCycleActivity::class.java))
-                                },
+                    ControlHint(uiResources.getString(R.string.ui_next_input_mode), hoverOnly = true) {
+                        Row(
+                            modifier = Modifier
+                                .toolbarSurface()
+                                .combinedClickable(
+                                    onClickLabel = uiResources.getString(R.string.ui_next_input_mode),
+                                    onLongClickLabel = uiResources.getString(R.string.ui_configure_input_mode_cycle),
+                                    onClick = {
+                                        val enabledModes = sharedPrefs.enabledInputModes().map(InputMode::id)
+                                        val currentIndexInEnabled = enabledModes.indexOf(launchMode)
+                                        val nextIndex = (currentIndexInEnabled + 1) % enabledModes.size
+                                        val nextMode = enabledModes[nextIndex]
+                                        onModeChange(nextMode)
+                                        triggerVibration(25)
+                                    },
+                                    onLongClick = {
+                                        context.startActivity(Intent(context, QuickCycleActivity::class.java))
+                                    },
+                                )
+                                .padding(horizontal = ToolbarPillInset)
+                                .testTag("touchpad_mode_cycle_btn"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Mouse,
+                                contentDescription = uiResources.getString(R.string.ui_switch_mode),
+                                tint = Color.White,
+                                modifier = Modifier.size(ToolbarIconSize)
                             )
-                            .padding(horizontal = ToolbarPillInset)
-                            .testTag("touchpad_mode_cycle_btn"),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Mouse,
-                            contentDescription = uiResources.getString(R.string.ui_switch_mode),
-                            tint = Color.White,
-                            modifier = Modifier.size(ToolbarIconSize)
-                        )
-                        Text(
-                            text = uiResources.getString(R.string.ui_touchpad_mode),
-                            color = Color.White,
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Bold
-                        )
+                            Text(
+                                text = uiResources.getString(R.string.ui_touchpad_mode),
+                                color = Color.White,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
 
                     // Connection status
@@ -226,169 +230,181 @@ fun TouchpadView(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(ToolbarGap)
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .toolbarSurface()
-                            .clickable {
-                                modifierPosition = modifierPosition.next()
-                                sharedPrefs.edit {
-                                    putString(
-                                        TOUCHPAD_MODIFIER_POSITION_PREFERENCE,
-                                        modifierPosition.preferenceValue,
-                                    )
+                    ControlHint(uiResources.getString(R.string.ui_modifier_key_position)) {
+                        Row(
+                            modifier = Modifier
+                                .toolbarSurface()
+                                .clickable {
+                                    modifierPosition = modifierPosition.next()
+                                    sharedPrefs.edit {
+                                        putString(
+                                            TOUCHPAD_MODIFIER_POSITION_PREFERENCE,
+                                            modifierPosition.preferenceValue,
+                                        )
+                                    }
+                                    triggerVibration(15)
                                 }
-                                triggerVibration(15)
-                            }
-                            .padding(horizontal = ToolbarPillInset)
-                            .testTag("touchpad_modifier_position"),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Icon(Icons.Default.Keyboard, uiResources.getString(R.string.ui_modifier_key_position), tint = Color.White, modifier = Modifier.size(ToolbarIconSize))
-                        Text(
-                            uiResources.getString(modifierPosition.displayName),
-                            color = Color.White,
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier
-                            .toolbarSurface()
-                            .clickable {
-                                showNumpadLed = !showNumpadLed
-                                triggerVibration(30)
-                            }
-                            .padding(horizontal = ToolbarPillInset)
-                            .testTag("led_numpad_toggle"),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        if (showNumpadLed) {
-                            Icon(
-                                imageVector = Icons.Default.Dialpad,
-                                contentDescription = uiResources.getString(R.string.ui_led_pad),
-                                tint = Color.White,
-                                modifier = Modifier.size(ToolbarIconSize)
-                            )
-                        } else {
-                            Icon(
-                                painter = painterResource(id = R.drawable.ic_dialpad_off),
-                                contentDescription = uiResources.getString(R.string.ui_led_pad),
-                                tint = Color.White,
-                                modifier = Modifier.size(ToolbarIconSize)
+                                .padding(horizontal = ToolbarPillInset)
+                                .testTag("touchpad_modifier_position"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Icon(Icons.Default.Keyboard, uiResources.getString(R.string.ui_modifier_key_position), tint = Color.White, modifier = Modifier.size(ToolbarIconSize))
+                            Text(
+                                uiResources.getString(modifierPosition.displayName),
+                                color = Color.White,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold,
                             )
                         }
-                        Text(
-                            text = uiResources.getString(R.string.ui_numpad),
-                            color = Color.White,
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Bold
-                        )
+                    }
+
+                    ControlHint(uiResources.getString(R.string.ui_numpad)) {
+                        Row(
+                            modifier = Modifier
+                                .toolbarSurface()
+                                .clickable {
+                                    showNumpadLed = !showNumpadLed
+                                    triggerVibration(30)
+                                }
+                                .padding(horizontal = ToolbarPillInset)
+                                .testTag("led_numpad_toggle"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            if (showNumpadLed) {
+                                Icon(
+                                    imageVector = Icons.Default.Dialpad,
+                                    contentDescription = uiResources.getString(R.string.ui_led_pad),
+                                    tint = Color.White,
+                                    modifier = Modifier.size(ToolbarIconSize)
+                                )
+                            } else {
+                                Icon(
+                                    painter = painterResource(id = R.drawable.ic_dialpad_off),
+                                    contentDescription = uiResources.getString(R.string.ui_led_pad),
+                                    tint = Color.White,
+                                    modifier = Modifier.size(ToolbarIconSize)
+                                )
+                            }
+                            Text(
+                                text = uiResources.getString(R.string.ui_numpad),
+                                color = Color.White,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
 
                     // Button Partition Mode selector
-                    Row(
-                        modifier = Modifier
-                            .toolbarSurface()
-                            .clickable {
-                                val values = TrackpadButtonMode.entries
-                                val nextMode = values[(buttonMode.ordinal + 1) % values.size]
-                                buttonMode = nextMode
-                                sharedPrefs.edit { putInt("touchpad_click_layout", nextMode.ordinal) }
-                                triggerVibration(15)
-                            }
-                            .padding(horizontal = ToolbarPillInset),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Mouse,
-                            contentDescription = uiResources.getString(R.string.ui_button_mode),
-                            tint = Color.White,
-                            modifier = Modifier.size(ToolbarIconSize)
-                        )
-                        Text(
-                            text = uiResources.getString(buttonMode.displayName),
-                            color = Color.White,
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Bold
-                        )
+                    ControlHint(uiResources.getString(R.string.ui_button_mode)) {
+                        Row(
+                            modifier = Modifier
+                                .toolbarSurface()
+                                .clickable {
+                                    val values = TrackpadButtonMode.entries
+                                    val nextMode = values[(buttonMode.ordinal + 1) % values.size]
+                                    buttonMode = nextMode
+                                    sharedPrefs.edit { putInt("touchpad_click_layout", nextMode.ordinal) }
+                                    triggerVibration(15)
+                                }
+                                .padding(horizontal = ToolbarPillInset),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Mouse,
+                                contentDescription = uiResources.getString(R.string.ui_button_mode),
+                                tint = Color.White,
+                                modifier = Modifier.size(ToolbarIconSize)
+                            )
+                            Text(
+                                text = uiResources.getString(buttonMode.displayName),
+                                color = Color.White,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
 
                     // Mouse Sensitivity pill rotation (1.0x, 1.5x, 2.0x, 2.5x)
-                    Row(
-                        modifier = Modifier
-                            .toolbarSurface()
-                            .clickable {
-                                val currentSens = nextTouchpadSpeed(sensitivity)
-                                sensitivity = currentSens
-                                sharedPrefs.edit { putFloat("touchpad_sensitivity", currentSens) }
-                                triggerVibration(15)
-                            }
-                            .padding(horizontal = ToolbarPillInset),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Speed,
-                            contentDescription = uiResources.getString(R.string.ui_sensitivity),
-                            tint = Color.White,
-                            modifier = Modifier.size(ToolbarIconSize)
-                        )
-                        Text(
-                            text = "${sensitivity}x",
-                            color = Color.White,
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Bold
-                        )
+                    ControlHint(uiResources.getString(R.string.ui_sensitivity)) {
+                        Row(
+                            modifier = Modifier
+                                .toolbarSurface()
+                                .clickable {
+                                    val currentSens = nextTouchpadSpeed(sensitivity)
+                                    sensitivity = currentSens
+                                    sharedPrefs.edit { putFloat("touchpad_sensitivity", currentSens) }
+                                    triggerVibration(15)
+                                }
+                                .padding(horizontal = ToolbarPillInset),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Speed,
+                                contentDescription = uiResources.getString(R.string.ui_sensitivity),
+                                tint = Color.White,
+                                modifier = Modifier.size(ToolbarIconSize)
+                            )
+                            Text(
+                                text = "${sensitivity}x",
+                                color = Color.White,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
 
                     // Scroll Speed pill rotation (1.0x, 1.5x, 2.0x, 2.5x)
-                    Row(
-                        modifier = Modifier
-                            .toolbarSurface()
-                            .clickable {
-                                val currentScroll = nextTouchpadSpeed(scrollSensitivity)
-                                scrollSensitivity = currentScroll
-                                sharedPrefs.edit { putFloat("touchpad_scroll_sensitivity", currentScroll) }
-                                triggerVibration(15)
-                            }
-                            .padding(horizontal = ToolbarPillInset),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.KeyboardDoubleArrowUp,
-                            contentDescription = uiResources.getString(R.string.ui_scroll_speed_title),
-                            tint = Color.White,
-                            modifier = Modifier.size(ToolbarIconSize)
-                        )
-                        Text(
-                            text = "${scrollSensitivity}x",
-                            color = Color.White,
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Bold
-                        )
+                    ControlHint(uiResources.getString(R.string.ui_scroll_speed_title)) {
+                        Row(
+                            modifier = Modifier
+                                .toolbarSurface()
+                                .clickable {
+                                    val currentScroll = nextTouchpadSpeed(scrollSensitivity)
+                                    scrollSensitivity = currentScroll
+                                    sharedPrefs.edit { putFloat("touchpad_scroll_sensitivity", currentScroll) }
+                                    triggerVibration(15)
+                                }
+                                .padding(horizontal = ToolbarPillInset),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.KeyboardDoubleArrowUp,
+                                contentDescription = uiResources.getString(R.string.ui_scroll_speed_title),
+                                tint = Color.White,
+                                modifier = Modifier.size(ToolbarIconSize)
+                            )
+                            Text(
+                                text = "${scrollSensitivity}x",
+                                color = Color.White,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
 
                     // Vibration Toggle
-                    Box(
-                        modifier = Modifier
-                            .width(36.dp).toolbarSurface()
-                            .clickable {
-                                val active = !isVibrationEnabled
-                                isVibrationEnabled = active
-                                sharedPrefs.edit { putBoolean("touchpad_vibration_enabled", active) }
-                                if (active) {
-                                    triggerVibration(50)
+                    ControlHint(uiResources.getString(if (isVibrationEnabled) R.string.ui_disable_vibration else R.string.ui_enable_vibration)) {
+                        Box(
+                            modifier = Modifier
+                                .width(36.dp).toolbarSurface()
+                                .clickable {
+                                    val active = !isVibrationEnabled
+                                    isVibrationEnabled = active
+                                    sharedPrefs.edit { putBoolean("touchpad_vibration_enabled", active) }
+                                    if (active) {
+                                        triggerVibration(50)
+                                    }
                                 }
-                            }
-                            .testTag("vibration_toggle"),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        VibrationIcon(isVibrationEnabled, Modifier.size(ToolbarIconSize))
+                                .testTag("vibration_toggle"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            VibrationIcon(isVibrationEnabled, Modifier.size(ToolbarIconSize))
+                        }
                     }
                 }
             }
@@ -723,7 +739,6 @@ fun TouchGestureLayer(
         }
     }
 
-    val density = androidx.compose.ui.platform.LocalDensity.current
     val thumbActiveAlpha by animateFloatAsState(
         targetValue = if (isTouchActive && !showNumpadLed) 0.85f else 0f,
         animationSpec = spring(stiffness = Spring.StiffnessMedium),
@@ -779,7 +794,7 @@ fun TouchGestureLayer(
                         val downCount = pressedChanges.size
                         touchCount = downCount
                         isTouchActive = downCount > 0
-                        activeTouchPoints = pressedChanges.map { it.position }
+                        if (downCount > 0) activeTouchPoints = pressedChanges.map { it.position }
                         if (downCount > maxPointersInTap) {
                             maxPointersInTap = downCount
                         }
@@ -1056,47 +1071,18 @@ fun TouchGestureLayer(
             }
         }
 
-        // Draw touchpad thumbs for all active finger coordinates (Themed slate/gradient style)
-        val thumbSize = 28.dp
-        if (thumbActiveAlpha > 0.01f && !showNumpadLed) {
-            activeTouchPoints.forEach { point ->
-                Box(
-                    modifier = Modifier
-                        .offset {
-                            IntOffset(
-                                x = (point.x - with(density) { (thumbSize / 2).toPx() }).roundToInt(),
-                                y = (point.y - with(density) { (thumbSize / 2).toPx() }).roundToInt()
-                            )
-                        }
-                        .size(thumbSize)
-                        .graphicsLayer {
-                            scaleX = thumbScale
-                            scaleY = thumbScale
-                            alpha = thumbActiveAlpha
-                        }
-                        .shadow(
-                            elevation = 4.dp,
-                            shape = CircleShape,
-                            clip = false,
-                            ambientColor = Color.Black,
-                            spotColor = Color.Black.copy(alpha = 0.5f)
-                        )
-                        .background(
-                            brush = Brush.verticalGradient(
-                                colors = listOf(Color(0xFF38383B), Color(0xFF232325))
-                            ),
-                            shape = CircleShape
-                        )
-                        .border(1.dp, Color.White.copy(alpha = 0.12f), CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    // Subtle inner core
-                    Box(
-                        modifier = Modifier
-                            .size(6.dp)
-                            .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.25f))
-                    )
+        // Keep the last coordinates through lift-off. Pointer motion only invalidates drawing.
+        val halo = MaterialTheme.colorScheme.primaryContainer
+        val ink = MaterialTheme.colorScheme.onPrimaryContainer
+        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+            val opacity = thumbActiveAlpha.coerceIn(0f, 1f)
+            if (opacity > 0f && !showNumpadLed) {
+                val radius = 24.dp.toPx() * thumbScale
+                activeTouchPoints.forEach { point ->
+                    drawCircle(halo, radius, point, alpha = opacity * .8f)
+                    drawCircle(ink, radius, point, alpha = opacity * .72f,
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
+                    drawCircle(ink, 4.dp.toPx(), point, alpha = opacity)
                 }
             }
         }

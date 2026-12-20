@@ -611,4 +611,9 @@
     <string name="clear_settings_search">清除搜索</string>
     <string name="no_settings_found">没有匹配的设置</string>
     <string name="cycle_summary">选择工具栏中的模式</string>
+    <string name="sound_preview">试听%1$s</string>
+    <string name="stop_sound_preview">停止试听%1$s</string>
+    <string name="sound_preview_failed">无法播放此声音</string>
+    <string name="preview_in">放大键盘</string>
+    <string name="preview_out">适应屏幕</string>
 </resources>

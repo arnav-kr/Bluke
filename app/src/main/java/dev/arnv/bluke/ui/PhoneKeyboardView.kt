@@ -77,7 +77,7 @@ private const val PHONE_KEYBOARD_VIBRATION_PREFERENCE = "phone_keyboard_vibratio
 
 
 /** How long the record of sent keys stays up after the last keystroke. */
-private const val ECHO_TIMEOUT_MILLIS = 4_000L
+private const val ECHO_TIMEOUT_MILLIS = 2_000L
 
 class PhoneDraft {
     var editing by mutableStateOf(false)
@@ -144,6 +144,7 @@ fun PhoneKeyboardView(
 
     var droppedNotice by remember { mutableStateOf<String?>(null) }
     var statusNotice by remember { mutableStateOf<String?>(null) }
+    var clipboardCount by remember { mutableIntStateOf(0) }
     var composing by remember { mutableStateOf("") }
 
     // ModifierLatch is plain state mutated from the InputConnection too; bumping this after every
@@ -156,9 +157,17 @@ fun PhoneKeyboardView(
     var pendingStrokes by remember { mutableIntStateOf(0) }
     // Derived, so the screen only recomposes when sending starts or stops, not on every stroke.
     val isSending by remember { derivedStateOf { pendingStrokes > 0 } }
+    val noticeTimeout = androidx.compose.ui.platform.LocalAccessibilityManager.current
+        ?.calculateRecommendedTimeoutMillis(ECHO_TIMEOUT_MILLIS, containsText = true) ?: ECHO_TIMEOUT_MILLIS
+    LaunchedEffect(statusNotice, isSending) {
+        if (!isSending && statusNotice != null) {
+            delay(noticeTimeout)
+            statusNotice = null
+        }
+    }
     LaunchedEffect(latchRevision, isSending) {
         if (isSending) return@LaunchedEffect
-        delay(ECHO_TIMEOUT_MILLIS)
+        delay(noticeTimeout)
         if (echo.entries.isNotEmpty()) {
             echo.clear()
             echoClears++
@@ -184,10 +193,12 @@ fun PhoneKeyboardView(
             if (!sent) {
                 while (strokeQueue.tryReceive().isSuccess) { /* drain */ }
                 pendingStrokes = 0
+                clipboardCount = 0
                 releaseAll()
                 statusNotice = uiResources.getString(R.string.ui_stopped_the_rest_was_not_sent)
                 continue
             }
+            if (pendingStrokes == 0) clipboardCount = 0
             if (pendingStrokes == 0 && draft.editing) {
                 draft.value = TextFieldValue()
                 draft.interrupted = false
@@ -211,6 +222,7 @@ fun PhoneKeyboardView(
         generation++
         while (strokeQueue.tryReceive().isSuccess) { /* drain */ }
         pendingStrokes = 0
+        clipboardCount = 0
         // The last stroke out may have been a press whose release was just dropped.
         releaseAll()
         statusNotice = uiResources.getString(R.string.ui_stopped_the_rest_was_not_sent)
@@ -279,7 +291,8 @@ fun PhoneKeyboardView(
         translation.events.forEach { enqueue(epoch, it.keyCode, it.isPress) }
         echo.clear()
         latchRevision++
-        statusNotice = if (draft.editing) null else uiResources.getQuantityString(R.plurals.ui_typing_1_d_characters_from_the_clipboard, text.codePointCount(0, text.length), text.codePointCount(0, text.length))
+        clipboardCount = if (draft.editing) 0 else text.codePointCount(0, text.length)
+        statusNotice = null
     }
 
     fun sendClipboard() {
@@ -439,12 +452,12 @@ fun PhoneKeyboardView(
         val requiredWidth = ToolbarEdge * 2 + (buttonWidth + ToolbarGap) * (actionCount + 2) + centerWidth
         val showName = maxWidth >= requiredWidth + 4.dp + labelWidth
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-            CompactInputToolbar(Modifier.testTag("phone_toolbar")) {
+            CompactInputToolbar(Modifier.testTag("phone_toolbar"), colors.surfaceContainer) {
                 Row(Modifier.testTag("phone_toolbar_navigation"), horizontalArrangement = Arrangement.spacedBy(ToolbarGap)) {
-                    ToolbarPill(onClick = { softwareKeyboard?.hide(); onClose() }) {
-                        Icon(Icons.Default.Close, stringResource(R.string.ui_close), Modifier.size(ToolbarIconSize), Color.White)
+                    ToolbarPill(tonal = true, hint = stringResource(R.string.ui_close), onClick = { softwareKeyboard?.hide(); onClose() }) {
+                        Icon(Icons.Default.Close, stringResource(R.string.ui_close), Modifier.size(ToolbarIconSize), colors.onSecondaryContainer)
                     }
-                    ToolbarPill(onLongClick = { context.startActivity(Intent(context, QuickCycleActivity::class.java)) },
+                    ToolbarPill(tonal = true, hint = stringResource(R.string.ui_next_input_mode), onLongClick = { context.startActivity(Intent(context, QuickCycleActivity::class.java)) },
                         onClick = {
                             val enabled = sharedPrefs.enabledInputModes()
                             val next = (enabled.indexOfFirst { it.id == launchMode } + 1) % enabled.size
@@ -453,46 +466,46 @@ fun PhoneKeyboardView(
                                 onModeChange(enabled[next].id)
                             }
                         }) {
-                        Icon(Icons.Default.PhoneAndroid, stringResource(R.string.ui_switch_mode_action), Modifier.size(ToolbarIconSize), Color.White)
-                        if (showName) Text(modeName, Modifier.padding(start = 4.dp), Color.White, maxLines = 1, style = labelStyle)
+                        Icon(Icons.Default.PhoneAndroid, stringResource(R.string.ui_switch_mode_action), Modifier.size(ToolbarIconSize), colors.onSecondaryContainer)
+                        if (showName) Text(modeName, Modifier.padding(start = 4.dp), colors.onSecondaryContainer, maxLines = 1, style = labelStyle)
                     }
                 }
                 if (short) modes(Modifier.width(centerWidth).padding(vertical = 5.dp))
                 else Spacer(Modifier.width(centerWidth))
                 Row(Modifier.testTag("phone_toolbar_actions"), horizontalArrangement = Arrangement.spacedBy(ToolbarGap)) {
                     if (!draft.editing && touchpad != null) {
-                        ToolbarPill(modifier = Modifier.testTag("live_pad_toggle"), onClick = {
+                        ToolbarPill(tonal = true, hint = stringResource(if (usePad) R.string.desk_hide else R.string.desk_show), modifier = Modifier.testTag("live_pad_toggle"), onClick = {
                             usePad = !usePad
                             sharedPrefs.edit { putBoolean("ime_touchpad", usePad) }
                             if (usePad && short) inputView.hideKeyboard()
                         }) {
                             Icon(androidx.compose.ui.res.painterResource(if (usePad) R.drawable.ic_touchpad else R.drawable.ic_touchpad_off),
-                                stringResource(if (usePad) R.string.desk_hide else R.string.desk_show), Modifier.size(ToolbarIconSize), Color.White)
+                                stringResource(if (usePad) R.string.desk_hide else R.string.desk_show), Modifier.size(ToolbarIconSize), colors.onSecondaryContainer)
                         }
                     }
-                    if (!draft.editing) ToolbarPill(onClick = { sendClipboard(); feedback() }) {
+                    if (!draft.editing) ToolbarPill(tonal = true, hint = stringResource(R.string.ui_type_the_clipboard_on_the_host), onClick = { sendClipboard(); feedback() }) {
                         Icon(Icons.Default.ContentPasteGo, stringResource(R.string.ui_type_the_clipboard_on_the_host),
-                            Modifier.size(ToolbarIconSize).testTag("phone_keyboard_paste"), Color.White)
+                            Modifier.size(ToolbarIconSize).testTag("phone_keyboard_paste"), colors.onSecondaryContainer)
                     }
-                    ToolbarPill(onClick = {
+                    ToolbarPill(tonal = true, hint = stringResource(if (isSoundEnabled) R.string.ui_key_sounds_on else R.string.ui_key_sounds_off), onClick = {
                         isSoundEnabled = !isSoundEnabled
                         sharedPrefs.edit { putBoolean(PHONE_KEYBOARD_SOUND_PREFERENCE, isSoundEnabled) }
                         if (isSoundEnabled) soundSynth.playPress()
                     }) {
                         Icon(if (isSoundEnabled) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff,
                             stringResource(if (isSoundEnabled) R.string.ui_key_sounds_on else R.string.ui_key_sounds_off),
-                            Modifier.size(ToolbarIconSize).testTag("phone_keyboard_sound_toggle"), Color.White)
+                            Modifier.size(ToolbarIconSize).testTag("phone_keyboard_sound_toggle"), colors.onSecondaryContainer)
                     }
-                    ToolbarPill(onClick = {
+                    ToolbarPill(tonal = true, hint = stringResource(if (isVibrationEnabled) R.string.ui_disable_vibration else R.string.ui_enable_vibration), onClick = {
                         isVibrationEnabled = !isVibrationEnabled
                         sharedPrefs.edit { putBoolean(PHONE_KEYBOARD_VIBRATION_PREFERENCE, isVibrationEnabled) }
                         if (isVibrationEnabled) view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                     }) {
-                        VibrationIcon(isVibrationEnabled, Modifier.size(ToolbarIconSize).testTag("phone_keyboard_vibration_toggle"), Color.White)
+                        VibrationIcon(isVibrationEnabled, Modifier.size(ToolbarIconSize).testTag("phone_keyboard_vibration_toggle"), colors.onSecondaryContainer)
                     }
-                    ToolbarPill(onClick = {
+                    ToolbarPill(tonal = true, hint = stringResource(R.string.ui_settings), onClick = {
                         context.startActivity(Intent(context, dev.arnv.bluke.KeyboardSettingsActivity::class.java).putExtra("phone_keyboard", true))
-                    }) { Icon(Icons.Default.Settings, stringResource(R.string.ui_settings), Modifier.size(ToolbarIconSize), Color.White) }
+                    }) { Icon(Icons.Default.Settings, stringResource(R.string.ui_settings), Modifier.size(ToolbarIconSize), colors.onSecondaryContainer) }
                 }
             }
             if (draft.editing) {
@@ -504,7 +517,10 @@ fun PhoneKeyboardView(
                     '\n' in draft.text -> stringResource(R.string.ime_lines)
                     else -> null
                 }
-                if (notice != null) Text(notice, Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodySmall)
+                androidx.compose.animation.AnimatedContent(notice, label = "Draft status") { message ->
+                    if (message != null) Text(message, Modifier.padding(horizontal = 16.dp),
+                        color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodySmall)
+                }
                 DisposableEffect(draft) {
                     // Retain the local selection when the editor is recreated, never an old IME composition.
                     onDispose { draft.value = draft.value.copy(composition = null) }
@@ -594,8 +610,11 @@ fun PhoneKeyboardView(
                                 modifier = Modifier.testTag("phone_keyboard_dropped_notice"),
                             )
                         }
-                        statusNotice?.let { status ->
-                            Text(
+                        val message = statusNotice ?: if (isSending && clipboardCount > 0)
+                            uiResources.getQuantityString(R.plurals.ui_typing_1_d_characters_from_the_clipboard, clipboardCount, clipboardCount)
+                        else null
+                        androidx.compose.animation.AnimatedContent(message, label = "Send status") { status ->
+                            if (status != null) Text(
                                 text = status,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 style = MaterialTheme.typography.labelSmall,

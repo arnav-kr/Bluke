@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Keyboard
@@ -71,6 +73,16 @@ class KeyboardSettingsActivity : BlukeActivity() {
                 val modifierChoices = listOf(R.string.mod_hold, R.string.mod_once, R.string.mod_lock).map { uiResources.getString(it) }
                 val spaceChoices = listOf(R.string.space_local, R.string.space_remote).map { uiResources.getString(it) }
                 var lockSyncMode by remember { mutableStateOf(preferences.getString("lock_sync_mode", "host") ?: "host") }
+                val lockChoices = listOf(R.string.ui_host_controlled, R.string.ui_local_on_this_phone)
+                    .map { uiResources.getString(it) }
+                fun chooseLock(index: Int) {
+                    lockSyncMode = if (index == 0) "host" else "device"
+                    preferences.edit { putString("lock_sync_mode", lockSyncMode) }
+                }
+                fun chooseShortcut(index: Int) {
+                    shortcut = index
+                    preferences.edit { putInt("space_mode", index) }
+                }
                 var characterLayout by remember {
                     mutableStateOf(KeyboardCharacterLayout.fromPreference(preferences.getString(KEYBOARD_CHARACTER_LAYOUT_PREFERENCE, null)))
                 }
@@ -164,15 +176,15 @@ class KeyboardSettingsActivity : BlukeActivity() {
                                             subtitle = modifierChoices.getOrElse(modifiers) { modifierChoices.first() },
                                             onClick = { dialog = KeyboardDialog.MODIFIERS },
                                         ),
-                                        SettingsItemData(
-                                            title = uiResources.getString(R.string.space_shortcut),
-                                            subtitle = spaceChoices.getOrElse(shortcut) { spaceChoices.first() },
-                                            onClick = { dialog = KeyboardDialog.SPACE },
+                                        compactChoice(
+                                            uiResources.getString(R.string.space_shortcut),
+                                            spaceChoices, shortcut, ::chooseShortcut,
                                         ),
-                                        SettingsItemData(
-                                            title = uiResources.getString(R.string.ui_caps_lock),
-                                            subtitle = if (lockSyncMode == "host") uiResources.getString(R.string.ui_follow_host_indicators) else uiResources.getString(R.string.ui_track_locally_on_this_phone),
-                                            onClick = { dialog = KeyboardDialog.CAPS_LOCK },
+                                        compactChoice(
+                                            uiResources.getString(R.string.ui_caps_lock),
+                                            lockChoices, if (lockSyncMode == "host") 0 else 1, ::chooseLock,
+                                            uiResources.getString(if (lockSyncMode == "host")
+                                                R.string.ui_follow_host_indicators else R.string.ui_track_locally_on_this_phone),
                                         ),
                                     ),
                                 )
@@ -256,8 +268,7 @@ class KeyboardSettingsActivity : BlukeActivity() {
                             choices = spaceChoices,
                             selectedIndex = shortcut,
                             onSelect = { index ->
-                                shortcut = index
-                                preferences.edit { putInt("space_mode", index) }
+                                chooseShortcut(index)
                                 closeEditor()
                             },
                             onDismiss = ::closeEditor,
@@ -265,11 +276,10 @@ class KeyboardSettingsActivity : BlukeActivity() {
                         KeyboardDialog.CAPS_LOCK -> ChoiceScreen(
                             title = uiResources.getString(R.string.ui_caps_lock),
                             explanation = uiResources.getString(R.string.ui_choose_where_lock_key_state_is_controlled),
-                            choices = listOf(uiResources.getString(R.string.ui_host_controlled), uiResources.getString(R.string.ui_local_on_this_phone)),
+                            choices = lockChoices,
                             selectedIndex = if (lockSyncMode == "host") 0 else 1,
                             onSelect = { index ->
-                                lockSyncMode = if (index == 0) "host" else "device"
-                                preferences.edit { putString("lock_sync_mode", lockSyncMode) }
+                                chooseLock(index)
                                 closeEditor()
                             },
                             onDismiss = ::closeEditor,
@@ -345,4 +355,38 @@ internal fun ChoiceScreen(
             })
         }
     }
+}
+
+
+@Composable
+private fun compactChoice(
+    title: String,
+    options: List<String>,
+    selected: Int,
+    choose: (Int) -> Unit,
+    summary: String = options.getOrElse(selected) { options.first() },
+): SettingsItemData {
+    var expanded by remember { mutableStateOf(false) }
+    return SettingsItemData(
+        title = title,
+        subtitle = summary,
+        onClick = { expanded = true },
+        action = {
+            androidx.compose.foundation.layout.Box {
+                Icon(Icons.Default.ArrowDropDown, null)
+                androidx.compose.material3.DropdownMenu(
+                    expanded = expanded,
+                    onDismissRequest = { expanded = false },
+                ) {
+                    options.forEachIndexed { index, value ->
+                        androidx.compose.material3.DropdownMenuItem(
+                            text = { Text(value) },
+                            trailingIcon = if (selected == index) ({ Icon(Icons.Default.Check, null) }) else null,
+                            onClick = { expanded = false; choose(index) },
+                        )
+                    }
+                }
+            }
+        },
+    )
 }

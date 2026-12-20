@@ -614,6 +614,7 @@ fun HomeScreen(
 
     AnimatedContent(
         targetState = isKeyboardActive,
+        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
         transitionSpec = {
             fadeIn(androidx.compose.animation.core.tween(90)) togetherWith fadeOut(androidx.compose.animation.core.tween(65))
         },
@@ -743,30 +744,32 @@ fun HomeScreen(
                                 horizontalArrangement = Arrangement.spacedBy(ToolbarGap)
                             ) {
                                 // Exit Button (Pill style to match other buttons)
-                                Row(
-                                    modifier = Modifier
-                                        .toolbarSurface()
-                                        .clickable { isKeyboardActive = false }
-                                        .padding(horizontal = ToolbarPillInset)
-                                        .testTag("exit_keyboard_btn"),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Close,
-                                        contentDescription = uiResources.getString(R.string.ui_exit),
-                                        tint = Color.White,
-                                        modifier = Modifier.size(ToolbarIconSize)
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text(
-                                        text = uiResources.getString(R.string.ui_close),
-                                        color = Color.White,
-                                        fontSize = 9.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
+                                ControlHint(uiResources.getString(R.string.ui_close)) {
+                                    Row(
+                                        modifier = Modifier
+                                            .toolbarSurface()
+                                            .clickable { isKeyboardActive = false }
+                                            .padding(horizontal = ToolbarPillInset)
+                                            .testTag("exit_keyboard_btn"),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Close,
+                                            contentDescription = uiResources.getString(R.string.ui_exit),
+                                            tint = Color.White,
+                                            modifier = Modifier.size(ToolbarIconSize)
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            text = uiResources.getString(R.string.ui_close),
+                                            color = Color.White,
+                                            fontSize = 9.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
                                 }
 
-                                if (dualControls) ToolbarPill(onClick = {
+                                if (dualControls) ToolbarPill(hint = stringResource(if (includePad) R.string.desk_hide else R.string.desk_show), onClick = {
                                     includePad = !includePad
                                     sharedPrefs.edit { putBoolean("keyboard_touchpad", includePad) }
                                 }) {
@@ -776,43 +779,45 @@ fun HomeScreen(
                                     Text(stringResource(R.string.ui_touchpad), color = Color.White, style = MaterialTheme.typography.labelSmall)
                                 }
                                 // Rotating Mode Switcher
-                                Row(
-                                    modifier = Modifier
-                                        .toolbarSurface()
-                                        .combinedClickable(
-                                            onClickLabel = uiResources.getString(R.string.ui_next_input_mode),
-                                            onLongClickLabel = uiResources.getString(R.string.ui_configure_input_mode_cycle),
-                                            onClick = {
-                                                val enabledModes = sharedPrefs.enabledInputModes().map(InputMode::id)
-                                                val currentIndexInEnabled = enabledModes.indexOf(launchMode)
-                                                val nextIndex = (currentIndexInEnabled + 1) % enabledModes.size
-                                                val nextMode = enabledModes[nextIndex]
-                                                switchInputMode(nextMode)
-                                                if (isHapticsEnabled) {
-                                                    view.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
-                                                }
-                                            },
-                                            onLongClick = {
-                                                context.startActivity(Intent(context, QuickCycleActivity::class.java))
-                                            },
+                                ControlHint(uiResources.getString(R.string.ui_next_input_mode), hoverOnly = true) {
+                                    Row(
+                                        modifier = Modifier
+                                            .toolbarSurface()
+                                            .combinedClickable(
+                                                onClickLabel = uiResources.getString(R.string.ui_next_input_mode),
+                                                onLongClickLabel = uiResources.getString(R.string.ui_configure_input_mode_cycle),
+                                                onClick = {
+                                                    val enabledModes = sharedPrefs.enabledInputModes().map(InputMode::id)
+                                                    val currentIndexInEnabled = enabledModes.indexOf(launchMode)
+                                                    val nextIndex = (currentIndexInEnabled + 1) % enabledModes.size
+                                                    val nextMode = enabledModes[nextIndex]
+                                                    switchInputMode(nextMode)
+                                                    if (isHapticsEnabled) {
+                                                        view.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+                                                    }
+                                                },
+                                                onLongClick = {
+                                                    context.startActivity(Intent(context, QuickCycleActivity::class.java))
+                                                },
+                                            )
+                                            .padding(horizontal = ToolbarPillInset)
+                                            .testTag("keyboard_mode_cycle_btn"),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Keyboard,
+                                            contentDescription = uiResources.getString(R.string.ui_switch_mode),
+                                            tint = Color.White,
+                                            modifier = Modifier.size(ToolbarIconSize)
                                         )
-                                        .padding(horizontal = ToolbarPillInset)
-                                        .testTag("keyboard_mode_cycle_btn"),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Keyboard,
-                                        contentDescription = uiResources.getString(R.string.ui_switch_mode),
-                                        tint = Color.White,
-                                        modifier = Modifier.size(ToolbarIconSize)
-                                    )
-                                    Text(
-                                        text = uiResources.getString(R.string.ui_keyboard_mode),
-                                        color = Color.White,
-                                        fontSize = 9.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
+                                        Text(
+                                            text = uiResources.getString(R.string.ui_keyboard_mode),
+                                            color = Color.White,
+                                            fontSize = 9.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
                                 }
 
                                 // Status LED and connection details
@@ -966,169 +971,177 @@ fun HomeScreen(
                                 }
 
                                 // 2. Layout Selector Pill
-                                Row(
-                                    modifier = Modifier
-                                        .toolbarSurface()
-                                        .combinedClickable(
-                                            onClickLabel = uiResources.getString(R.string.ui_next_keyboard_layout),
-                                            onLongClickLabel = uiResources.getString(R.string.ui_configure_keyboard_layout_cycle),
-                                            onClick = {
-                                                val savedSet = sharedPrefs.getStringSet(CYCLE_KEYBOARD_GEOMETRIES_PREFERENCE, null)
-                                                val enabledLayouts = if (savedSet == null) {
-                                                    KeyboardGeometry.entries
-                                                } else {
-                                                    KeyboardGeometry.entries.filter { savedSet.contains(it.name) }
-                                                }.ifEmpty { KeyboardGeometry.entries }
-                                                val currentIndexInEnabled = enabledLayouts.indexOf(selectedGeometry)
-                                                val nextIndex = if (currentIndexInEnabled < 0) 0 else (currentIndexInEnabled + 1) % enabledLayouts.size
-                                                selectedGeometry = enabledLayouts[nextIndex]
-                                                sharedPrefs.edit { putString(KEYBOARD_GEOMETRY_PREFERENCE, selectedGeometry.name) }
-                                                soundSynth.playPress()
-                                            },
-                                            onLongClick = {
-                                                context.startActivity(Intent(context, KeyboardLayoutsActivity::class.java))
-                                            },
+                                ControlHint(uiResources.getString(R.string.ui_next_keyboard_layout), hoverOnly = true) {
+                                    Row(
+                                        modifier = Modifier
+                                            .toolbarSurface()
+                                            .combinedClickable(
+                                                onClickLabel = uiResources.getString(R.string.ui_next_keyboard_layout),
+                                                onLongClickLabel = uiResources.getString(R.string.ui_configure_keyboard_layout_cycle),
+                                                onClick = {
+                                                    val savedSet = sharedPrefs.getStringSet(CYCLE_KEYBOARD_GEOMETRIES_PREFERENCE, null)
+                                                    val enabledLayouts = if (savedSet == null) {
+                                                        KeyboardGeometry.entries
+                                                    } else {
+                                                        KeyboardGeometry.entries.filter { savedSet.contains(it.name) }
+                                                    }.ifEmpty { KeyboardGeometry.entries }
+                                                    val currentIndexInEnabled = enabledLayouts.indexOf(selectedGeometry)
+                                                    val nextIndex = if (currentIndexInEnabled < 0) 0 else (currentIndexInEnabled + 1) % enabledLayouts.size
+                                                    selectedGeometry = enabledLayouts[nextIndex]
+                                                    sharedPrefs.edit { putString(KEYBOARD_GEOMETRY_PREFERENCE, selectedGeometry.name) }
+                                                    soundSynth.playPress()
+                                                },
+                                                onLongClick = {
+                                                    context.startActivity(Intent(context, KeyboardLayoutsActivity::class.java))
+                                                },
+                                            )
+                                            .padding(horizontal = ToolbarPillInset),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Keyboard,
+                                            contentDescription = uiResources.getString(R.string.ui_layout),
+                                            tint = Color.White.copy(alpha = 0.9f),
+                                            modifier = Modifier.size(ToolbarIconSize)
                                         )
-                                        .padding(horizontal = ToolbarPillInset),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Keyboard,
-                                        contentDescription = uiResources.getString(R.string.ui_layout),
-                                        tint = Color.White.copy(alpha = 0.9f),
-                                        modifier = Modifier.size(ToolbarIconSize)
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text(
-                                        text = androidx.compose.ui.res.stringResource(selectedGeometry.labelRes),
-                                        color = Color.White,
-                                        fontSize = 9.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.widthIn(max = 90.dp),
-                                    )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            text = androidx.compose.ui.res.stringResource(selectedGeometry.labelRes),
+                                            color = Color.White,
+                                            fontSize = 9.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.widthIn(max = 90.dp),
+                                        )
+                                    }
                                 }
 
                                 // 3. Switch Selector Pill
-                                Row(
-                                    modifier = Modifier
-                                        .toolbarSurface()
-                                        .combinedClickable(
-                                            onClickLabel = uiResources.getString(R.string.ui_next_key_sound),
-                                            onLongClickLabel = uiResources.getString(R.string.ui_manage_key_sounds),
-                                            onClick = {
-                                                updateProfile {
-                                                    currentSoundProfileName = withContext(Dispatchers.IO) {
-                                                        val packs = dev.arnv.bluke.sound.CustomSoundPackRepository(context).listPacks()
-                                                        soundSynth.cycleSoundProfile(soundCycleSelection(sharedPrefs, packs.map { it.id }))
-                                                        soundSynth.getSelectedSoundProfileName()
+                                ControlHint(uiResources.getString(R.string.ui_next_key_sound), hoverOnly = true) {
+                                    Row(
+                                        modifier = Modifier
+                                            .toolbarSurface()
+                                            .combinedClickable(
+                                                onClickLabel = uiResources.getString(R.string.ui_next_key_sound),
+                                                onLongClickLabel = uiResources.getString(R.string.ui_manage_key_sounds),
+                                                onClick = {
+                                                    updateProfile {
+                                                        currentSoundProfileName = withContext(Dispatchers.IO) {
+                                                            val packs = dev.arnv.bluke.sound.CustomSoundPackRepository(context).listPacks()
+                                                            soundSynth.cycleSoundProfile(soundCycleSelection(sharedPrefs, packs.map { it.id }))
+                                                            soundSynth.getSelectedSoundProfileName()
+                                                        }
+                                                        currentSwitch = soundSynth.getCurrentSwitch()
+                                                        soundSynth.playPress()
                                                     }
-                                                    currentSwitch = soundSynth.getCurrentSwitch()
-                                                    soundSynth.playPress()
-                                                }
-                                            },
-                                            onLongClick = {
-                                                context.startActivity(Intent(context, SoundPacksActivity::class.java))
-                                            },
+                                                },
+                                                onLongClick = {
+                                                    context.startActivity(Intent(context, SoundPacksActivity::class.java))
+                                                },
+                                            )
+                                            .padding(horizontal = ToolbarPillInset),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.MusicNote,
+                                            contentDescription = uiResources.getString(R.string.ui_switch),
+                                            tint = Color.White.copy(alpha = 0.9f),
+                                            modifier = Modifier.size(ToolbarIconSize)
                                         )
-                                        .padding(horizontal = ToolbarPillInset),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.MusicNote,
-                                        contentDescription = uiResources.getString(R.string.ui_switch),
-                                        tint = Color.White.copy(alpha = 0.9f),
-                                        modifier = Modifier.size(ToolbarIconSize)
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text(
-                                        text = currentSoundProfileName,
-                                        color = Color.White,
-                                        fontSize = 9.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            text = currentSoundProfileName,
+                                            color = Color.White,
+                                            fontSize = 9.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
                                 }
 
                                 // 4. Keyboard Theme Selector Pill
-                                Row(
-                                    modifier = Modifier
-                                        .toolbarSurface()
-                                        .combinedClickable(
-                                            onClickLabel = uiResources.getString(R.string.ui_next_keyboard_theme),
-                                            onLongClickLabel = uiResources.getString(R.string.ui_customize_keyboard_themes),
-                                            onClick = {
-                                                updateProfile {
-                                                    val availableThemes = withContext(Dispatchers.IO) { keyboardThemeRepository.allThemes() }
-                                                    val savedThemeIds = sharedPrefs.getStringSet(
-                                                        CYCLE_KEYBOARD_THEMES_PREFERENCE,
-                                                        null,
-                                                    )
-                                                    val enabledThemes = if (savedThemeIds == null) {
-                                                        availableThemes
-                                                    } else {
-                                                        availableThemes.filter { theme -> theme.id in savedThemeIds }
-                                                    }.ifEmpty { availableThemes }
-                                                    val currentIndex = enabledThemes.indexOfFirst {
-                                                        it.id == selectedKeyboardTheme.id
-                                                    }
-                                                    val nextIndex = if (currentIndex < 0) {
-                                                        0
-                                                    } else {
-                                                        (currentIndex + 1) % enabledThemes.size
-                                                    }
-                                                    selectedKeyboardTheme = enabledThemes[nextIndex]
-                                                    withContext(Dispatchers.IO) { keyboardThemeRepository.selectTheme(selectedKeyboardTheme.id) }
-                                                    soundSynth.playPress()
-                                                }
-                                            },
-                                            onLongClick = {
-                                                context.startActivity(
-                                                    Intent(context, KeyboardThemesActivity::class.java),
-                                                )
-                                            },
-                                        )
-                                        .padding(horizontal = ToolbarPillInset),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Box(
+                                ControlHint(uiResources.getString(R.string.ui_next_keyboard_theme), hoverOnly = true) {
+                                    Row(
                                         modifier = Modifier
-                                            .size(8.dp)
-                                            .clip(CircleShape)
-                                            .background(Color(selectedKeyboardTheme.accentStyle.backgroundArgb))
-                                            .border(0.5.dp, Color.White, CircleShape)
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text(
-                                        text = selectedKeyboardTheme.name,
-                                        color = Color.White,
-                                        fontSize = 9.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.widthIn(max = 80.dp),
-                                    )
+                                            .toolbarSurface()
+                                            .combinedClickable(
+                                                onClickLabel = uiResources.getString(R.string.ui_next_keyboard_theme),
+                                                onLongClickLabel = uiResources.getString(R.string.ui_customize_keyboard_themes),
+                                                onClick = {
+                                                    updateProfile {
+                                                        val availableThemes = withContext(Dispatchers.IO) { keyboardThemeRepository.allThemes() }
+                                                        val savedThemeIds = sharedPrefs.getStringSet(
+                                                            CYCLE_KEYBOARD_THEMES_PREFERENCE,
+                                                            null,
+                                                        )
+                                                        val enabledThemes = if (savedThemeIds == null) {
+                                                            availableThemes
+                                                        } else {
+                                                            availableThemes.filter { theme -> theme.id in savedThemeIds }
+                                                        }.ifEmpty { availableThemes }
+                                                        val currentIndex = enabledThemes.indexOfFirst {
+                                                            it.id == selectedKeyboardTheme.id
+                                                        }
+                                                        val nextIndex = if (currentIndex < 0) {
+                                                            0
+                                                        } else {
+                                                            (currentIndex + 1) % enabledThemes.size
+                                                        }
+                                                        selectedKeyboardTheme = enabledThemes[nextIndex]
+                                                        withContext(Dispatchers.IO) { keyboardThemeRepository.selectTheme(selectedKeyboardTheme.id) }
+                                                        soundSynth.playPress()
+                                                    }
+                                                },
+                                                onLongClick = {
+                                                    context.startActivity(
+                                                        Intent(context, KeyboardThemesActivity::class.java),
+                                                    )
+                                                },
+                                            )
+                                            .padding(horizontal = ToolbarPillInset),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(8.dp)
+                                                .clip(CircleShape)
+                                                .background(Color(selectedKeyboardTheme.accentStyle.backgroundArgb))
+                                                .border(0.5.dp, Color.White, CircleShape)
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            text = selectedKeyboardTheme.name,
+                                            color = Color.White,
+                                            fontSize = 9.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.widthIn(max = 80.dp),
+                                        )
+                                    }
                                 }
 
                                 // 5. Mute Speaker Button
-                                Box(
-                                    modifier = Modifier
-                                        .width(36.dp).toolbarSurface()
-                                        .clickable {
-                                            val muted = !isMuted
-                                            isMuted = muted
-                                            soundSynth.setMute(muted)
-                                            sharedPrefs.edit { putBoolean("key_sound_enabled", !muted) }
-                                        }
-                                        .testTag("mute_toggle"),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = if (isMuted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
-                                        contentDescription = uiResources.getString(R.string.ui_mute),
-                                        tint = Color.White,
-                                        modifier = Modifier.size(ToolbarIconSize)
-                                    )
+                                ControlHint(uiResources.getString(if (isMuted) R.string.ui_key_sounds_off else R.string.ui_key_sounds_on)) {
+                                    Box(
+                                        modifier = Modifier
+                                            .width(36.dp).toolbarSurface()
+                                            .clickable {
+                                                val muted = !isMuted
+                                                isMuted = muted
+                                                soundSynth.setMute(muted)
+                                                sharedPrefs.edit { putBoolean("key_sound_enabled", !muted) }
+                                            }
+                                            .testTag("mute_toggle"),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = if (isMuted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
+                                            contentDescription = uiResources.getString(if (isMuted) R.string.ui_key_sounds_off else R.string.ui_key_sounds_on),
+                                            tint = Color.White,
+                                            modifier = Modifier.size(ToolbarIconSize)
+                                        )
+                                    }
                                 }
                             }
                         }

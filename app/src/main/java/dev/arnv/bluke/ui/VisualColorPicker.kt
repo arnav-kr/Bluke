@@ -147,7 +147,7 @@ fun VisualColorPicker(
     TextButton(onClick = { showPreciseInput = !showPreciseInput }) {
         Text(if (showPreciseInput) uiResources.getString(R.string.ui_hide_precise_value) else uiResources.getString(R.string.ui_enter_a_precise_hex_value))
     }
-    if (showPreciseInput) {
+    androidx.compose.animation.AnimatedVisibility(showPreciseInput) {
         OutlinedTextField(
             value = hexText,
             onValueChange = { candidate ->

@@ -3,6 +3,12 @@ package dev.arnv.bluke.ui
 import androidx.compose.material.icons.filled.Vibration
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.PlainTooltip
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -256,13 +262,14 @@ internal fun Modifier.toolbarSurface(selected: Boolean = false, enabled: Boolean
 @Composable
 internal fun CompactInputToolbar(
     modifier: Modifier = Modifier,
+    barColor: Color = Color.Black.copy(alpha = 0.45f),
     content: @Composable RowScope.() -> Unit,
 ) {
     Row(
         modifier = modifier
             .fillMaxWidth()
             .height(38.dp)
-            .background(Color.Black.copy(alpha = 0.45f))
+            .background(barColor)
             .horizontalScroll(rememberScrollState())
             .padding(horizontal = ToolbarEdge),
         horizontalArrangement = ToolbarArrangement,
@@ -277,27 +284,34 @@ internal fun ToolbarPill(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     selected: Boolean = false,
+    tonal: Boolean = false,
+    hint: String? = null,
     onLongClick: (() -> Unit)? = null,
     content: @Composable RowScope.() -> Unit,
 ) {
-    Row(
-        modifier = modifier
-            .toolbarSurface(selected)
-            .then(
-                if (onLongClick == null) {
-                    Modifier.clickable(onClick = onClick)
-                } else {
-                    Modifier.combinedClickable(
-                        onClickLabel = androidx.compose.ui.res.stringResource(dev.arnv.bluke.R.string.ui_next_input_mode),
-                        onLongClickLabel = androidx.compose.ui.res.stringResource(dev.arnv.bluke.R.string.ui_configure_input_mode_cycle),
-                        onClick = onClick, onLongClick = onLongClick,
-                    )
-                },
-            )
-            .padding(horizontal = ToolbarPillInset),
-        verticalAlignment = Alignment.CenterVertically,
-        content = content,
-    )
+    ControlHint(hint, hoverOnly = onLongClick != null) {
+        Row(
+            modifier = modifier
+                .then(if (tonal) Modifier.height(InputToolbarButtonSize)
+                    .clip(MaterialTheme.shapes.small)
+                    .background(MaterialTheme.colorScheme.secondaryContainer)
+                else Modifier.toolbarSurface(selected))
+                .then(
+                    if (onLongClick == null) {
+                        Modifier.clickable(onClick = onClick)
+                    } else {
+                        Modifier.combinedClickable(
+                            onClickLabel = androidx.compose.ui.res.stringResource(dev.arnv.bluke.R.string.ui_next_input_mode),
+                            onLongClickLabel = androidx.compose.ui.res.stringResource(dev.arnv.bluke.R.string.ui_configure_input_mode_cycle),
+                            onClick = onClick, onLongClick = onLongClick,
+                        )
+                    },
+                )
+                .padding(horizontal = ToolbarPillInset),
+            verticalAlignment = Alignment.CenterVertically,
+            content = content,
+        )
+    }
 }
 
 @Composable
@@ -307,4 +321,34 @@ internal fun VibrationIcon(enabled: Boolean, modifier: Modifier = Modifier, tint
     if (enabled) androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Default.Vibration, label, modifier, tint)
     else androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(dev.arnv.bluke.R.drawable.ic_vibration_off),
         label, modifier, tint)
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+internal fun ControlHint(label: String?, hoverOnly: Boolean = false, content: @Composable () -> Unit) {
+    if (label == null) {
+        content()
+        return
+    }
+    val state = rememberTooltipState()
+    val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    if (hoverOnly) {
+        val hovered by source.collectIsHoveredAsState()
+        androidx.compose.runtime.LaunchedEffect(hovered) {
+            if (hovered) {
+                kotlinx.coroutines.delay(400)
+                state.show()
+            } else state.dismiss()
+        }
+    }
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(androidx.compose.material3.TooltipAnchorPosition.Below),
+        tooltip = { PlainTooltip { Text(label) } },
+        state = state,
+        enableUserInput = !hoverOnly,
+        focusable = false,
+        modifier = if (hoverOnly) Modifier.hoverable(source) else Modifier,
+        content = content,
+    )
 }

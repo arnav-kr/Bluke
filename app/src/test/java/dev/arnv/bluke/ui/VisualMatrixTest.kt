@@ -388,6 +388,28 @@ class VisualMatrixTest {
         } finally { sound.release() }
     }
 
+    @Test fun toolbarLongPressOnlyConfiguresCycleButtons() {
+        var clicks = 0
+        var configured = 0
+        ui.setContent {
+            MyApplicationTheme {
+                Column {
+                    ToolbarPill(onClick = { clicks++ }, hint = "Show settings") {
+                        androidx.compose.material3.Text("Settings")
+                    }
+                    ToolbarPill(onClick = { clicks++ }, hint = "Next mode", onLongClick = { configured++ }) {
+                        androidx.compose.material3.Text("Cycle")
+                    }
+                }
+            }
+        }
+        ui.onNodeWithText("Settings").performTouchInput { longClick() }
+        ui.onNodeWithText("Show settings").assertIsDisplayed()
+        ui.mainClock.advanceTimeBy(2500)
+        ui.onNodeWithText("Cycle").performTouchInput { longClick() }
+        check(clicks == 0 && configured == 1)
+    }
+
     @Test fun draftSendsOnlyOnConfirmation() {
         val sound = dev.arnv.bluke.sound.KeyboardSoundSynthesizer(app)
         val events = mutableListOf<Pair<Int, Boolean>>()

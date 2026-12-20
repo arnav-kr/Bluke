@@ -1,5 +1,6 @@
 package dev.arnv.bluke.ui.theme
 
+import androidx.core.graphics.drawable.toDrawable
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
@@ -155,6 +156,14 @@ fun MyApplicationTheme(
 
   val activity = androidx.activity.compose.LocalActivity.current
   val view = androidx.compose.ui.platform.LocalView.current
+  androidx.compose.runtime.DisposableEffect(activity, scheme.surface, forceDark) {
+      val window = activity?.window
+      val previous = window?.decorView?.background
+      window?.setBackgroundDrawable(scheme.surface.toArgb().toDrawable())
+      onDispose {
+          if (forceDark) window?.setBackgroundDrawable(previous)
+      }
+  }
   androidx.compose.runtime.DisposableEffect(activity, view, useDarkTheme) {
       val controller = activity?.window?.let { androidx.core.view.WindowCompat.getInsetsController(it, view) }
       val previousStatus = controller?.isAppearanceLightStatusBars

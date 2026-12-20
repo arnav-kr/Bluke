@@ -72,14 +72,14 @@ class BlukeJourneyTest {
         try {
             ActivityScenario.launch(KeyboardSettingsActivity::class.java).use { scenario ->
                 ui.onNode(text(R.string.ui_caps_lock)).performScrollTo().performClick()
-                await(text(R.string.ui_host_controlled)).assertIsDisplayed()
+                await(text(R.string.ui_host_controlled) and hasAnyAncestor(isPopup())).assertIsDisplayed()
                 instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
                 await(text(R.string.ui_caps_lock)).assertIsDisplayed()
                 ui.onNode(text(R.string.mod_keys)).performScrollTo().performClick()
                 await(text(R.string.mod_once)).performClick()
                 ui.waitForIdle()
                 ui.onNode(text(R.string.space_shortcut)).performScrollTo().performClick()
-                await(text(R.string.space_remote)).performClick()
+                await(text(R.string.space_remote) and hasAnyAncestor(isPopup())).performClick()
                 ui.waitForIdle()
                 scenario.recreate()
                 ui.onNode(text(R.string.mod_once)).performScrollTo().assertIsDisplayed()
@@ -117,6 +117,9 @@ class BlukeJourneyTest {
                     await(hasText(app.getString(R.string.ui_create_from_s, "").trim(), substring = true)).performClick()
                     await(text(R.string.ui_theme_name))
                     captureSettings("ThemeEditorActivity")
+                    await(hasContentDescription(app.getString(R.string.preview_in))).performClick()
+                    await(hasContentDescription(app.getString(R.string.preview_out)))
+                    captureSettings("ZoomedThemeActivity")
                 }
                 val intent = android.content.Intent(app, KeyboardSettingsActivity::class.java)
                     .putExtra("phone_keyboard", true).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -158,6 +161,42 @@ class BlukeJourneyTest {
                 await(text(title))
                 captureSettings(activity.simpleName)
             }
+        }
+    }
+
+    @Test fun changeLanguageInPlace() {
+        val languages = dev.arnv.bluke.i18n.LanguagePreferences
+        val original = languages.get()
+        ActivityScenario.launch(LanguageActivity::class.java).use { scenario ->
+            lateinit var before: LanguageActivity
+            scenario.onActivity { before = it }
+            val originalTitle = before.getString(R.string.ui_language)
+            try {
+                await(hasText("Español")).performClick()
+                await(hasText("Idioma"))
+                scenario.onActivity {
+                    check(before === it) { "Language screen recreated with flags ${before.changingConfigurations.toString(16)}" }
+                }
+                captureSettings("SpanishLanguageActivity")
+            } finally {
+                scenario.onActivity { languages.set(original) }
+                await(hasText(originalTitle))
+            }
+        }
+    }
+
+    @Test fun previewWithoutSelectingSound() {
+        val prefs = app.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
+        ActivityScenario.launch(SoundPacksActivity::class.java).use {
+            val sample = dev.arnv.bluke.sound.SwitchType.entries[1].displayName
+            val play = hasContentDescription(app.getString(R.string.sound_preview, sample))
+            val stop = hasContentDescription(app.getString(R.string.stop_sound_preview, sample))
+            await(play)
+            val initial = prefs.all.toMap()
+            await(play).performClick()
+            await(stop).performClick()
+            await(play)
+            check(prefs.all == initial)
         }
     }
 

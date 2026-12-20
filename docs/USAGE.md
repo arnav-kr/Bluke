@@ -141,14 +141,18 @@ Open the phone icon and choose how to type.
 
 ## 4. Settings & Customization
 
+Hover over toolbar buttons for a label. On touchscreens, hold a single-action icon for a hint. Holding a mode, layout, theme or sound selector opens its settings.
+
 Use **Search settings** to find a control by name. Try **Caps Lock** or **Extra keys**. Open a result, then go back to return to the same search. Clear the query to browse all available results.
 
 ### Personalization
 * **Keyboard Theme Studio:**
+  * Use the layout menu to preview another keyboard. Tap the magnifier to enlarge the keys, drag to pan and tap a key to edit it. The preview keeps your active layout unchanged.
   * Choose from built-in theme presets: *Olivia, Dracula, Model M, Mizu, Oblivion, Cafe, Laser, HHKB, 9009, 8008*.
   * Create custom themes using the visual color picker.
   * Customize case color, matte or metallic finish, plate accents, keycap groups, and individual keys.
 * **Key Sound Packs & Mechvibes Import:**
+  * Tap Play to hear a sample through media audio. Tap the sound name to select it. The checkbox controls whether it appears in the toolbar cycle.
   * Choose from 12 built-in switch sounds: *Cherry MX Brown, Holy Panda, Alpaca, Turquoise Tealios, Gateron Black Ink, Cherry MX Black, Cherry MX Blue, Kailh Box Navy, Buckling Spring, SKCM Blue Alps, Topre 45g, NovelKeys Cream*.
   * **Import Mechvibes Packs:** Tap Import to load any standard Mechvibes ZIP sound pack (including audio sprite packs) from your phone's files.
   * Delete imported packs anytime (built-in switch sounds are permanently available).

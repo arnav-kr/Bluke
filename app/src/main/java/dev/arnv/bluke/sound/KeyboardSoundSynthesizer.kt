@@ -178,23 +178,6 @@ class KeyboardSoundSynthesizer(private val context: Context) {
         }
     }
 
-    private fun SwitchType.toFolderName(): String {
-        return when (this) {
-            SwitchType.CHERRY_MX_BROWN -> "mxbrown"
-            SwitchType.HOLY_PANDA -> "holypanda"
-            SwitchType.ALPACAS -> "alpaca"
-            SwitchType.TURQUOISE_TEALIOS -> "turquoise"
-            SwitchType.GATERON_BLACK_INK -> "blackink"
-            SwitchType.CHERRY_MX_BLACK -> "mxblack"
-            SwitchType.CHERRY_MX_BLUE -> "mxblue"
-            SwitchType.KAILH_BOX_NAVY -> "boxnavy"
-            SwitchType.BUCKLING_SPRING -> "buckling"
-            SwitchType.SKCM_BLUE_ALPS -> "bluealps"
-            SwitchType.TOPRE -> "topre"
-            SwitchType.NOVELKEYS_CREAM -> "cream"
-        }
-    }
-
     private fun getSoundKey(keyCode: Int): String {
         return when (keyCode) {
             0x2C -> "SPACE"     // KEY_SPACE
@@ -706,5 +689,22 @@ class KeyboardSoundSynthesizer(private val context: Context) {
             }
             out.write(byteBuffer.array())
         }
+    }
+}
+
+internal fun SwitchType.toFolderName(): String {
+    return when (this) {
+        SwitchType.CHERRY_MX_BROWN -> "mxbrown"
+        SwitchType.HOLY_PANDA -> "holypanda"
+        SwitchType.ALPACAS -> "alpaca"
+        SwitchType.TURQUOISE_TEALIOS -> "turquoise"
+        SwitchType.GATERON_BLACK_INK -> "blackink"
+        SwitchType.CHERRY_MX_BLACK -> "mxblack"
+        SwitchType.CHERRY_MX_BLUE -> "mxblue"
+        SwitchType.KAILH_BOX_NAVY -> "boxnavy"
+        SwitchType.BUCKLING_SPRING -> "buckling"
+        SwitchType.SKCM_BLUE_ALPS -> "bluealps"
+        SwitchType.TOPRE -> "topre"
+        SwitchType.NOVELKEYS_CREAM -> "cream"
     }
 }

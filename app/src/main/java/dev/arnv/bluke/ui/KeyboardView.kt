@@ -1,5 +1,7 @@
 package dev.arnv.bluke.ui
 
+import androidx.compose.foundation.gestures.detectTapGestures
+
 import androidx.compose.ui.semantics.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -76,27 +78,18 @@ fun KeyboardView(
                 .border(1.5.dp, Color.White.copy(alpha = 0.15f), RoundedCornerShape(10.dp))
                 .padding(platePadding)
                 .pointerInput(baseUnitWidth, allKeys, onKeySelected) {
+                    if (onKeySelected != null) {
+                        // Only select on release. A drag belongs to the preview scroller.
+                        detectTapGestures { pos ->
+                            val unit = baseUnitWidth.toPx()
+                            allKeys.lastOrNull { key ->
+                                pos.x in key.x * unit..(key.x + key.widthRatio) * unit &&
+                                    pos.y in key.y * unit..(key.y + key.heightRatio) * unit
+                            }?.let(onKeySelected)
+                        }
+                        return@pointerInput
+                    }
                         awaitPointerEventScope {
-                            if (onKeySelected != null) {
-                                var pointerWasDown = false
-                                while (true) {
-                                    val event = awaitPointerEvent()
-                                    val pressedChange = event.changes.firstOrNull { it.pressed }
-                                    if (pressedChange != null && !pointerWasDown) {
-                                        val pos = pressedChange.position
-                                        allKeys.lastOrNull { key ->
-                                            val keyLeft = baseUnitWidth.toPx() * key.x
-                                            val keyRight = keyLeft + baseUnitWidth.toPx() * key.widthRatio
-                                            val keyTop = baseUnitWidth.toPx() * key.y
-                                            val keyBottom = keyTop + baseUnitWidth.toPx() * key.heightRatio
-                                            pos.x in keyLeft..keyRight && pos.y in keyTop..keyBottom
-                                        }?.let(onKeySelected)
-                                    }
-                                    pointerWasDown = pressedChange != null
-                                    event.changes.forEach { it.consume() }
-                                }
-                            }
-
                             // Map of PointerId to List of KeyCodes currently being pressed by that pointer
                             val currentPointers = mutableMapOf<Long, List<Int>>()
                             

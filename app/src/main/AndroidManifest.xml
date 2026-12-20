@@ -40,8 +40,8 @@
             </intent-filter>
         </activity>
         
-        <activity android:name=".SettingsActivity" android:theme="@style/Theme.MyApplication" />
-        <activity android:name=".LanguageActivity" android:theme="@style/Theme.MyApplication" />
+        <activity android:name=".SettingsActivity" android:configChanges="locale|layoutDirection|screenLayout" android:theme="@style/Theme.MyApplication" />
+        <activity android:name=".LanguageActivity" android:configChanges="locale|layoutDirection|screenLayout" android:theme="@style/Theme.MyApplication" />
         <activity android:name=".LookAndFeelActivity" android:theme="@style/Theme.MyApplication" />
         <activity android:name=".KeyboardThemesActivity" android:theme="@style/Theme.MyApplication" />
         <activity android:name=".KeyboardSettingsActivity" android:theme="@style/Theme.MyApplication" />

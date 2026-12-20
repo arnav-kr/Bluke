@@ -89,9 +89,23 @@ class PhoneTypingJourneyTest {
             field.performTextReplacement("ab")
             send.assertIsEnabled().performClick()
             ui.waitUntil(10_000) { draft.text.isEmpty() }
+            val done = app.getString(R.string.ime_done)
+            ui.onNodeWithText(done).assertExists()
+            ui.mainClock.advanceTimeBy(3000)
+            ui.onNodeWithText(done).assertDoesNotExist()
             ui.runOnIdle {
                 check(events == listOf(4 to true, 4 to false, 5 to true, 5 to false))
             }
+            tap(R.string.ime_live)
+            val clipboard = app.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            ui.runOnIdle {
+                events.clear()
+                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("test", "abc"))
+            }
+            ui.onNodeWithContentDescription(app.getString(R.string.ui_type_the_clipboard_on_the_host)).performClick()
+            ui.waitUntil(10000) { events.size == 6 }
+            ui.mainClock.advanceTimeBy(600)
+            ui.onNodeWithTag("phone_keyboard_status_notice").assertDoesNotExist()
         } finally { manager.close(); sound.release() }
     }
 }

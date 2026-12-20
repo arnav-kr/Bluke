@@ -2,5 +2,7 @@
 <resources>
 
     <style name="Theme.MyApplication" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:colorBackground">#FFF8FF</item>
+        <item name="android:windowBackground">?android:attr/colorBackground</item>
     </style>
 </resources>
