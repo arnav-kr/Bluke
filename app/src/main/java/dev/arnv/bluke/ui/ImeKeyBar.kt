@@ -218,24 +218,46 @@ object ImeKeyBar {
     // editable slot, never a key that can emit host input.
     const val GAP = "~"
     fun id(token: String) = token.substringBefore(':')
-    fun span(token: String) = token.substringAfter(':', "").toIntOrNull()?.takeIf { it in 2..MAX_KEYS_PER_ROW } ?: 1
-    fun token(id: String, width: Int) = if (width <= 1 || id == GAP) id else "$id:$width"
+    fun span(token: String) = token.substringAfter(':', "").substringBefore(':').toIntOrNull()
+        ?.takeIf { it in 2..MAX_KEYS_PER_ROW } ?: 1
+
+    // Leftward growth moves the leading edge. Remember how many slots to
+    // restore there when narrowing, including across editor recreation.
+    private fun leftSpan(token: String) = if (token.count { it == ':' } == 2)
+        token.substringAfterLast(':').toIntOrNull()?.coerceIn(0, span(token) - 1) ?: 0 else 0
+
+    private fun token(id: String, width: Int, left: Int = 0) = when {
+        width <= 1 || id == GAP -> id
+        left == 0 -> "$id:$width"
+        else -> "$id:$width:$left"
+    }
+
+    fun assign(value: String, position: String) = token(id(value), span(position), leftSpan(position))
     fun columns(row: List<String>) = row.sumOf(::span)
+
+    /** Older layouts could have different row lengths. Pad without moving existing assignments. */
+    fun grid(rows: List<List<String>>): List<List<String>> {
+        val width = rows.maxOf(::columns)
+        return rows.map { it + List(width - columns(it)) { GAP } }
+    }
 
     fun resize(row: List<String>, slot: Int, delta: Int): List<String> {
         val key = row.getOrNull(slot) ?: return row
-        if (key == GAP || delta !in listOf(-1, 1)) return row
+        if (key == GAP || (delta != -1 && delta != 1)) return row
         val width = span(key) + delta
         if (width !in 1..MAX_KEYS_PER_ROW) return row
+        val left = leftSpan(key)
         val next = row.toMutableList()
-        if (delta < 0) next.add(slot + 1, GAP)
-        else if (row.getOrNull(slot + 1) == GAP) next.removeAt(slot + 1)
-        else if (row.getOrNull(slot - 1) == GAP) {
-            next[slot] = token(id(key), width)
+        if (delta < 0) {
+            next[slot] = token(id(key), width, (left - 1).coerceAtLeast(0))
+            next.add(if (left > 0) slot else slot + 1, GAP)
+        } else if (row.getOrNull(slot + 1) == GAP) {
+            next[slot] = token(id(key), width, left)
+            next.removeAt(slot + 1)
+        } else if (row.getOrNull(slot - 1) == GAP) {
+            next[slot] = token(id(key), width, left + 1)
             next.removeAt(slot - 1)
-            return next
-        } else if (columns(row) >= MAX_KEYS_PER_ROW) return row
-        next[slot] = token(id(key), width)
+        }
         return next
     }
 
@@ -271,7 +293,7 @@ object ImeKeyBar {
                         val key = id(value)
                         if (key != GAP && (key !in BY_ID || !used.add(key))) continue
                         val width = if (key == GAP) 1 else span(value).coerceAtMost(left)
-                        add(token(key, width))
+                        add(token(key, width, leftSpan(value).coerceAtMost(width - 1)))
                         left -= width
                     }
                 }

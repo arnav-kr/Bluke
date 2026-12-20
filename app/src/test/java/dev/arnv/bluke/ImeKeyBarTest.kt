@@ -43,6 +43,13 @@ class ImeKeyBarTest {
     }
 
     @Test fun spansAndGapsSurviveRepeatedSavesAndRemainBounded() {
+        val original = listOf("esc", "~", "tab", "mod_ctrl")
+        val grownLeft = ImeKeyBar.resize(original, 2, 1)
+        val restored = ImeKeyBar.deserialize(ImeKeyBar.serialize(listOf(grownLeft))).single()
+        assertEquals(original, ImeKeyBar.resize(restored, 1, -1))
+        assertEquals(original, ImeKeyBar.resize(original, 3, 1))
+        assertEquals(listOf(original, listOf("enter", "~", "~", "~")),
+            ImeKeyBar.grid(listOf(original, listOf("enter"))))
         var row = listOf("esc", "~", "~", "tab", "~", "mod_ctrl")
         val random = kotlin.random.Random(490)
         repeat(1024) {
@@ -52,7 +59,7 @@ class ImeKeyBarTest {
             assertEquals(listOf(row), ImeKeyBar.deserialize(stored))
             val resolved = ImeKeyBar.resolve(listOf(row)).single()
             assertEquals(listOf("esc", "tab", "mod_ctrl"), resolved.filter { it.action != ImeKeyBar.Action.Empty }.map { it.id })
-            assertTrue(resolved.sumOf { it.span } in 6..10)
+            assertEquals(6, resolved.sumOf { it.span })
         }
         assertEquals(listOf(listOf("tab:9", "esc")), ImeKeyBar.deserialize("tab:9,esc:8,enter"))
         assertEquals(listOf(listOf("tab", "esc")), ImeKeyBar.deserialize("tab:-1,tab:2,esc:9999999999999"))

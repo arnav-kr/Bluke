@@ -632,10 +632,12 @@
     <string name="add_to_row">Add to row %1$d</string>
     <string name="touchpad_summary">Pointer speed, scrolling and buttons</string>
     <string name="empty_key_slot">Row %1$d, empty slot %2$d</string>
-    <string name="key_slots_count">Slots: %1$d</string>
+    <string name="key_slots_count">Slots per row: %1$d</string>
     <string name="remove_slot">Remove empty slot</string>
     <string name="add_slot">Add empty slot</string>
     <string name="key_width">Key width: %1$d×</string>
     <string name="narrow_key">Make key narrower</string>
     <string name="widen_key">Make key wider</string>
+    <string name="swap_key">Swap with</string>
+    <string name="key_width_hint">Free a slot beside this key to widen it.</string>
 </resources>

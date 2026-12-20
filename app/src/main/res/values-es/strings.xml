@@ -637,10 +637,12 @@
     <string name="add_to_row">Añadir a la fila %1$d</string>
     <string name="touchpad_summary">Velocidad del puntero, desplazamiento y botones</string>
     <string name="empty_key_slot">Fila %1$d, espacio vacío %2$d</string>
-    <string name="key_slots_count">Espacios: %1$d</string>
+    <string name="key_slots_count">Espacios por fila: %1$d</string>
     <string name="remove_slot">Quitar espacio vacío</string>
     <string name="add_slot">Añadir espacio vacío</string>
     <string name="key_width">Ancho: %1$d×</string>
     <string name="narrow_key">Reducir ancho</string>
     <string name="widen_key">Aumentar ancho</string>
+    <string name="swap_key">Intercambiar con</string>
+    <string name="key_width_hint">Deja un espacio junto a la tecla para ampliarla.</string>
 </resources>

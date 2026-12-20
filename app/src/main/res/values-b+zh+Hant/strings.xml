@@ -626,10 +626,12 @@
     <string name="add_to_row">新增至第 %1$d 列</string>
     <string name="touchpad_summary">指標速度、捲動和按鈕</string>
     <string name="empty_key_slot">第 %1$d 列，空位 %2$d</string>
-    <string name="key_slots_count">格數：%1$d</string>
+    <string name="key_slots_count">每列格數: %1$d</string>
     <string name="remove_slot">刪除空位</string>
     <string name="add_slot">新增空位</string>
     <string name="key_width">按鍵寬度：%1$d×</string>
     <string name="narrow_key">縮小按鍵</string>
     <string name="widen_key">加寬按鍵</string>
+    <string name="swap_key">交換按鍵</string>
+    <string name="key_width_hint">請先騰出相鄰的空位。</string>
 </resources>

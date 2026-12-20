@@ -300,13 +300,17 @@ class VisualMatrixTest {
         var taps = 0
         ui.setContent {
             MyApplicationTheme {
-                ShortcutRail(ImeKeyBar.resolve(ImeKeyBar.deserialize("esc,~,tab:2,enter"))) { _, _, _ -> taps++ }
+                ShortcutRail(ImeKeyBar.resolve(ImeKeyBar.deserialize("esc,~,tab:2,enter|mod_ctrl,mod_alt,left,right,backspace,del,cmd_paste|f1"))) { _, _, _ -> taps++ }
             }
         }
         fun bounds(id: String) = ui.onNodeWithTag("phone_keyboard_key_$id").fetchSemanticsNode().boundsInRoot
         val esc = bounds("esc")
         val tab = bounds("tab")
-        check(kotlin.math.abs(tab.width - 2 * esc.width) <= 2f)
+        check(tab.width == 2 * esc.width)
+        check(bounds("f1").width == esc.width && bounds("f1").left == esc.left)
+        check(bounds("cmd_paste").width == esc.width)
+        check(bounds("left").left == tab.left && bounds("right").right == tab.right)
+        check(bounds("backspace").left == bounds("enter").left)
         check(kotlin.math.abs(tab.left - esc.right - esc.width) <= 2f)
         ui.onRoot().performTouchInput {
             click(androidx.compose.ui.geometry.Offset((esc.right + tab.left) / 2f, esc.center.y))
@@ -347,6 +351,31 @@ class VisualMatrixTest {
         check(moveShortcut(duplicate, first, across) == duplicate)
         check(moveShortcut(duplicate, KeySlot(0, 1), across) == duplicate)
         check(moveShortcut(sample, first, KeySlot(1, 10)) == sample)
+        check(removeShortcut(listOf(listOf("esc")), first) == listOf(listOf("esc")))
+        check(removeShortcut(sample, first) == listOf(full))
+        check(removeShortcut(listOf(listOf("esc:2", "tab")), first).single() == listOf("~", "~", "tab"))
+        val esc = ui.onNodeWithTag("phone_keyboard_key_esc")
+        val start = esc.fetchSemanticsNode().boundsInRoot.center
+        val outside = start.copy(y = ui.onNodeWithTag("shortcut_preview").fetchSemanticsNode().boundsInRoot.bottom + 40f)
+        for (finish in listOf("cancel", "return", "drop")) {
+            ui.onRoot().performTouchInput { down(start) }
+            ui.mainClock.advanceTimeBy(750)
+            ui.onRoot().performTouchInput { advanceEventTime(750); moveTo(outside) }
+            ui.onRoot().performTouchInput {
+                when (finish) {
+                    "cancel" -> cancel()
+                    "return" -> { moveTo(start); up() }
+                    else -> up()
+                }
+            }
+            if (finish == "drop") {
+                esc.assertDoesNotExist()
+                capture("shortcut-discard")
+                ui.onNodeWithTag("gap_0_0").assertIsDisplayed()
+                ui.onNodeWithTag("undo_keys").activate()
+            } else ui.onNodeWithTag("undo_keys").assertDoesNotExist()
+            esc.assertExists()
+        }
         drag("esc", "tab")
         ui.onNodeWithTag("undo_keys").activate()
         drag("esc", "mod_shift")
@@ -356,10 +385,14 @@ class VisualMatrixTest {
         }
         ui.onNodeWithTag("undo_keys").activate()
         ui.onNodeWithTag("phone_keyboard_key_mod_ctrl").activate()
+        ui.onNodeWithTag("key_widen").assertIsNotEnabled()
         capture("shortcut-selected")
         ui.onNodeWithText(app.getString(R.string.keys_done)).activate()
         ui.onNodeWithTag("manage_rows").activate()
-        ui.onNodeWithTag("more_slots_0").activate()
+        ui.onNodeWithTag("fewer_slots").assertIsNotEnabled()
+        ui.onNodeWithTag("more_slots").activate()
+        ui.onNodeWithTag("fewer_slots").activate()
+        repeat(2) { ui.onNodeWithTag("more_slots").activate() }
         ui.onNodeWithText(app.getString(R.string.keys_done)).activate()
         ui.onNodeWithTag("gap_0_7").performScrollTo().activate()
         capture("shortcut-picker")
@@ -367,6 +400,18 @@ class VisualMatrixTest {
         ui.onNodeWithText(app.getString(R.string.keys_modifiers)).assertExists()
         ui.onNodeWithTag("pick_mod_cmd").performScrollTo().performClick()
         ui.onNodeWithTag("phone_keyboard_key_mod_cmd").performScrollTo().performClick()
+        // Choosing a key already in this row swaps its previous location with Cmd.
+        ui.onNodeWithTag("pick_mod_ctrl").performScrollTo().activate()
+        ui.onNodeWithTag("save_key_rows_btn").activate()
+        ui.runOnIdle { check(saved!![0][2] == "mod_cmd" && saved!![0][7] == "mod_ctrl") }
+        ui.onNodeWithTag("phone_keyboard_key_mod_cmd").performScrollTo().activate()
+        ui.onNodeWithTag("pick_f3").performScrollTo().activate()
+        ui.onNodeWithTag("phone_keyboard_key_mod_cmd").assertDoesNotExist()
+        ui.onNodeWithTag("phone_keyboard_key_f3").performScrollTo().activate()
+        ui.onNodeWithTag("pick_mod_cmd").performScrollTo().activate()
+        ui.onNodeWithTag("phone_keyboard_key_mod_cmd").performScrollTo().activate()
+        ui.onNodeWithTag("pick_mod_ctrl").performScrollTo().activate()
+        ui.onNodeWithTag("phone_keyboard_key_mod_cmd").performScrollTo().activate()
         ui.onNodeWithTag("key_widen").activate()
         ui.onNodeWithTag("key_narrow").activate()
         ui.onNodeWithTag("gap_0_8").assertExists()
@@ -386,7 +431,10 @@ class VisualMatrixTest {
         ui.onNodeWithTag("remove_row_2").performScrollTo().activate()
         ui.onNodeWithText(app.getString(R.string.keys_done)).activate()
         ui.onNodeWithTag("save_key_rows_btn").performClick()
-        ui.runOnIdle { check(saved!!.first().takeLast(2) == listOf("mod_cmd:2", "end")) }
+        ui.runOnIdle {
+            check(saved!!.first().takeLast(2) == listOf("mod_cmd:2", "end"))
+            check(saved!!.all { ImeKeyBar.columns(it) == 9 })
+        }
     }
 
     @Test fun commandShortcutsUseTheSamePicker() {
@@ -419,8 +467,8 @@ class VisualMatrixTest {
             assertPhoneControls()
             capture("phone-keyboard-offline")
             ui.runOnIdle { connected = true }
-            ui.onNodeWithText("Cmd+V").performScrollTo().assertIsDisplayed().activate()
-            ui.onAllNodesWithText("Cmd+V").assertCountEquals(2)
+            ui.onNodeWithContentDescription("Cmd+V").performScrollTo().assertIsDisplayed().activate()
+            ui.onNodeWithText("Cmd+V").assertIsDisplayed()
             capture("phone-keyboard-command")
         } finally {
             sound.release()

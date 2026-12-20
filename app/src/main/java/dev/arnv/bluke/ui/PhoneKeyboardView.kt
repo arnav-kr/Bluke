@@ -34,6 +34,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.role
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 
 
 import dev.arnv.bluke.R
@@ -765,10 +767,11 @@ internal fun ShortcutRail(
     onKey: (Int, Int, ImeKeyBar.KeyDef) -> Unit,
 ) {
     CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
-        Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 4.dp)
-            .verticalScroll(rememberScrollState())) {
+        val columns = rows.maxOfOrNull { keys -> keys.sumOf { it.span } } ?: 0
+        ShortcutGrid(columns, Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 16.dp)
+            .verticalScroll(rememberScrollState())) { unit ->
             rows.forEachIndexed { index, keys ->
-                KeyBarRow(keys, latchStates, if (selectedRow == index) selectedKey else -1,
+                KeyBarRow(keys, latchStates, if (selectedRow == index) selectedKey else -1, unit,
                     holdKey = holdKey, heldKeys = heldKeys) { col, def ->
                     onKey(index, col, def)
                 }
@@ -809,34 +812,22 @@ private fun shortcutIcon(id: String) = when (id) {
 }
 
 
+// Measure a column once in whole pixels, so a span always ends on the same
+// boundary as the corresponding number of individual keys. Labels never set width.
 @Composable
-internal fun KeyBarRow(
-    keys: List<ImeKeyBar.KeyDef>,
-    latchStates: Map<Int, ModifierLatch.State>,
-    selected: Int,
+internal fun ShortcutGrid(
+    columns: Int,
+    modifier: Modifier = Modifier,
     scroll: androidx.compose.foundation.ScrollState = rememberScrollState(),
-    cell: (Int) -> Modifier = { Modifier },
-    emptySlot: (@Composable (Modifier, Int) -> Unit)? = null,
-    holdKey: ((ImeKeyBar.KeyDef) -> (() -> Unit)?)? = null,
-    heldKeys: List<Int> = emptyList(),
-    onPress: (Int, ImeKeyBar.KeyDef) -> Unit,
+    content: @Composable (androidx.compose.ui.unit.Dp) -> Unit,
 ) {
-    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
-    val style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
-    val density = androidx.compose.ui.platform.LocalDensity.current
-    val minimums = remember(keys, density, style, measurer) {
-        keys.map { key ->
-            if (shortcutIcon(key.id) != null) 40.dp * key.span else with(density) {
-                maxOf(40.dp * key.span, measurer.measure(key.label, style).size.width.toDp() + 8.dp)
-            }
+    BoxWithConstraints(modifier, contentAlignment = Alignment.TopCenter) {
+        val count = maxOf(1, columns)
+        val unit = with(androidx.compose.ui.platform.LocalDensity.current) {
+            (constraints.maxWidth / count).coerceIn(40.dp.roundToPx(), 88.dp.roundToPx()).toDp()
         }
-    }
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        // A long name should not force every short key to grow and push the last key off screen.
-        val uniform = keys.indices.maxOf { minimums[it] / keys[it].span } * keys.sumOf { it.span } <= maxWidth
-        val rowWidth = maxOf(maxWidth, minimums.fold(0.dp) { sum, width -> sum + width })
         val indicator = MaterialTheme.colorScheme.onSurfaceVariant
-        Row(Modifier.drawWithContent {
+        Column(Modifier.drawWithContent {
             drawContent()
             if (scroll.maxValue in 1 until Int.MAX_VALUE) {
                 val width = size.width * size.width / (size.width + scroll.maxValue)
@@ -844,44 +835,60 @@ internal fun KeyBarRow(
                 drawRoundRect(indicator.copy(alpha = .65f), androidx.compose.ui.geometry.Offset(left, size.height - 3.dp.toPx()),
                     androidx.compose.ui.geometry.Size(width, 2.dp.toPx()), androidx.compose.ui.geometry.CornerRadius(1.dp.toPx()))
             }
-        }.horizontalScroll(scroll).width(rowWidth),
-            horizontalArrangement = Arrangement.Start) {
-            for ((index, def) in keys.withIndex()) {
-                val code = when (val action = def.action) {
-                    is ImeKeyBar.Action.Modifier -> action.keyCode
-                    is ImeKeyBar.Action.Key -> action.keyCode
-                    is ImeKeyBar.Action.Combo -> action.keyCode
-                    else -> null
-                }
-                val state = when {
-                    index == selected || code in heldKeys -> ModifierLatch.State.ONCE
-                    else -> if (def.action is ImeKeyBar.Action.Modifier) latchStates[code] else null
-                }
-                val slot = Modifier.weight(if (uniform) def.span.toFloat() else minimums[index].value).then(cell(index))
-                if (def.action == ImeKeyBar.Action.Empty) {
-                    if (emptySlot != null) emptySlot(slot, index) else Spacer(slot.height(48.dp))
-                } else {
-                    val key = if (holdKey != null && def.action !is ImeKeyBar.Action.Special) {
-                        val begin by rememberUpdatedState(holdKey)
-                        slot.pointerInput(def.id) {
-                            awaitEachGesture {
-                                val down = awaitFirstDown(requireUnconsumed = false)
-                                val longPress = awaitLongPressOrCancellation(down.id) ?: return@awaitEachGesture
-                                if (longPress.id != down.id) return@awaitEachGesture
-                                val end = begin(def)
-                                try {
-                                    while (true) {
-                                        val change = awaitPointerEvent(PointerEventPass.Initial).changes
-                                            .firstOrNull { it.id == down.id } ?: break
-                                        change.consume()
-                                        if (!change.pressed) break
-                                    }
-                                } finally { end?.invoke() }
-                            }
+        }.horizontalScroll(scroll).width(unit * count)) {
+            content(unit)
+        }
+    }
+}
+
+@Composable
+internal fun KeyBarRow(
+    keys: List<ImeKeyBar.KeyDef>,
+    latchStates: Map<Int, ModifierLatch.State>,
+    selected: Int,
+    unit: androidx.compose.ui.unit.Dp,
+    cell: (Int) -> Modifier = { Modifier },
+    emptySlot: (@Composable (Modifier, Int) -> Unit)? = null,
+    holdKey: ((ImeKeyBar.KeyDef) -> (() -> Unit)?)? = null,
+    heldKeys: List<Int> = emptyList(),
+    onPress: (Int, ImeKeyBar.KeyDef) -> Unit,
+) {
+    Row {
+        for ((index, def) in keys.withIndex()) {
+            val code = when (val action = def.action) {
+                is ImeKeyBar.Action.Modifier -> action.keyCode
+                is ImeKeyBar.Action.Key -> action.keyCode
+                is ImeKeyBar.Action.Combo -> action.keyCode
+                else -> null
+            }
+            val state = when {
+                index == selected || code in heldKeys -> ModifierLatch.State.ONCE
+                else -> if (def.action is ImeKeyBar.Action.Modifier) latchStates[code] else null
+            }
+            val slot = Modifier.width(unit * def.span).then(cell(index))
+            if (def.action == ImeKeyBar.Action.Empty) {
+                if (emptySlot != null) emptySlot(slot, index) else Spacer(slot.height(48.dp))
+            } else {
+                val key = if (holdKey != null && def.action !is ImeKeyBar.Action.Special) {
+                    val begin by rememberUpdatedState(holdKey)
+                    slot.pointerInput(def.id) {
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            val longPress = awaitLongPressOrCancellation(down.id) ?: return@awaitEachGesture
+                            if (longPress.id != down.id) return@awaitEachGesture
+                            val end = begin(def)
+                            try {
+                                while (true) {
+                                    val change = awaitPointerEvent(PointerEventPass.Initial).changes
+                                        .firstOrNull { it.id == down.id } ?: break
+                                    change.consume()
+                                    if (!change.pressed) break
+                                }
+                            } finally { end?.invoke() }
                         }
-                    } else slot
-                    KeyBarKey(def.label, state ?: ModifierLatch.State.OFF, key, def.id) { onPress(index, def) }
-                }
+                    }
+                } else slot
+                KeyBarKey(def.label, state ?: ModifierLatch.State.OFF, key, def.id) { onPress(index, def) }
             }
         }
     }
@@ -1058,6 +1065,15 @@ private fun KeyBarKey(
         if (symbol != null) {
             val description = ImeKeyBar.byId(testTagSuffix)?.pickerName() ?: label
             Icon(symbol, description, Modifier.size(21.dp).scale(if (testTagSuffix == "del") -1f else 1f, 1f), tint = textColor)
+        } else if (label.startsWith("Cmd+")) {
+            Row(Modifier.clearAndSetSemantics { contentDescription = label },
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                Icon(Icons.Default.KeyboardCommandKey, null, Modifier.size(15.dp), tint = textColor)
+                if (testTagSuffix == "cmd_tab") {
+                    Icon(Icons.AutoMirrored.Filled.KeyboardTab, null, Modifier.size(16.dp), tint = textColor)
+                } else Text(label.substringAfter('+'), color = textColor, maxLines = 1,
+                    style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+            }
         } else Text(
             text = label,
             color = textColor,
