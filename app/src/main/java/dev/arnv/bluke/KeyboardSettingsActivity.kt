@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package dev.arnv.bluke
 
 import androidx.compose.ui.res.stringResource
@@ -80,236 +82,231 @@ class KeyboardSettingsActivity : BlukeActivity() {
                 }
                 var keyBarRows by remember { mutableStateOf(ImeKeyBar.load(preferences)) }
                 val phone = intent.getBooleanExtra("phone_keyboard", false)
-                var dialog by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<KeyboardDialog?>(null) }
-                fun closeEditor() { dialog = null }
+                var dialog by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(KeyboardDialog.entries.firstOrNull {
+                    it.name == intent.getStringExtra("keyboard_page")
+                }) }
+                fun closeEditor() {
+                    if (intent.hasExtra("keyboard_page")) finish() else dialog = null
+                }
                 val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
                 val pageScroll = rememberScrollState()
-                if (dialog == KeyboardDialog.EXTRA_KEYS) {
-                    ShortcutScreen(keyBarRows, ::closeEditor) { rows ->
-                        ImeKeyBar.save(preferences, rows)
-                        keyBarRows = ImeKeyBar.load(preferences)
-                        closeEditor()
-                    }
-                    return@MyApplicationTheme
-                }
-
-                if (dialog == null) Scaffold(
-                    modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-                    topBar = {
-                        LargeTopAppBar(
-                            title = { Text(stringResource(if (phone) R.string.ui_phone_keyboard else R.string.ui_keyboard)) },
-                            navigationIcon = {
-                                IconButton(onClick = ::finish) {
-                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = uiResources.getString(R.string.ui_back))
-                                }
-                            },
-                            scrollBehavior = scrollBehavior,
-                        )
-                    },
-                ) { padding ->
-                    Column(
-                        modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(pageScroll),
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
-                    ) {
-                        Spacer(Modifier.height(8.dp))
-                        if (!phone) {
-                            SettingsCardGroup(items = listOf(
-                                SettingsItemData(
-                                    title = uiResources.getString(R.string.ui_phone_keyboard),
-                                    subtitle = uiResources.getString(R.string.keys_edit),
-                                    icon = { Icon(Icons.Default.PhoneAndroid, null, tint = MaterialTheme.colorScheme.primary) },
-                                    onClick = { startActivity(Intent(this@KeyboardSettingsActivity, KeyboardSettingsActivity::class.java)
-                                        .putExtra("phone_keyboard", true)) },
-                                )
-                            ))
-                            SettingsGroup(title = uiResources.getString(R.string.ui_behaviour)) {
-                                Column(modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp)) {
-                                    Text(stringResource(R.string.ui_key_touch_area), style = MaterialTheme.typography.titleMedium)
-                                    Text(
-                                        uiResources.getString(R.string.ui_broader_values_make_keys_easier_to_hit_but_can_increase_adjacent_key_pre),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                    val slider = remember { androidx.compose.material3.SliderState(keySensitivity, 9, 0f..10f) }
-                                    slider.value = keySensitivity
-                                    Slider(
-                                        state = slider,
-                                        onValueChange = {
-                                            keySensitivity = it
-                                            preferences.edit { putFloat("key_sensitivity", it) }
-                                        },
-                                    )
-                                    Text(
-                                        if (keySensitivity <= 3f) uiResources.getString(R.string.ui_precise) else if (keySensitivity >= 8f) uiResources.getString(R.string.ui_broad) else uiResources.getString(R.string.ui_balanced),
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = MaterialTheme.colorScheme.primary,
-                                    )
-                                }
-                            }
-                            SettingsCardGroup(
-                                items = listOf(
-                                    SettingsItemData(
-                                        title = uiResources.getString(R.string.ui_typing_layout),
-                                        subtitle = uiResources.getString(R.string.ui_s_host_s, characterLayout.displayName, characterLayout.hostLayoutName),
-                                        icon = { Icon(Icons.Default.Keyboard, null, tint = MaterialTheme.colorScheme.primary) },
-                                        onClick = { dialog = KeyboardDialog.TYPING_LAYOUT },
-                                    ),
-                                    SettingsItemData(
-                                        title = uiResources.getString(R.string.mod_keys),
-                                        subtitle = modifierChoices.getOrElse(modifiers) { modifierChoices.first() },
-                                        icon = { Icon(Icons.Default.Keyboard, null, tint = MaterialTheme.colorScheme.primary) },
-                                        onClick = { dialog = KeyboardDialog.MODIFIERS },
-                                    ),
-                                    SettingsItemData(
-                                        title = uiResources.getString(R.string.space_shortcut),
-                                        subtitle = spaceChoices.getOrElse(shortcut) { spaceChoices.first() },
-                                        icon = { Icon(Icons.Default.Keyboard, null, tint = MaterialTheme.colorScheme.primary) },
-                                        onClick = { dialog = KeyboardDialog.SPACE },
-                                    ),
-                                    SettingsItemData(
-                                        title = uiResources.getString(R.string.ui_caps_lock),
-                                        subtitle = if (lockSyncMode == "host") uiResources.getString(R.string.ui_follow_host_indicators) else uiResources.getString(R.string.ui_track_locally_on_this_phone),
-                                        icon = { Icon(Icons.Default.Settings, null, tint = MaterialTheme.colorScheme.primary) },
-                                        onClick = { dialog = KeyboardDialog.CAPS_LOCK },
-                                    ),
-                                ),
-                            )
-                            SettingsCardGroup(
-                                title = uiResources.getString(R.string.ui_customization),
-                                items = listOf(
-                                    SettingsItemData(
-                                        title = uiResources.getString(R.string.ui_layouts),
-                                        subtitle = uiResources.getString(R.string.ui_choose_a_layout_and_toolbar_cycle_choices),
-                                        icon = { Icon(Icons.Default.Keyboard, null, tint = MaterialTheme.colorScheme.primary) },
-                                        onClick = { startActivity(Intent(this@KeyboardSettingsActivity, KeyboardLayoutsActivity::class.java)) },
-                                    ),
-                                    SettingsItemData(
-                                        title = uiResources.getString(R.string.ui_themes),
-                                        subtitle = uiResources.getString(R.string.ui_keyboard_colors_case_and_toolbar_cycle_choices),
-                                        icon = { Icon(Icons.Default.Palette, null, tint = MaterialTheme.colorScheme.primary) },
-                                        onClick = { startActivity(Intent(this@KeyboardSettingsActivity, KeyboardThemesActivity::class.java)) },
-                                    ),
-                                    SettingsItemData(
-                                        title = uiResources.getString(R.string.ui_key_sound_packs),
-                                        subtitle = uiResources.getString(R.string.ui_choose_import_and_configure_toolbar_cycle_choices),
-                                        icon = { Icon(Icons.Default.GraphicEq, null, tint = MaterialTheme.colorScheme.primary) },
-                                        onClick = { startActivity(Intent(this@KeyboardSettingsActivity, SoundPacksActivity::class.java)) },
-                                    ),
-                                ),
-                            )
-                        } else {
-                            SettingsCardGroup(
-                                items = listOf(
-                                    SettingsItemData(
-                                        title = uiResources.getString(R.string.ui_extra_keys),
-                                        subtitle = uiResources.getString(R.string.ime_key_count, keyBarRows.sumOf { it.size }, keyBarRows.size),
-                                        icon = { Icon(Icons.Default.PhoneAndroid, null, tint = MaterialTheme.colorScheme.primary) },
-                                        onClick = { dialog = KeyboardDialog.EXTRA_KEYS },
-                                    ),
-                                    SettingsItemData(
-                                        title = uiResources.getString(R.string.ui_host_keyboard_layout),
-                                        subtitle = if (hostLayout.verified) hostLayout.displayName else uiResources.getString(R.string.ime_experimental, hostLayout.displayName),
-                                        icon = { Icon(Icons.Default.Language, null, tint = MaterialTheme.colorScheme.primary) },
-                                        onClick = { dialog = KeyboardDialog.HOST_LAYOUT },
-                                    ),
-                                    SettingsItemData(
-                                        title = uiResources.getString(R.string.ui_unicode_entry_fallback),
-                                        subtitle = unicodeMode.displayName,
-                                        icon = { Icon(Icons.Default.Translate, null, tint = MaterialTheme.colorScheme.primary) },
-                                        onClick = { dialog = KeyboardDialog.UNICODE_ENTRY },
-                                    ),
-                                ),
-                            )
-                            Text(stringResource(R.string.assist_live), Modifier.padding(horizontal = 24.dp),
-                                style = MaterialTheme.typography.bodyMedium)
-                            Text(stringResource(R.string.assist_voice), Modifier.padding(horizontal = 24.dp),
-                                style = MaterialTheme.typography.bodyMedium)
+                dev.arnv.bluke.ui.SettingsPages(dialog, null) { page ->
+                    if (page == KeyboardDialog.EXTRA_KEYS) {
+                        ShortcutScreen(keyBarRows, ::closeEditor) { rows ->
+                            ImeKeyBar.save(preferences, rows)
+                            keyBarRows = ImeKeyBar.load(preferences)
+                            closeEditor()
                         }
-                        Spacer(Modifier.height(32.dp))
+                        return@SettingsPages
                     }
-                }
 
-                when (dialog) {
-                    KeyboardDialog.TYPING_LAYOUT -> ChoiceScreen(
-                        title = uiResources.getString(R.string.ui_typing_layout),
-                        explanation = uiResources.getString(R.string.ui_select_the_matching_input_source_on_the_host_so_punctuation_and_symbols_),
-                        choices = KeyboardCharacterLayout.entries.map { it.displayName },
-                        selectedIndex = KeyboardCharacterLayout.entries.indexOf(characterLayout),
-                        onSelect = { index ->
-                            characterLayout = KeyboardCharacterLayout.entries[index]
-                            preferences.edit { putString(KEYBOARD_CHARACTER_LAYOUT_PREFERENCE, characterLayout.preferenceValue) }
-                            dialog = null
+                    if (page == null) Scaffold(
+                        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+                        topBar = {
+                            androidx.compose.material3.LargeFlexibleTopAppBar(
+                                title = { Text(stringResource(if (phone) R.string.ui_phone_keyboard else R.string.ui_keyboard)) },
+                                navigationIcon = {
+                                    IconButton(onClick = ::finish) {
+                                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = uiResources.getString(R.string.ui_back))
+                                    }
+                                },
+                                scrollBehavior = scrollBehavior,
+                            )
                         },
-                        onDismiss = { dialog = null },
-                    )
-                    KeyboardDialog.MODIFIERS -> ChoiceScreen(
-                        title = uiResources.getString(R.string.mod_keys),
-                        explanation = uiResources.getString(R.string.mod_hint),
-                        choices = modifierChoices,
-                        selectedIndex = modifiers,
-                        onSelect = { index ->
-                            modifiers = index
-                            preferences.edit { putInt("modifier_mode", index) }
-                            dialog = null
-                        },
-                        onDismiss = { dialog = null },
-                    )
-                    KeyboardDialog.SPACE -> ChoiceScreen(
-                        title = uiResources.getString(R.string.space_shortcut),
-                        explanation = uiResources.getString(R.string.space_hint),
-                        choices = spaceChoices,
-                        selectedIndex = shortcut,
-                        onSelect = { index ->
-                            shortcut = index
-                            preferences.edit { putInt("space_mode", index) }
-                            dialog = null
-                        },
-                        onDismiss = { dialog = null },
-                    )
-                    KeyboardDialog.CAPS_LOCK -> ChoiceScreen(
-                        title = uiResources.getString(R.string.ui_caps_lock),
-                        explanation = uiResources.getString(R.string.ui_choose_where_lock_key_state_is_controlled),
-                        choices = listOf(uiResources.getString(R.string.ui_host_controlled), uiResources.getString(R.string.ui_local_on_this_phone)),
-                        selectedIndex = if (lockSyncMode == "host") 0 else 1,
-                        onSelect = { index ->
-                            lockSyncMode = if (index == 0) "host" else "device"
-                            preferences.edit { putString("lock_sync_mode", lockSyncMode) }
-                            dialog = null
-                        },
-                        onDismiss = { dialog = null },
-                    )
-                    KeyboardDialog.HOST_LAYOUT -> ChoiceScreen(
-                        title = uiResources.getString(R.string.ui_host_keyboard_layout),
-                        explanation = uiResources.getString(R.string.assist_layout),
-                        choices = HostLayouts.ALL.map { if (it.verified) it.displayName else uiResources.getString(R.string.ime_experimental, it.displayName) },
-                        selectedIndex = HostLayouts.ALL.indexOf(hostLayout),
-                        onSelect = { index ->
-                            hostLayout = HostLayouts.ALL[index]
-                            preferences.edit { putString(HOST_LAYOUT_PREFERENCE, hostLayout.id) }
-                            dialog = null
-                        },
-                        onDismiss = { dialog = null },
-                    )
-                    KeyboardDialog.UNICODE_ENTRY -> ChoiceScreen(
-                        title = uiResources.getString(R.string.ui_unicode_entry_fallback),
-                        explanation = uiResources.getString(R.string.ime_unicode_hint),
-                        choices = UnicodeEntry.UnicodeEntryMode.entries.map { "${it.displayName} · ${it.description}" },
-                        selectedIndex = UnicodeEntry.UnicodeEntryMode.entries.indexOf(unicodeMode),
-                        onSelect = { index ->
-                            unicodeMode = UnicodeEntry.UnicodeEntryMode.entries[index]
-                            preferences.edit { putString(UNICODE_ENTRY_MODE_PREFERENCE, unicodeMode.id) }
-                            dialog = null
-                        },
-                        onDismiss = { dialog = null },
-                    )
-                    KeyboardDialog.EXTRA_KEYS, null -> Unit
+                    ) { padding ->
+                        Column(
+                            modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(pageScroll),
+                            verticalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
+                            Spacer(Modifier.height(8.dp))
+                            if (!phone) {
+                                SettingsCardGroup(items = listOf(
+                                    SettingsItemData(
+                                        title = uiResources.getString(R.string.ui_phone_keyboard),
+                                        subtitle = uiResources.getString(R.string.keys_edit),
+                                        onClick = { startActivity(Intent(this@KeyboardSettingsActivity, KeyboardSettingsActivity::class.java)
+                                            .putExtra("phone_keyboard", true)) },
+                                    )
+                                ))
+                                SettingsGroup(title = uiResources.getString(R.string.ui_behaviour)) {
+                                    Column(modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp)) {
+                                        Text(stringResource(R.string.ui_key_touch_area), style = MaterialTheme.typography.titleMedium)
+                                        Text(
+                                            uiResources.getString(R.string.ui_broader_values_make_keys_easier_to_hit_but_can_increase_adjacent_key_pre),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                        val slider = remember { androidx.compose.material3.SliderState(keySensitivity, 9, 0f..10f) }
+                                        slider.value = keySensitivity
+                                        Slider(
+                                            state = slider,
+                                            onValueChange = {
+                                                keySensitivity = it
+                                                preferences.edit { putFloat("key_sensitivity", it) }
+                                            },
+                                        )
+                                        Text(
+                                            if (keySensitivity <= 3f) uiResources.getString(R.string.ui_precise) else if (keySensitivity >= 8f) uiResources.getString(R.string.ui_broad) else uiResources.getString(R.string.ui_balanced),
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = MaterialTheme.colorScheme.primary,
+                                        )
+                                    }
+                                }
+                                SettingsCardGroup(
+                                    items = listOf(
+                                        SettingsItemData(
+                                            title = uiResources.getString(R.string.ui_typing_layout),
+                                            subtitle = uiResources.getString(R.string.ui_s_host_s, characterLayout.displayName, characterLayout.hostLayoutName),
+                                            onClick = { dialog = KeyboardDialog.TYPING_LAYOUT },
+                                        ),
+                                        SettingsItemData(
+                                            title = uiResources.getString(R.string.mod_keys),
+                                            subtitle = modifierChoices.getOrElse(modifiers) { modifierChoices.first() },
+                                            onClick = { dialog = KeyboardDialog.MODIFIERS },
+                                        ),
+                                        SettingsItemData(
+                                            title = uiResources.getString(R.string.space_shortcut),
+                                            subtitle = spaceChoices.getOrElse(shortcut) { spaceChoices.first() },
+                                            onClick = { dialog = KeyboardDialog.SPACE },
+                                        ),
+                                        SettingsItemData(
+                                            title = uiResources.getString(R.string.ui_caps_lock),
+                                            subtitle = if (lockSyncMode == "host") uiResources.getString(R.string.ui_follow_host_indicators) else uiResources.getString(R.string.ui_track_locally_on_this_phone),
+                                            onClick = { dialog = KeyboardDialog.CAPS_LOCK },
+                                        ),
+                                    ),
+                                )
+                                SettingsCardGroup(
+                                    title = uiResources.getString(R.string.ui_customization),
+                                    items = listOf(
+                                        SettingsItemData(
+                                            title = uiResources.getString(R.string.ui_layouts),
+                                            subtitle = uiResources.getString(R.string.ui_choose_a_layout_and_toolbar_cycle_choices),
+                                            onClick = { startActivity(Intent(this@KeyboardSettingsActivity, KeyboardLayoutsActivity::class.java)) },
+                                        ),
+                                        SettingsItemData(
+                                            title = uiResources.getString(R.string.ui_themes),
+                                            subtitle = uiResources.getString(R.string.ui_keyboard_colors_case_and_toolbar_cycle_choices),
+                                            onClick = { startActivity(Intent(this@KeyboardSettingsActivity, KeyboardThemesActivity::class.java)) },
+                                        ),
+                                        SettingsItemData(
+                                            title = uiResources.getString(R.string.ui_key_sound_packs),
+                                            subtitle = uiResources.getString(R.string.ui_choose_import_and_configure_toolbar_cycle_choices),
+                                            onClick = { startActivity(Intent(this@KeyboardSettingsActivity, SoundPacksActivity::class.java)) },
+                                        ),
+                                    ),
+                                )
+                            } else {
+                                SettingsCardGroup(
+                                    items = listOf(
+                                        SettingsItemData(
+                                            title = uiResources.getString(R.string.ui_extra_keys),
+                                            subtitle = uiResources.getString(R.string.ime_key_count, keyBarRows.sumOf { it.size }, keyBarRows.size),
+                                            onClick = { dialog = KeyboardDialog.EXTRA_KEYS },
+                                        ),
+                                        SettingsItemData(
+                                            title = uiResources.getString(R.string.ui_host_keyboard_layout),
+                                            subtitle = if (hostLayout.verified) hostLayout.displayName else uiResources.getString(R.string.ime_experimental, hostLayout.displayName),
+                                            onClick = { dialog = KeyboardDialog.HOST_LAYOUT },
+                                        ),
+                                        SettingsItemData(
+                                            title = uiResources.getString(R.string.ui_unicode_entry_fallback),
+                                            subtitle = unicodeMode.displayName,
+                                            onClick = { dialog = KeyboardDialog.UNICODE_ENTRY },
+                                        ),
+                                    ),
+                                )
+                                Text(stringResource(R.string.assist_live), Modifier.padding(horizontal = 24.dp),
+                                    style = MaterialTheme.typography.bodyMedium)
+                                Text(stringResource(R.string.assist_voice), Modifier.padding(horizontal = 24.dp),
+                                    style = MaterialTheme.typography.bodyMedium)
+                            }
+                            Spacer(Modifier.height(32.dp))
+                        }
+                    }
+
+                    when (page) {
+                        KeyboardDialog.TYPING_LAYOUT -> ChoiceScreen(
+                            title = uiResources.getString(R.string.ui_typing_layout),
+                            explanation = uiResources.getString(R.string.ui_select_the_matching_input_source_on_the_host_so_punctuation_and_symbols_),
+                            choices = KeyboardCharacterLayout.entries.map { it.displayName },
+                            selectedIndex = KeyboardCharacterLayout.entries.indexOf(characterLayout),
+                            onSelect = { index ->
+                                characterLayout = KeyboardCharacterLayout.entries[index]
+                                preferences.edit { putString(KEYBOARD_CHARACTER_LAYOUT_PREFERENCE, characterLayout.preferenceValue) }
+                                closeEditor()
+                            },
+                            onDismiss = ::closeEditor,
+                        )
+                        KeyboardDialog.MODIFIERS -> ChoiceScreen(
+                            title = uiResources.getString(R.string.mod_keys),
+                            explanation = uiResources.getString(R.string.mod_hint),
+                            choices = modifierChoices,
+                            selectedIndex = modifiers,
+                            onSelect = { index ->
+                                modifiers = index
+                                preferences.edit { putInt("modifier_mode", index) }
+                                closeEditor()
+                            },
+                            onDismiss = ::closeEditor,
+                        )
+                        KeyboardDialog.SPACE -> ChoiceScreen(
+                            title = uiResources.getString(R.string.space_shortcut),
+                            explanation = uiResources.getString(R.string.space_hint),
+                            choices = spaceChoices,
+                            selectedIndex = shortcut,
+                            onSelect = { index ->
+                                shortcut = index
+                                preferences.edit { putInt("space_mode", index) }
+                                closeEditor()
+                            },
+                            onDismiss = ::closeEditor,
+                        )
+                        KeyboardDialog.CAPS_LOCK -> ChoiceScreen(
+                            title = uiResources.getString(R.string.ui_caps_lock),
+                            explanation = uiResources.getString(R.string.ui_choose_where_lock_key_state_is_controlled),
+                            choices = listOf(uiResources.getString(R.string.ui_host_controlled), uiResources.getString(R.string.ui_local_on_this_phone)),
+                            selectedIndex = if (lockSyncMode == "host") 0 else 1,
+                            onSelect = { index ->
+                                lockSyncMode = if (index == 0) "host" else "device"
+                                preferences.edit { putString("lock_sync_mode", lockSyncMode) }
+                                closeEditor()
+                            },
+                            onDismiss = ::closeEditor,
+                        )
+                        KeyboardDialog.HOST_LAYOUT -> ChoiceScreen(
+                            title = uiResources.getString(R.string.ui_host_keyboard_layout),
+                            explanation = uiResources.getString(R.string.assist_layout),
+                            choices = HostLayouts.ALL.map { if (it.verified) it.displayName else uiResources.getString(R.string.ime_experimental, it.displayName) },
+                            selectedIndex = HostLayouts.ALL.indexOf(hostLayout),
+                            onSelect = { index ->
+                                hostLayout = HostLayouts.ALL[index]
+                                preferences.edit { putString(HOST_LAYOUT_PREFERENCE, hostLayout.id) }
+                                closeEditor()
+                            },
+                            onDismiss = ::closeEditor,
+                        )
+                        KeyboardDialog.UNICODE_ENTRY -> ChoiceScreen(
+                            title = uiResources.getString(R.string.ui_unicode_entry_fallback),
+                            explanation = uiResources.getString(R.string.ime_unicode_hint),
+                            choices = UnicodeEntry.UnicodeEntryMode.entries.map { "${it.displayName} · ${it.description}" },
+                            selectedIndex = UnicodeEntry.UnicodeEntryMode.entries.indexOf(unicodeMode),
+                            onSelect = { index ->
+                                unicodeMode = UnicodeEntry.UnicodeEntryMode.entries[index]
+                                preferences.edit { putString(UNICODE_ENTRY_MODE_PREFERENCE, unicodeMode.id) }
+                                closeEditor()
+                            },
+                            onDismiss = ::closeEditor,
+                        )
+                        KeyboardDialog.EXTRA_KEYS, null -> Unit
+                    }
                 }
             }
         }
     }
 }
 
-private enum class KeyboardDialog { MODIFIERS, SPACE, TYPING_LAYOUT, CAPS_LOCK, HOST_LAYOUT, UNICODE_ENTRY, EXTRA_KEYS }
+internal enum class KeyboardDialog { MODIFIERS, SPACE, TYPING_LAYOUT, CAPS_LOCK, HOST_LAYOUT, UNICODE_ENTRY, EXTRA_KEYS }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -324,7 +321,7 @@ internal fun ChoiceScreen(
     androidx.activity.compose.BackHandler(onBack = onDismiss)
     val behavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(modifier = Modifier.nestedScroll(behavior.nestedScrollConnection), topBar = {
-        LargeTopAppBar(
+        androidx.compose.material3.LargeFlexibleTopAppBar(
             scrollBehavior = behavior,
             title = { Text(title) },
             navigationIcon = {

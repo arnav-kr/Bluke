@@ -136,6 +136,48 @@ class VisualMatrixTest {
         ui.onNodeWithText(choices[1]).assertIsNotSelected()
     }
 
+    @Test @Config(qualifiers = "en-rUS-w393dp-h852dp-port-mdpi")
+    fun settingsLight() = settingsHome("light", false, false)
+
+    @Test @Config(qualifiers = "en-rUS-w393dp-h852dp-port-mdpi")
+    fun settingsDark() = settingsHome("dark", true, false)
+
+    @Test @Config(qualifiers = "es-rES-w412dp-h915dp-port-mdpi")
+    fun settingsBlack() = settingsHome("black-es", true, true)
+
+    private fun settingsHome(profile: String, night: Boolean, black: Boolean) {
+        prefs.edit().putBoolean("dynamic_color", false).putBoolean("high_contrast_mode", black)
+            .putInt("theme_mode", if (night) 2 else 1).commit()
+        var destination: Int? = null
+        ui.setContent {
+            MyApplicationTheme { dev.arnv.bluke.SettingsHome(false, {}) { destination = it.title } }
+        }
+        ui.onNodeWithTag("settings_query").assertIsDisplayed()
+        val rows = listOf(R.string.ui_language, R.string.ui_look_feel, R.string.ui_keyboard).map {
+            ui.onNodeWithText(app.getString(it)).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        }
+        check(rows.all { it.left == 16f && it.right == rows.first().right && it.height >= 72f })
+        check(rows[1].top - rows[0].bottom == 4f)
+        capture("settings-$profile")
+        ui.onNodeWithText(app.getString(R.string.ui_keyboard)).activate()
+        ui.runOnIdle { check(destination == R.string.ui_keyboard) }
+    }
+
+    @Test fun wholeSwitchRowUsesOneToggleAction() {
+        var toggles = 0
+        var enabled by mutableStateOf(false)
+        ui.setContent {
+            MyApplicationTheme {
+                SettingsCardGroup(items = listOf(SettingsItemData(title = "Vibration", checked = enabled,
+                    onCheckedChange = { toggles++; enabled = it })))
+            }
+        }
+        ui.onNode(isToggleable()).assertIsOff().performTouchInput { click(percentOffset(.1f, .5f)) }
+        ui.onNode(isToggleable()).assertIsOn().performTouchInput { click(percentOffset(.89f, .5f)) }
+        ui.onNode(isToggleable()).assertIsOff()
+        check(toggles == 2)
+    }
+
     @Test fun colorPickerPreservesHueThroughGrayAndIgnoresAnotherFinger() {
         var color by mutableIntStateOf(android.graphics.Color.WHITE)
         ui.setContent {

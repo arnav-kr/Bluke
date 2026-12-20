@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package dev.arnv.bluke
 
 import androidx.compose.ui.res.stringResource
@@ -41,25 +43,25 @@ class DeveloperLogsActivity : BlukeActivity() {
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        
+
         setContent {
             val uiResources = androidx.compose.ui.platform.LocalResources.current
             MyApplicationTheme {
                 val context = LocalContext.current
                 val sharedPrefs = context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
                 val scope = rememberCoroutineScope()
-                
+
                 val logs by DeveloperLogManager.logs.collectAsState()
                 var searchQuery by remember { mutableStateOf("") }
                 var isAutoSaveEnabled by remember { mutableStateOf(sharedPrefs.getBoolean("dev_auto_save_logs", false)) }
-                
+
                 val filteredLogs = remember(logs, searchQuery) {
                     if (searchQuery.isBlank()) logs
                     else logs.filter { it.message.contains(searchQuery, ignoreCase = true) || it.tag.contains(searchQuery, ignoreCase = true) }
                 }
 
                 val listState = rememberLazyListState()
-                
+
                 // Auto-scroll to bottom when new logs arrive if already near bottom
                 LaunchedEffect(filteredLogs.size) {
                     if (filteredLogs.isNotEmpty()) {
@@ -72,7 +74,7 @@ class DeveloperLogsActivity : BlukeActivity() {
                 Scaffold(
                     modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
                     topBar = {
-                        LargeTopAppBar(
+                        androidx.compose.material3.LargeFlexibleTopAppBar(
                             title = { Text(stringResource(R.string.ui_developer_logs)) },
                             navigationIcon = {
                                 IconButton(onClick = { finish() }) {
@@ -129,14 +131,14 @@ class DeveloperLogsActivity : BlukeActivity() {
                             Text(stringResource(R.string.ui_autosave_for_adb_files_bluke_dev_logs_txt), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                             Switch(
                                 checked = isAutoSaveEnabled,
-                                onCheckedChange = { 
+                                onCheckedChange = {
                                     isAutoSaveEnabled = it
                                     sharedPrefs.edit { putBoolean("dev_auto_save_logs", it) }
                                     DeveloperLogManager.updateAutoSaveConfig(context)
                                 }
                             )
                         }
-                        
+
                         // Search bar
                         TextField(
                             shape = MaterialTheme.shapes.extraLarge,
@@ -148,9 +150,9 @@ class DeveloperLogsActivity : BlukeActivity() {
                             placeholder = { Text(stringResource(R.string.ui_filter_logs)) },
                             singleLine = true
                         )
-                        
+
                         Spacer(Modifier.height(8.dp))
-                        
+
                         // Log list
                         LazyColumn(
                             state = listState,

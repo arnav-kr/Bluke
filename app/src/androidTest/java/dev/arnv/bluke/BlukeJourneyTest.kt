@@ -144,7 +144,7 @@ class BlukeJourneyTest {
             KeyboardThemesActivity::class.java to R.string.ui_keyboard_themes,
             KeyboardSettingsActivity::class.java to R.string.ui_keyboard,
             ControllerSettingsActivity::class.java to R.string.ui_controller,
-            BehaviorActivity::class.java to R.string.ui_controls_connection,
+            BehaviorActivity::class.java to R.string.ui_behavior,
             QuickCycleActivity::class.java to R.string.ui_input_mode_cycle,
             SoundPacksActivity::class.java to R.string.ui_key_sounds,
             HelpActivity::class.java to R.string.ui_help_guide,
@@ -158,6 +158,28 @@ class BlukeJourneyTest {
                 await(text(title))
                 captureSettings(activity.simpleName)
             }
+        }
+    }
+
+    @Test fun searchSettingsAndOpenNestedPage() {
+        ActivityScenario.launch(SettingsActivity::class.java).use {
+            await(hasTestTag("settings_query")).performClick()
+            val input = await(hasSetTextAction() and isFocused())
+            input.performTextInput("no-such-setting-431")
+            await(text(R.string.no_settings_found))
+            val prefs = app.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
+            val dynamic = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && prefs.getBoolean("dynamic_color", true)
+            input.performTextReplacement(app.getString(R.string.ui_palette_style))
+            await(text(if (dynamic) R.string.ui_dynamic_colors else R.string.ui_palette_style))
+            if (dynamic) ui.onNode(text(R.string.ui_palette_style) and hasClickAction() and !hasSetTextAction()).assertDoesNotExist()
+            input.performTextReplacement("caps")
+            await(text(R.string.ui_caps_lock)).performClick()
+            await(text(R.string.ui_host_controlled))
+            await(hasContentDescription(app.getString(R.string.ui_back))).performClick()
+            await(hasSetTextAction() and hasText("caps"))
+            await(text(R.string.ui_caps_lock))
+            await(hasContentDescription(app.getString(R.string.clear_settings_search))).performClick()
+            await(text(R.string.ui_language))
         }
     }
 

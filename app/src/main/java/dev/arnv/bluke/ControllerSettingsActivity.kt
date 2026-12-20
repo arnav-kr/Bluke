@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package dev.arnv.bluke
 
 import androidx.compose.ui.res.stringResource
@@ -51,7 +53,7 @@ class ControllerSettingsActivity : BlukeActivity() {
                 Scaffold(
                     modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
                     topBar = {
-                        LargeTopAppBar(
+                        androidx.compose.material3.LargeFlexibleTopAppBar(
                             title = { Text(stringResource(R.string.ui_controller)) },
                             navigationIcon = {
                                 IconButton(onClick = ::finish) { Icon(Icons.AutoMirrored.Filled.ArrowBack, uiResources.getString(R.string.ui_back)) }

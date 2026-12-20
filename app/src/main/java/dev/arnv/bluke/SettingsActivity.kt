@@ -1,172 +1,249 @@
 package dev.arnv.bluke
 
-import androidx.compose.ui.res.stringResource
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.HelpOutline
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
-import dev.arnv.bluke.i18n.LanguagePreferences
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import dev.arnv.bluke.i18n.LanguagePreferences
 import dev.arnv.bluke.ui.SettingsCardGroup
 import dev.arnv.bluke.ui.SettingsItemData
 import dev.arnv.bluke.ui.theme.MyApplicationTheme
+import kotlinx.coroutines.launch
 
 class SettingsActivity : BlukeActivity() {
-    @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        
         setContent {
-            val uiResources = androidx.compose.ui.platform.LocalResources.current
             MyApplicationTheme {
-                val sharedPrefs = getSharedPreferences("app_prefs", MODE_PRIVATE)
-                val lifecycleOwner = LocalLifecycleOwner.current
-                var isDevMode by remember { mutableStateOf(sharedPrefs.getBoolean("is_developer_mode", false)) }
-
-                DisposableEffect(lifecycleOwner) {
-                    val observer = LifecycleEventObserver { _, event ->
-                        if (event == Lifecycle.Event.ON_RESUME) {
-                            isDevMode = sharedPrefs.getBoolean("is_developer_mode", false)
-                        }
-                    }
-                    lifecycleOwner.lifecycle.addObserver(observer)
-                    onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+                val prefs = getSharedPreferences("app_prefs", MODE_PRIVATE)
+                var developer by remember { mutableStateOf(prefs.getBoolean("is_developer_mode", false)) }
+                val supportsDynamic = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                fun usesDynamicColors() = supportsDynamic && prefs.getBoolean("dynamic_color", true)
+                var dynamic by remember { mutableStateOf(usesDynamicColors()) }
+                LifecycleResumeEffect(Unit) {
+                    dynamic = usesDynamicColors()
+                    developer = prefs.getBoolean("is_developer_mode", false)
+                    onPauseOrDispose {}
                 }
-                
-                val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
-
-                Scaffold(
-                    modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-                    topBar = {
-                        LargeTopAppBar(
-                            title = { Text(stringResource(R.string.ui_settings)) },
-                            navigationIcon = {
-                                IconButton(onClick = { finish() }) {
-                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = uiResources.getString(R.string.ui_back))
-                                }
-                            },
-                            colors = TopAppBarDefaults.topAppBarColors(
-                                containerColor = MaterialTheme.colorScheme.surface,
-                                titleContentColor = MaterialTheme.colorScheme.onSurface
-                            ),
-                            scrollBehavior = scrollBehavior
-                        )
-                    }
-                ) { innerPadding ->
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(innerPadding)
-                            .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(24.dp)
-                    ) {
-                        Spacer(Modifier.height(8.dp))
-                        SettingsCardGroup(
-                            title = uiResources.getString(R.string.ui_general),
-                            items = listOf(
-                                SettingsItemData(
-                                    title = uiResources.getString(R.string.ui_language),
-                                    subtitle = LanguagePreferences.get().nativeName
-                                        ?: uiResources.getString(R.string.ui_follow_system),
-                                    icon = { Icon(Icons.Default.Language, null, tint = MaterialTheme.colorScheme.primary) },
-                                    onClick = {
-                                        startActivity(Intent(this@SettingsActivity, LanguageActivity::class.java))
-                                    }
-                                ),
-                            )
-                        )
-                        SettingsCardGroup(
-                            title = uiResources.getString(R.string.ui_personalization),
-                            items = listOf(
-                                SettingsItemData(
-                                    title = uiResources.getString(R.string.ui_look_feel),
-                                    subtitle = uiResources.getString(R.string.ui_app_colors_dark_theme_haptics_and_key_sounds),
-                                    icon = { Icon(Icons.Default.ColorLens, null, tint = MaterialTheme.colorScheme.primary) },
-                                    onClick = { 
-                                        startActivity(Intent(this@SettingsActivity, LookAndFeelActivity::class.java))
-                                    }
-                                ),
-                                SettingsItemData(
-                                    title = uiResources.getString(R.string.ui_keyboard),
-                                    subtitle = uiResources.getString(R.string.ui_typing_behavior_layouts_themes_and_key_sounds),
-                                    icon = { Icon(Icons.Default.Keyboard, null, tint = MaterialTheme.colorScheme.primary) },
-                                    onClick = {
-                                        startActivity(Intent(this@SettingsActivity, KeyboardSettingsActivity::class.java))
-                                    }
-                                ),
-                                SettingsItemData(
-                                    title = uiResources.getString(R.string.ui_controller),
-                                    subtitle = uiResources.getString(R.string.ui_gamepad_behavior_and_compatibility),
-                                    icon = { Icon(Icons.Default.Gamepad, null, tint = MaterialTheme.colorScheme.primary) },
-                                    onClick = {
-                                        startActivity(Intent(this@SettingsActivity, ControllerSettingsActivity::class.java))
-                                    }
-                                ),
-                            )
-                        )
-                        SettingsCardGroup(
-                            title = uiResources.getString(R.string.ui_controls_connection),
-                            items = listOf(
-                                SettingsItemData(
-                                    title = uiResources.getString(R.string.ui_behavior),
-                                    subtitle = uiResources.getString(R.string.ui_bluetooth_discovery_reconnect_and_remote_controls),
-                                    icon = { Icon(Icons.Default.Settings, null, tint = MaterialTheme.colorScheme.primary) },
-                                    onClick = { 
-                                        startActivity(Intent(this@SettingsActivity, BehaviorActivity::class.java))
-                                    }
-                                ),
-                            )
-                        )
-                        SettingsCardGroup(
-                            title = uiResources.getString(R.string.ui_support),
-                            items = listOf(
-                                SettingsItemData(
-                                    title = uiResources.getString(R.string.ui_help_troubleshooting),
-                                    subtitle = uiResources.getString(R.string.ui_pairing_repair_controller_setup_browser_games_and_limitations),
-                                    icon = { Icon(Icons.AutoMirrored.Filled.HelpOutline, null, tint = MaterialTheme.colorScheme.primary) },
-                                    onClick = {
-                                        startActivity(Intent(this@SettingsActivity, HelpActivity::class.java))
-                                    }
-                                ),
-                                SettingsItemData(
-                                    title = uiResources.getString(R.string.ui_about),
-                                    subtitle = uiResources.getString(R.string.ui_version_contributors_licenses_and_support),
-                                    icon = { Icon(Icons.Default.Info, null, tint = MaterialTheme.colorScheme.primary) },
-                                    onClick = { 
-                                        startActivity(Intent(this@SettingsActivity, AboutActivity::class.java))
-                                    }
-                                )
-                            ).let { baseList ->
-                                if (isDevMode) {
-                                    baseList + SettingsItemData(
-                                        title = uiResources.getString(R.string.ui_developer_options),
-                                        subtitle = uiResources.getString(R.string.ui_testing_and_debugging_controls),
-                                        icon = { Icon(Icons.Default.Code, null, tint = MaterialTheme.colorScheme.primary) },
-                                        onClick = { 
-                                            startActivity(Intent(this@SettingsActivity, DeveloperOptionsActivity::class.java))
-                                        }
-                                    )
-                                } else {
-                                    baseList
-                                }
-                            }
-                        )
-                        Spacer(Modifier.height(32.dp))
-                    }
+                SettingsHome(developer, ::finish, dynamic) { entry ->
+                    startActivity(Intent(this, entry.destination).apply {
+                        if (entry.phone) putExtra("phone_keyboard", true)
+                        entry.page?.let { putExtra("keyboard_page", it.name) }
+                    })
                 }
+            }
+        }
+    }
+}
+
+internal data class SettingLink(
+    val title: Int,
+    val summary: Int,
+    val icon: ImageVector,
+    val destination: Class<out BlukeActivity>,
+    val phone: Boolean = false,
+    val page: KeyboardDialog? = null,
+)
+
+private fun settingsSections(developer: Boolean) = listOf(
+    R.string.ui_general to listOf(
+        SettingLink(R.string.ui_language, R.string.ui_follow_system, Icons.Outlined.Language, LanguageActivity::class.java),
+        SettingLink(R.string.ui_look_feel, R.string.ui_app_colors_dark_theme_haptics_and_key_sounds,
+            Icons.Outlined.Palette, LookAndFeelActivity::class.java),
+    ),
+    R.string.ui_controls_connection to listOf(
+        SettingLink(R.string.ui_keyboard, R.string.ui_typing_behavior_layouts_themes_and_key_sounds,
+            Icons.Outlined.Keyboard, KeyboardSettingsActivity::class.java),
+        SettingLink(R.string.ui_controller, R.string.ui_gamepad_behavior_and_compatibility,
+            Icons.Outlined.SportsEsports, ControllerSettingsActivity::class.java),
+        SettingLink(R.string.ui_input_mode_cycle, R.string.cycle_summary,
+            Icons.Outlined.SwapHoriz, QuickCycleActivity::class.java),
+        SettingLink(R.string.ui_behavior, R.string.ui_bluetooth_discovery_reconnect_and_remote_controls,
+            Icons.Outlined.Bluetooth, BehaviorActivity::class.java),
+    ),
+    R.string.ui_support to buildList {
+        add(SettingLink(R.string.ui_help_troubleshooting, R.string.ui_pairing_repair_controller_setup_browser_games_and_limitations,
+            Icons.AutoMirrored.Outlined.HelpOutline, HelpActivity::class.java))
+        add(SettingLink(R.string.ui_about, R.string.ui_version_contributors_licenses_and_support,
+            Icons.Outlined.Info, AboutActivity::class.java))
+        if (developer) add(SettingLink(R.string.ui_developer_options, R.string.ui_testing_and_debugging_controls,
+            Icons.Outlined.Code, DeveloperOptionsActivity::class.java))
+    },
+)
+
+private fun searchableChildren(developer: Boolean, dynamic: Boolean) = buildList {
+    fun addTo(parent: Int, icon: ImageVector, screen: Class<out BlukeActivity>, vararg titles: Int) {
+        titles.forEach { add(SettingLink(it, parent, icon, screen)) }
+    }
+    addTo(R.string.ui_look_feel, Icons.Outlined.DarkMode, DarkThemeActivity::class.java,
+        R.string.ui_dark_theme, R.string.ui_high_contrast_dark_mode)
+    addTo(R.string.ui_look_feel, Icons.Outlined.Palette, LookAndFeelActivity::class.java,
+        R.string.ui_haptics_and_vibration, R.string.ui_enable_sounds)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        addTo(R.string.ui_look_feel, Icons.Outlined.Palette, LookAndFeelActivity::class.java, R.string.ui_dynamic_colors)
+    }
+    if (!dynamic) {
+        addTo(R.string.ui_look_feel, Icons.Outlined.Palette, LookAndFeelActivity::class.java, R.string.ui_palette_style)
+    }
+    addTo(R.string.ui_behavior, Icons.Outlined.Bluetooth, BehaviorActivity::class.java,
+        R.string.ui_reconnect_on_launch, R.string.ui_hide_unnamed_devices, R.string.ui_hide_unlikely_hosts,
+        R.string.ui_show_mac_addresses, R.string.ui_keep_audio_on_this_phone, R.string.ui_volume_buttons_control_host_volume)
+    addTo(R.string.ui_keyboard, Icons.Outlined.Keyboard, KeyboardLayoutsActivity::class.java, R.string.ui_keyboard_layouts)
+    addTo(R.string.ui_keyboard, Icons.Outlined.Palette, KeyboardThemesActivity::class.java, R.string.ui_keyboard_themes)
+    addTo(R.string.ui_keyboard, Icons.Outlined.GraphicEq, SoundPacksActivity::class.java, R.string.ui_key_sound_packs)
+    addTo(R.string.ui_keyboard, Icons.Outlined.TouchApp, KeyboardSettingsActivity::class.java, R.string.ui_key_touch_area)
+    addTo(R.string.ui_about, Icons.Outlined.Description, LicensesActivity::class.java, R.string.ui_licenses)
+    if (developer) {
+        addTo(R.string.ui_developer_options, Icons.Outlined.Code, DeveloperLogsActivity::class.java, R.string.ui_developer_logs)
+        addTo(R.string.ui_developer_options, Icons.Outlined.Code, DeveloperOptionsActivity::class.java,
+            R.string.ui_force_app_update_popup, R.string.ui_force_gamepad_guide,
+            R.string.ui_force_troubleshooting_nudge, R.string.ui_home_screen_error_state)
+    }
+    add(SettingLink(R.string.ui_phone_keyboard, R.string.ui_keyboard, Icons.Outlined.PhoneAndroid,
+        KeyboardSettingsActivity::class.java, phone = true))
+    for (page in KeyboardDialog.entries) {
+        val title = when (page) {
+            KeyboardDialog.MODIFIERS -> R.string.mod_keys
+            KeyboardDialog.CAPS_LOCK -> R.string.ui_caps_lock
+            KeyboardDialog.SPACE -> R.string.space_shortcut
+            KeyboardDialog.TYPING_LAYOUT -> R.string.ui_typing_layout
+            KeyboardDialog.EXTRA_KEYS -> R.string.ui_extra_keys
+            KeyboardDialog.HOST_LAYOUT -> R.string.ui_host_keyboard_layout
+            KeyboardDialog.UNICODE_ENTRY -> R.string.ui_unicode_entry_fallback
+        }
+        val phone = page in setOf(KeyboardDialog.EXTRA_KEYS, KeyboardDialog.HOST_LAYOUT, KeyboardDialog.UNICODE_ENTRY)
+        add(SettingLink(title, if (phone) R.string.ui_phone_keyboard else R.string.ui_keyboard,
+            if (phone) Icons.Outlined.PhoneAndroid else Icons.Outlined.Keyboard,
+            KeyboardSettingsActivity::class.java, phone, page))
+    }
+}
+
+private fun SettingLink.row(titleText: String, detail: String, open: (SettingLink) -> Unit) =
+    SettingsItemData(title = titleText, subtitle = detail, navigation = true,
+        icon = { Icon(icon, null) }, onClick = { open(this) })
+
+private val accentMarks = Regex("\\p{M}+")
+private fun String.searchKey() = java.text.Normalizer.normalize(lowercase(), java.text.Normalizer.Form.NFD)
+    .replace(accentMarks, "")
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun SettingsHome(developer: Boolean, back: () -> Unit, dynamic: Boolean = false, open: (SettingLink) -> Unit) {
+    val resources = LocalResources.current
+    val language = LanguagePreferences.get().nativeName
+    val sections = remember(developer) { settingsSections(developer) }
+    val groups = remember(sections, language, resources, open) {
+        sections.map { (section, links) ->
+            resources.getString(section) to links.map { link ->
+                val subtitle = if (link.title == R.string.ui_language && language != null) language
+                    else resources.getString(link.summary)
+                link.row(resources.getString(link.title), subtitle, open)
+            }
+        }
+    }
+    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val search = rememberSearchBarState()
+    val field = rememberTextFieldState()
+    val scope = rememberCoroutineScope()
+    val expanded = search.targetValue == SearchBarValue.Expanded
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    val input = @Composable {
+        SearchBarDefaults.InputField(
+            textFieldState = field, searchBarState = search, onSearch = { keyboard?.hide() },
+            modifier = Modifier.testTag("settings_query"),
+            placeholder = { Text(stringResource(R.string.search_settings)) },
+            leadingIcon = {
+                if (expanded) IconButton(onClick = { scope.launch { search.animateToCollapsed() } }) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.ui_back))
+                } else Icon(Icons.Outlined.Search, null)
+            },
+            trailingIcon = {
+                if (field.text.isNotEmpty()) IconButton(onClick = { field.clearText() }) {
+                    Icon(Icons.Outlined.Close, stringResource(R.string.clear_settings_search))
+                }
+            },
+        )
+    }
+    Scaffold(
+        modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
+        topBar = {
+            LargeFlexibleTopAppBar(
+                title = { Text(stringResource(R.string.ui_settings)) },
+                navigationIcon = {
+                    IconButton(onClick = back) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.ui_back))
+                    }
+                },
+                scrollBehavior = scroll,
+            )
+        },
+    ) { padding ->
+        LazyColumn(
+            Modifier.fillMaxSize().padding(padding),
+            contentPadding = PaddingValues(top = 12.dp, bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(24.dp),
+        ) {
+            item {
+                SearchBar(state = search, inputField = input,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp))
+            }
+            items(groups, key = { it.first }) { (title, rows) -> SettingsCardGroup(title, rows) }
+        }
+    }
+    ExpandedFullScreenSearchBar(state = search, inputField = input) {
+        val entries = remember(resources, sections, developer, dynamic, open) {
+            (sections.flatMap { it.second } + searchableChildren(developer, dynamic)).map { link ->
+                val title = resources.getString(link.title)
+                val subtitle = resources.getString(link.summary)
+                val aliases = when (link.title) {
+                    R.string.mod_keys -> resources.getString(R.string.mod_hint)
+                    R.string.ui_extra_keys -> resources.getString(R.string.keys_edit)
+                    R.string.ui_phone_keyboard -> resources.getString(R.string.assist_voice)
+                    R.string.ui_controller -> resources.getString(R.string.ui_controller_compatibility) +
+                        " " + resources.getString(R.string.help_mixed_gamepad)
+                    R.string.ui_dynamic_colors -> if (dynamic) resources.getString(R.string.ui_palette_style) else ""
+                    R.string.ui_high_contrast_dark_mode -> resources.getString(R.string.ui_pitch_black_dark_theme_for_devices_with_oled_display)
+                    else -> ""
+                }
+                link.row(title, subtitle) { target -> keyboard?.hide(); open(target) } to "$title $subtitle $aliases".searchKey()
+            }
+        }
+        val query = field.text.toString()
+        val matches = remember(entries, query) {
+            val prefix = query.trim().searchKey()
+            val words = prefix.split(Regex("\\s+"))
+            entries.filter { (_, keywords) -> words.all { it in keywords } }
+                .sortedByDescending { (row, _) -> row.title.searchKey().startsWith(prefix) }
+                .map { it.first }
+        }
+        val list = androidx.compose.foundation.lazy.rememberLazyListState()
+        LaunchedEffect(query) { list.scrollToItem(0) }
+        LazyColumn(Modifier.fillMaxSize().imePadding(), state = list,
+            contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (matches.isEmpty()) item {
+                Text(stringResource(R.string.no_settings_found), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            items(matches.size, key = { matches[it].title + ":" + it }) { index ->
+                dev.arnv.bluke.ui.SettingsSegment(matches[index], index, matches.size)
             }
         }
     }

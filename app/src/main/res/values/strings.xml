@@ -17,7 +17,6 @@
     <string name="ui_edit">Edit</string>
     <string name="ui_expand">Expand</string>
     <string name="ui_collapse">Collapse</string>
-    <string name="ui_selected">Selected</string>
     <string name="ui_none">None</string>
     <string name="ui_system">System</string>
     <string name="ui_off">Off</string>
@@ -46,22 +45,21 @@
     <string name="ui_consoles">Consoles</string>
     <string name="ui_general">General</string>
     <string name="ui_language">Language</string>
-    <string name="ui_personalization">Personalization</string>
     <string name="ui_look_feel">Look &amp; Feel</string>
-    <string name="ui_app_colors_dark_theme_haptics_and_key_sounds">App colors, dark theme, haptics, and key sounds</string>
+    <string name="ui_app_colors_dark_theme_haptics_and_key_sounds">Colors, vibration and sounds</string>
     <string name="ui_keyboard">Keyboard</string>
-    <string name="ui_typing_behavior_layouts_themes_and_key_sounds">Typing behavior, layouts, themes, and key sounds</string>
+    <string name="ui_typing_behavior_layouts_themes_and_key_sounds">Typing, layouts and themes</string>
     <string name="ui_controller">Controller</string>
-    <string name="ui_gamepad_behavior_and_compatibility">Gamepad behavior and compatibility</string>
+    <string name="ui_gamepad_behavior_and_compatibility">Gamepad compatibility</string>
     <string name="ui_controls_connection">Controls &amp; connection</string>
     <string name="ui_behavior">Behavior</string>
     <string name="ui_behaviour">Behavior</string>
-    <string name="ui_bluetooth_discovery_reconnect_and_remote_controls">Bluetooth discovery, reconnect, and remote controls</string>
+    <string name="ui_bluetooth_discovery_reconnect_and_remote_controls">Bluetooth, audio and volume keys</string>
     <string name="ui_support">Support</string>
     <string name="ui_help_troubleshooting">Help &amp; troubleshooting</string>
     <string name="ui_pairing_repair_controller_setup_browser_games_and_limitations">Pair devices and fix input problems</string>
     <string name="ui_about">About</string>
-    <string name="ui_version_contributors_licenses_and_support">Version, contributors, licenses, and support</string>
+    <string name="ui_version_contributors_licenses_and_support">Version, licenses and contributors</string>
     <string name="ui_developer_options">Developer options</string>
     <string name="ui_testing_and_debugging_controls">Testing and debugging controls</string>
     <string name="ui_follow_system">Follow system</string>
@@ -74,8 +72,8 @@
     <string name="ui_useful_when_similarly_named_bluetooth_devices_are_nearby">Tell devices with the same name apart</string>
     <string name="ui_keep_audio_on_this_phone">Keep audio on this phone</string>
     <string name="ui_best_effort_workaround_when_a_host_takes_over_phone_audio">Try this if audio switches to the other device</string>
-    <string name="ui_volume_buttons_control_host_volume">Use volume keys for the other device</string>
-    <string name="ui_only_while_multimedia_is_open">Only while Multimedia is open</string>
+    <string name="ui_volume_buttons_control_host_volume">Control volume with side keys</string>
+    <string name="ui_only_while_multimedia_is_open">Adjust the other device in Multimedia</string>
     <string name="ui_controller_compatibility">Controller compatibility</string>
     <string name="ui_dark_theme">Dark theme</string>
     <string name="ui_additional_settings">Additional settings</string>
@@ -615,4 +613,8 @@
     <string name="keys_super_chord">Super for shortcuts</string>
     <string name="assist_expanded">Expanded</string>
     <string name="assist_collapsed">Collapsed</string>
+    <string name="search_settings">Search settings</string>
+    <string name="clear_settings_search">Clear search</string>
+    <string name="no_settings_found">No matching settings</string>
+    <string name="cycle_summary">Choose modes for the toolbar</string>
 </resources>

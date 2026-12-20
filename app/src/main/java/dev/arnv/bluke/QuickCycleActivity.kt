@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package dev.arnv.bluke
 
 import androidx.compose.ui.res.stringResource
@@ -42,7 +44,7 @@ class QuickCycleActivity : BlukeActivity() {
                 Scaffold(
                     modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
                     topBar = {
-                        LargeTopAppBar(
+                        androidx.compose.material3.LargeFlexibleTopAppBar(
                             title = { Text(stringResource(R.string.ui_input_mode_cycle)) },
                             navigationIcon = { IconButton(onClick = ::finish) { Icon(Icons.AutoMirrored.Filled.ArrowBack, uiResources.getString(R.string.ui_back)) } },
                             scrollBehavior = scrollBehavior,
@@ -81,21 +83,18 @@ class QuickCycleActivity : BlukeActivity() {
                                             else -> Icons.Default.SportsEsports
                                         }, null, tint = MaterialTheme.colorScheme.primary)
                                     },
+                                    checked = mode.preferenceKey in selectedModes,
+                                    enabled = mode.preferenceKey !in selectedModes || selectedModes.size > 1,
                                     action = {
                                         Checkbox(
                                             checked = mode.preferenceKey in selectedModes,
                                             enabled = mode.preferenceKey !in selectedModes || selectedModes.size > 1,
-                                            onCheckedChange = {
-                                                selectedModes = toggledCycleSelection(selectedModes, mode.preferenceKey)
-                                                preferences.edit { putStringSet("cycle_connection_modes", selectedModes) }
-                                            },
+                                            onCheckedChange = null,
                                         )
                                     },
-                                    onClick = {
-                                        if (mode.preferenceKey !in selectedModes || selectedModes.size > 1) {
-                                            selectedModes = toggledCycleSelection(selectedModes, mode.preferenceKey)
-                                            preferences.edit { putStringSet("cycle_connection_modes", selectedModes) }
-                                        }
+                                    onCheckedChange = {
+                                        selectedModes = toggledCycleSelection(selectedModes, mode.preferenceKey)
+                                        preferences.edit { putStringSet("cycle_connection_modes", selectedModes) }
                                     },
                                 )
                             },

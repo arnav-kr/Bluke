@@ -17,7 +17,6 @@
     <string name="ui_edit">Editar</string>
     <string name="ui_expand">Expandir</string>
     <string name="ui_collapse">Recolher</string>
-    <string name="ui_selected">Selecionado</string>
     <string name="ui_none">Nenhum</string>
     <string name="ui_system">Sistema</string>
     <string name="ui_off">Desativado</string>
@@ -46,7 +45,6 @@
     <string name="ui_consoles">Consoles</string>
     <string name="ui_general">Geral</string>
     <string name="ui_language">Idioma</string>
-    <string name="ui_personalization">Personalização</string>
     <string name="ui_look_feel">Aparência e som</string>
     <string name="ui_app_colors_dark_theme_haptics_and_key_sounds">Cores, tema escuro, vibração e sons das teclas</string>
     <string name="ui_keyboard">Teclado</string>
@@ -620,4 +618,8 @@
         <item quantity="many">Enviando · Faltam %1$d teclas</item>
         <item quantity="other">Enviando · Faltam %1$d teclas</item>
     </plurals>
+    <string name="search_settings">Pesquisar configurações</string>
+    <string name="clear_settings_search">Limpar pesquisa</string>
+    <string name="no_settings_found">Nenhuma configuração encontrada</string>
+    <string name="cycle_summary">Escolha os modos da barra</string>
 </resources>

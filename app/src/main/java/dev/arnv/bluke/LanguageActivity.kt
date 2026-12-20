@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package dev.arnv.bluke
 
 import androidx.core.content.edit
@@ -52,7 +54,7 @@ internal fun LanguageSettingsScreen(onBack: () -> Unit) {
     Scaffold(
         modifier = Modifier.nestedScroll(behavior.nestedScrollConnection),
         topBar = {
-            LargeTopAppBar(
+            androidx.compose.material3.LargeFlexibleTopAppBar(
                 scrollBehavior = behavior,
                 title = { Text(stringResource(R.string.ui_language)) },
                 navigationIcon = {

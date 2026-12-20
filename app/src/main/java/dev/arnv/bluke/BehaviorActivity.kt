@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package dev.arnv.bluke
 
 import androidx.compose.ui.res.stringResource
@@ -39,8 +41,8 @@ class BehaviorActivity : BlukeActivity() {
                 Scaffold(
                     modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
                     topBar = {
-                        LargeTopAppBar(
-                            title = { Text(stringResource(R.string.ui_controls_connection)) },
+                        androidx.compose.material3.LargeFlexibleTopAppBar(
+                            title = { Text(stringResource(R.string.ui_behavior)) },
                             navigationIcon = { IconButton(onClick = ::finish) { Icon(Icons.AutoMirrored.Filled.ArrowBack, uiResources.getString(R.string.ui_back)) } },
                             scrollBehavior = scrollBehavior,
                         )
@@ -53,12 +55,12 @@ class BehaviorActivity : BlukeActivity() {
                         Spacer(Modifier.height(8.dp))
                         SettingsCardGroup(
                             items = listOf(
-                                SettingsItemData(uiResources.getString(R.string.ui_reconnect_on_launch), uiResources.getString(R.string.ui_try_the_most_recently_connected_host_when_bluetooth_is_ready), { Icon(Icons.Default.BluetoothConnected, null, tint = MaterialTheme.colorScheme.primary) }, { Switch(reconnect, { reconnect = it; preferences.edit { putBoolean("auto_connect", it) } }) }),
-                                SettingsItemData(uiResources.getString(R.string.ui_hide_unnamed_devices), null, { Icon(Icons.Default.Warning, null, tint = MaterialTheme.colorScheme.primary) }, { Switch(hideUnknown, { hideUnknown = it; preferences.edit { putBoolean("hide_unknown", it) } }) }),
-                                SettingsItemData(uiResources.getString(R.string.ui_hide_unlikely_hosts), uiResources.getString(R.string.ui_filter_devices_that_do_not_appear_able_to_accept_input), { Icon(Icons.Default.FilterAltOff, null, tint = MaterialTheme.colorScheme.primary) }, { Switch(hideUnlikely, { hideUnlikely = it; preferences.edit { putBoolean("hide_unsupported", it) } }) }),
-                                SettingsItemData(uiResources.getString(R.string.ui_show_mac_addresses), uiResources.getString(R.string.ui_useful_when_similarly_named_bluetooth_devices_are_nearby), { Icon(Icons.Default.Fingerprint, null, tint = MaterialTheme.colorScheme.primary) }, { Switch(showMac, { showMac = it; preferences.edit { putBoolean("show_mac", it) } }) }),
-                                SettingsItemData(uiResources.getString(R.string.ui_keep_audio_on_this_phone), uiResources.getString(R.string.ui_best_effort_workaround_when_a_host_takes_over_phone_audio), { Icon(Icons.Default.MusicNote, null, tint = MaterialTheme.colorScheme.primary) }, { Switch(keepAudio, { keepAudio = it; preferences.edit { putBoolean("disconnect_audio_profiles", it) } }) }),
-                                SettingsItemData(uiResources.getString(R.string.ui_volume_buttons_control_host_volume), uiResources.getString(R.string.ui_only_while_multimedia_is_open), { Icon(Icons.AutoMirrored.Filled.VolumeUp, null, tint = MaterialTheme.colorScheme.primary) }, { Switch(volumeControlsHost, { volumeControlsHost = it; preferences.edit { putBoolean(HARDWARE_VOLUME_REMOTE_PREFERENCE, it) } }) }),
+                                SettingsItemData(uiResources.getString(R.string.ui_reconnect_on_launch), uiResources.getString(R.string.ui_try_the_most_recently_connected_host_when_bluetooth_is_ready), checked = reconnect, onCheckedChange = { reconnect = it; preferences.edit { putBoolean("auto_connect", it) } }),
+                                SettingsItemData(uiResources.getString(R.string.ui_hide_unnamed_devices), null, checked = hideUnknown, onCheckedChange = { hideUnknown = it; preferences.edit { putBoolean("hide_unknown", it) } }),
+                                SettingsItemData(uiResources.getString(R.string.ui_hide_unlikely_hosts), uiResources.getString(R.string.ui_filter_devices_that_do_not_appear_able_to_accept_input), checked = hideUnlikely, onCheckedChange = { hideUnlikely = it; preferences.edit { putBoolean("hide_unsupported", it) } }),
+                                SettingsItemData(uiResources.getString(R.string.ui_show_mac_addresses), uiResources.getString(R.string.ui_useful_when_similarly_named_bluetooth_devices_are_nearby), checked = showMac, onCheckedChange = { showMac = it; preferences.edit { putBoolean("show_mac", it) } }),
+                                SettingsItemData(uiResources.getString(R.string.ui_keep_audio_on_this_phone), uiResources.getString(R.string.ui_best_effort_workaround_when_a_host_takes_over_phone_audio), checked = keepAudio, onCheckedChange = { keepAudio = it; preferences.edit { putBoolean("disconnect_audio_profiles", it) } }),
+                                SettingsItemData(uiResources.getString(R.string.ui_volume_buttons_control_host_volume), uiResources.getString(R.string.ui_only_while_multimedia_is_open), checked = volumeControlsHost, onCheckedChange = { volumeControlsHost = it; preferences.edit { putBoolean(HARDWARE_VOLUME_REMOTE_PREFERENCE, it) } }),
                             ),
                         )
                         Spacer(Modifier.height(32.dp))

@@ -339,13 +339,15 @@ private fun HelpDisclosure(title: Int, icon: ImageVector, open: Boolean, toggle:
     val motion = MaterialTheme.motionScheme
     val angle by animateFloatAsState(if (open) 180f else 0f, motion.fastSpatialSpec(), label = "Disclosure")
     val state = stringResource(if (open) R.string.assist_expanded else R.string.assist_collapsed)
-    Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
+    Surface(shape = MaterialTheme.shapes.largeIncreased, color = MaterialTheme.colorScheme.surfaceContainer) {
         Column(Modifier.fillMaxWidth().animateContentSize(motion.defaultSpatialSpec())) {
             Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = toggle)
                 .semantics { stateDescription = state }.padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Icon(icon, null, tint = MaterialTheme.colorScheme.primary)
-                Text(stringResource(title), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
+                    Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Text(stringResource(title), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                 Icon(Icons.Default.ExpandMore, null, Modifier.rotate(angle))
             }
             if (open) Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),

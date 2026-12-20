@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package dev.arnv.bluke
 
 import kotlinx.coroutines.launch
@@ -5,6 +7,10 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import dev.arnv.bluke.R
 import androidx.compose.ui.res.stringResource
+import dev.arnv.bluke.ui.SettingsItemData
+import dev.arnv.bluke.ui.SettingsSegment
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import android.os.Bundle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -156,7 +162,7 @@ class KeyboardThemesActivity : BlukeActivity() {
                 Scaffold(
                     modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
                     topBar = {
-                        LargeTopAppBar(
+                        androidx.compose.material3.LargeFlexibleTopAppBar(
                             title = { Text(if (editingTheme == null) uiResources.getString(R.string.ui_keyboard_themes) else uiResources.getString(R.string.ui_edit_keyboard_theme)) },
                             navigationIcon = {
                                 IconButton(onClick = {
@@ -169,55 +175,56 @@ class KeyboardThemesActivity : BlukeActivity() {
                         )
                     },
                 ) { padding ->
-                    val theme = editingTheme
-                    if (theme == null) {
-                        KeyboardThemeLibrary(
-                            modifier = Modifier.padding(padding),
-                            selectedThemeId = selectedThemeId,
-                            customThemes = customThemes,
-                            cycleThemes = cycleThemes,
-                            onCreate = { beginCopy(repository.selectedTheme()) },
-                            onSelect = { selected ->
-                                val nextCycle = cycleThemes + selected.id
-                                cycleThemes = nextCycle
-                                preferences.edit { putStringSet(CYCLE_KEYBOARD_THEMES_PREFERENCE, nextCycle) }
-                                repository.selectTheme(selected.id)
-                                selectedThemeId = selected.id
-                            },
-                            onCopy = ::beginCopy,
-                            onEdit = { editingTheme = it },
-                            onDelete = { pendingDelete = it },
-                            onCycleToggle = { id ->
-                                val nextCycle = toggledCycleSelection(cycleThemes, id)
-                                val themeIds = (KeyboardThemeCatalog.builtIns + customThemes).map { it.id }
-                                val nextSelected = selectedOrFirstEnabled(selectedThemeId, nextCycle, themeIds)!!
-                                cycleThemes = nextCycle
-                                selectedThemeId = nextSelected
-                                repository.selectTheme(nextSelected)
-                                preferences.edit { putStringSet(CYCLE_KEYBOARD_THEMES_PREFERENCE, nextCycle) }
-                            },
-                        )
-                    } else {
-                        KeyboardThemeEditor(
-                            modifier = Modifier.padding(padding),
-                            initialTheme = theme,
-                            initialGeometry = KeyboardGeometry.fromPreference(
-                                getSharedPreferences("app_prefs", MODE_PRIVATE)
-                                    .getString(KEYBOARD_GEOMETRY_PREFERENCE, null),
-                            ),
-                            onCancel = { editingTheme = null },
-                            onSave = { updated ->
-                                writeTheme {
-                                    val saved = withContext(Dispatchers.IO) { repository.save(updated) }
-                                    withContext(Dispatchers.IO) { repository.selectTheme(saved.id) }
-                                    selectedThemeId = saved.id
-                                    customThemes = withContext(Dispatchers.IO) { repository.listCustomThemes() }
-                                    cycleThemes = cycleThemes + saved.id
-                                    preferences.edit { putStringSet(CYCLE_KEYBOARD_THEMES_PREFERENCE, cycleThemes) }
-                                    editingTheme = null
-                                }
-                            },
-                        )
+                    dev.arnv.bluke.ui.SettingsPages(editingTheme, null) { theme ->
+                        if (theme == null) {
+                            KeyboardThemeLibrary(
+                                modifier = Modifier.padding(padding),
+                                selectedThemeId = selectedThemeId,
+                                customThemes = customThemes,
+                                cycleThemes = cycleThemes,
+                                onCreate = { beginCopy(repository.selectedTheme()) },
+                                onSelect = { selected ->
+                                    val nextCycle = cycleThemes + selected.id
+                                    cycleThemes = nextCycle
+                                    preferences.edit { putStringSet(CYCLE_KEYBOARD_THEMES_PREFERENCE, nextCycle) }
+                                    repository.selectTheme(selected.id)
+                                    selectedThemeId = selected.id
+                                },
+                                onCopy = ::beginCopy,
+                                onEdit = { editingTheme = it },
+                                onDelete = { pendingDelete = it },
+                                onCycleToggle = { id ->
+                                    val nextCycle = toggledCycleSelection(cycleThemes, id)
+                                    val themeIds = (KeyboardThemeCatalog.builtIns + customThemes).map { it.id }
+                                    val nextSelected = selectedOrFirstEnabled(selectedThemeId, nextCycle, themeIds)!!
+                                    cycleThemes = nextCycle
+                                    selectedThemeId = nextSelected
+                                    repository.selectTheme(nextSelected)
+                                    preferences.edit { putStringSet(CYCLE_KEYBOARD_THEMES_PREFERENCE, nextCycle) }
+                                },
+                            )
+                        } else {
+                            KeyboardThemeEditor(
+                                modifier = Modifier.padding(padding),
+                                initialTheme = theme,
+                                initialGeometry = KeyboardGeometry.fromPreference(
+                                    getSharedPreferences("app_prefs", MODE_PRIVATE)
+                                        .getString(KEYBOARD_GEOMETRY_PREFERENCE, null),
+                                ),
+                                onCancel = { editingTheme = null },
+                                onSave = { updated ->
+                                    writeTheme {
+                                        val saved = withContext(Dispatchers.IO) { repository.save(updated) }
+                                        withContext(Dispatchers.IO) { repository.selectTheme(saved.id) }
+                                        selectedThemeId = saved.id
+                                        customThemes = withContext(Dispatchers.IO) { repository.listCustomThemes() }
+                                        cycleThemes = cycleThemes + saved.id
+                                        preferences.edit { putStringSet(CYCLE_KEYBOARD_THEMES_PREFERENCE, cycleThemes) }
+                                        editingTheme = null
+                                    }
+                                },
+                            )
+                        }
                     }
                 }
 
@@ -268,7 +275,7 @@ private fun KeyboardThemeLibrary(
     val uiResources = androidx.compose.ui.platform.LocalResources.current
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
@@ -307,15 +314,15 @@ private fun KeyboardThemeLibrary(
         if (customThemes.isNotEmpty()) {
             item { ThemeSectionTitle(uiResources.getString(R.string.ui_your_themes)) }
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     customThemes.forEachIndexed { index, theme ->
                         KeyboardThemeCard(
                             theme = theme,
                             selected = selectedThemeId == theme.id,
                             includedInCycle = theme.id in cycleThemes,
                             canRemoveFromCycle = theme.id !in cycleThemes || cycleThemes.size > 1,
-                            first = index == 0,
-                            last = index == customThemes.lastIndex,
+                            index = index,
+                            count = customThemes.size,
                             onSelect = { onSelect(theme) },
                             onCopy = { onCopy(theme) },
                             onEdit = { onEdit(theme) },
@@ -328,15 +335,15 @@ private fun KeyboardThemeLibrary(
         }
         item { ThemeSectionTitle(uiResources.getString(R.string.ui_built_in_themes)) }
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 KeyboardThemeCatalog.builtIns.forEachIndexed { index, theme ->
                     KeyboardThemeCard(
                         theme = theme,
                         selected = selectedThemeId == theme.id,
                         includedInCycle = theme.id in cycleThemes,
                         canRemoveFromCycle = theme.id !in cycleThemes || cycleThemes.size > 1,
-                        first = index == 0,
-                        last = index == KeyboardThemeCatalog.builtIns.lastIndex,
+                        index = index,
+                        count = KeyboardThemeCatalog.builtIns.size,
                         onSelect = { onSelect(theme) },
                         onCopy = { onCopy(theme) },
                         onCycleToggle = { onCycleToggle(theme.id) },
@@ -364,8 +371,8 @@ private fun KeyboardThemeCard(
     selected: Boolean,
     includedInCycle: Boolean,
     canRemoveFromCycle: Boolean,
-    first: Boolean,
-    last: Boolean,
+    index: Int,
+    count: Int,
     onSelect: () -> Unit,
     onCopy: () -> Unit,
     onCycleToggle: () -> Unit,
@@ -374,81 +381,61 @@ private fun KeyboardThemeCard(
 ) {
     val uiResources = androidx.compose.ui.platform.LocalResources.current
     var menuExpanded by remember(theme.id) { mutableStateOf(false) }
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onSelect),
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(
-            topStart = if (first) 28.dp else 4.dp,
-            topEnd = if (first) 28.dp else 4.dp,
-            bottomStart = if (last) 28.dp else 4.dp,
-            bottomEnd = if (last) 28.dp else 4.dp,
-        ),
-        color = if (selected) MaterialTheme.colorScheme.primaryContainer
-        else MaterialTheme.colorScheme.surfaceContainer,
-        contentColor = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
-        else MaterialTheme.colorScheme.onSurface,
-    ) {
-        Row(
-            modifier = Modifier.padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            KeyboardThemeSwatches(theme)
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    theme.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
+    SettingsSegment(SettingsItemData(
+        title = theme.name,
+        selected = selected,
+        onClick = onSelect,
+        icon = { KeyboardThemeSwatches(theme) },
+        action = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                val include = stringResource(R.string.ui_include_in_toolbar_cycle) + ", " + theme.name
+                Checkbox(
+                    modifier = Modifier.semantics { contentDescription = include },
+                    checked = includedInCycle,
+                    enabled = canRemoveFromCycle,
+                    onCheckedChange = { onCycleToggle() },
                 )
-            }
-            Checkbox(
-                checked = includedInCycle,
-                enabled = canRemoveFromCycle,
-                onCheckedChange = { onCycleToggle() },
-            )
-            Box {
-                IconButton(onClick = { menuExpanded = true }) {
-                    Icon(Icons.Default.MoreVert, contentDescription = uiResources.getString(R.string.ui_more_options_for_s, theme.name))
-                }
-                DropdownMenu(
-                    expanded = menuExpanded,
-                    onDismissRequest = { menuExpanded = false },
-                ) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.ui_copy)) },
-                        leadingIcon = { Icon(Icons.Default.ContentCopy, contentDescription = null) },
-                        onClick = {
-                            menuExpanded = false
-                            onCopy()
-                        },
-                    )
-                    onEdit?.let { edit ->
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.ui_edit)) },
-                            leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
-                            onClick = {
-                                menuExpanded = false
-                                edit()
-                            },
-                        )
+                Box {
+                    IconButton(onClick = { menuExpanded = true }) {
+                        Icon(Icons.Default.MoreVert, contentDescription = uiResources.getString(R.string.ui_more_options_for_s, theme.name))
                     }
-                    onDelete?.let { delete ->
+                    DropdownMenu(
+                        expanded = menuExpanded,
+                        onDismissRequest = { menuExpanded = false },
+                    ) {
                         DropdownMenuItem(
-                            text = { Text(stringResource(R.string.ui_delete)) },
-                            leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null) },
+                            text = { Text(stringResource(R.string.ui_copy)) },
+                            leadingIcon = { Icon(Icons.Default.ContentCopy, contentDescription = null) },
                             onClick = {
                                 menuExpanded = false
-                                delete()
+                                onCopy()
                             },
                         )
+                        onEdit?.let { edit ->
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.ui_edit)) },
+                                leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
+                                onClick = {
+                                    menuExpanded = false
+                                    edit()
+                                },
+                            )
+                        }
+                        onDelete?.let { delete ->
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.ui_delete)) },
+                                leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null) },
+                                onClick = {
+                                    menuExpanded = false
+                                    delete()
+                                },
+                            )
+                        }
                     }
                 }
             }
-        }
-    }
+        },
+    ), index, count)
 }
 
 @Composable
@@ -724,7 +711,7 @@ private fun ThemeEditorSection(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(title, style = MaterialTheme.typography.titleMedium)
                 Text(
                     supportingText,

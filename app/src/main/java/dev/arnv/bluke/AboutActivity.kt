@@ -286,25 +286,29 @@ class AboutActivity : BlukeActivity() {
                                 SettingsItemData(
                                     title = uiResources.getString(R.string.ui_changelogs),
                                     subtitle = uiResources.getString(R.string.ui_history_of_all_the_changes_made_to_the_app),
-                                    icon = { Icon(Icons.Default.History, null, tint = MaterialTheme.colorScheme.primary) },
+                                    navigation = true,
+                                    icon = { Icon(Icons.Default.History, null) },
                                     onClick = { openUrl("https://github.com/arnav-kr/Bluke/releases") }
                                 ),
                                 SettingsItemData(
                                     title = uiResources.getString(R.string.ui_licenses),
                                     subtitle = uiResources.getString(R.string.ui_view_the_licenses_that_the_app_and_libraries_are_using),
-                                    icon = { Icon(Icons.Default.Policy, null, tint = MaterialTheme.colorScheme.primary) },
+                                    navigation = true,
+                                    icon = { Icon(Icons.Default.Policy, null) },
                                     onClick = { startActivity(Intent(this@AboutActivity, LicensesActivity::class.java)) }
                                 ),
                                 SettingsItemData(
                                     title = uiResources.getString(R.string.ui_report_issue),
                                     subtitle = uiResources.getString(R.string.ui_report_any_issue_or_bug_you_have_encountered_while_using_the_app),
-                                    icon = { Icon(Icons.Default.BugReport, null, tint = MaterialTheme.colorScheme.primary) },
+                                    navigation = true,
+                                    icon = { Icon(Icons.Default.BugReport, null) },
                                     onClick = { openUrl("https://github.com/arnav-kr/Bluke/issues/new?template=bug_report.md") }
                                 ),
                                 SettingsItemData(
                                     title = uiResources.getString(R.string.ui_feature_request),
                                     subtitle = uiResources.getString(R.string.ui_if_you_have_any_ideas_or_suggestions_for_the_app_let_us_know),
-                                    icon = { Icon(Icons.Default.Lightbulb, null, tint = MaterialTheme.colorScheme.primary) },
+                                    navigation = true,
+                                    icon = { Icon(Icons.Default.Lightbulb, null) },
                                     onClick = { openUrl("https://github.com/arnav-kr/Bluke/issues/new?template=feature_request.md") }
                                 )
                             )

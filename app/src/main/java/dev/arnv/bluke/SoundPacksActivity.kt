@@ -1,7 +1,13 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package dev.arnv.bluke
 
 import dev.arnv.bluke.R
 import androidx.compose.ui.res.stringResource
+import dev.arnv.bluke.ui.SettingsItemData
+import dev.arnv.bluke.ui.SettingsSegment
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import android.os.Bundle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -206,7 +212,7 @@ class SoundPacksActivity : BlukeActivity() {
                 Scaffold(
                     modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
                     topBar = {
-                        LargeTopAppBar(
+                        androidx.compose.material3.LargeFlexibleTopAppBar(
                             title = { Text(stringResource(R.string.ui_key_sounds)) },
                             navigationIcon = {
                                 IconButton(onClick = ::finish) {
@@ -223,7 +229,7 @@ class SoundPacksActivity : BlukeActivity() {
                             .fillMaxSize()
                             .padding(innerPadding)
                             .verticalScroll(rememberScrollState())
-                            .padding(horizontal = 20.dp),
+                            .padding(horizontal = 16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Text(
@@ -246,7 +252,7 @@ class SoundPacksActivity : BlukeActivity() {
                         )
                         val choices = SwitchType.entries.map { SoundChoice.BuiltIn(it) } +
                             packs.map { SoundChoice.Imported(it) }
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             choices.forEachIndexed { index, choice ->
                                 SoundProfileChoice(
                                     title = choice.title,
@@ -254,8 +260,8 @@ class SoundPacksActivity : BlukeActivity() {
                                     selected = selectedProfileId == choice.id,
                                     includedInCycle = choice.id in cycleSelection,
                                     canRemoveFromCycle = choice.id !in cycleSelection || cycleSelection.size > 1,
-                                    first = index == 0,
-                                    last = index == choices.lastIndex,
+                                    index = index,
+                                    count = choices.size,
                                     onDelete = (choice as? SoundChoice.Imported)?.let {
                                         { pendingDeletion = it.pack }
                                     },
@@ -318,70 +324,34 @@ private fun SoundProfileChoice(
     selected: Boolean,
     includedInCycle: Boolean,
     canRemoveFromCycle: Boolean,
-    first: Boolean,
-    last: Boolean,
+    index: Int,
+    count: Int,
     onDelete: (() -> Unit)?,
     onSelect: () -> Unit,
     onCycleToggle: () -> Unit,
 ) {
     val uiResources = androidx.compose.ui.platform.LocalResources.current
-    Surface(
+    SettingsSegment(SettingsItemData(
+        title = title,
+        subtitle = subtitle,
+        selected = selected,
         onClick = onSelect,
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(
-            topStart = if (first) 28.dp else 4.dp,
-            topEnd = if (first) 28.dp else 4.dp,
-            bottomStart = if (last) 28.dp else 4.dp,
-            bottomEnd = if (last) 28.dp else 4.dp,
-        ),
-        color = if (selected) {
-            MaterialTheme.colorScheme.primaryContainer
-        } else {
-            MaterialTheme.colorScheme.surfaceContainer
-        },
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                Icons.Default.GraphicEq,
-                contentDescription = null,
-                tint = if (selected) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
-                } else {
-                    MaterialTheme.colorScheme.primary
-                },
-            )
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = 16.dp),
-            ) {
-                Text(title, style = MaterialTheme.typography.titleMedium)
-                Text(
-                    subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (selected) {
-                        MaterialTheme.colorScheme.onPrimaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
+        icon = { Icon(Icons.Default.GraphicEq, null) },
+        action = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                val include = stringResource(R.string.ui_include_in_toolbar_cycle) + ", " + title
+                Checkbox(
+                    modifier = Modifier.semantics { contentDescription = include },
+                    checked = includedInCycle,
+                    enabled = canRemoveFromCycle,
+                    onCheckedChange = { onCycleToggle() },
                 )
-            }
-            if (selected) {
-                Icon(Icons.Default.Check, contentDescription = uiResources.getString(R.string.ui_selected))
-            }
-            Checkbox(
-                checked = includedInCycle,
-                enabled = canRemoveFromCycle,
-                onCheckedChange = { onCycleToggle() },
-            )
-            if (onDelete != null) {
-                IconButton(onClick = onDelete) {
-                    Icon(Icons.Default.Delete, contentDescription = uiResources.getString(R.string.ui_delete_named_item, title))
+                if (onDelete != null) {
+                    IconButton(onClick = onDelete) {
+                        Icon(Icons.Default.Delete, contentDescription = uiResources.getString(R.string.ui_delete_named_item, title))
+                    }
                 }
             }
-        }
-    }
+        },
+    ), index, count)
 }

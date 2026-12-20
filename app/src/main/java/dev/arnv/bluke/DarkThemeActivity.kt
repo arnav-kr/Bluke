@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package dev.arnv.bluke
 
 import androidx.compose.ui.res.stringResource
@@ -23,21 +25,21 @@ class DarkThemeActivity : BlukeActivity() {
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        
+
         val sharedPrefs = getSharedPreferences("app_prefs", MODE_PRIVATE)
-        
+
         setContent {
             val uiResources = androidx.compose.ui.platform.LocalResources.current
             MyApplicationTheme {
                 var themeMode by remember { mutableIntStateOf(sharedPrefs.getInt("theme_mode", 0)) } // 0: System, 1: Off, 2: On
                 var highContrastMode by remember { mutableStateOf(sharedPrefs.getBoolean("high_contrast_mode", false)) }
-                
+
                 val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
-                
+
                 Scaffold(
                     modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
                     topBar = {
-                        LargeTopAppBar(
+                        androidx.compose.material3.LargeFlexibleTopAppBar(
                             title = { Text(stringResource(R.string.ui_dark_theme)) },
                             navigationIcon = {
                                 IconButton(onClick = { finish() }) {
@@ -60,7 +62,7 @@ class DarkThemeActivity : BlukeActivity() {
                         verticalArrangement = Arrangement.spacedBy(24.dp)
                     ) {
                         Spacer(Modifier.height(8.dp))
-                        
+
                         SettingsCardGroup(
                             items = listOf(R.string.ui_system, R.string.ui_off, R.string.ui_on).mapIndexed { mode, label ->
                                 SettingsItemData(
@@ -81,15 +83,10 @@ class DarkThemeActivity : BlukeActivity() {
                                 SettingsItemData(
                                     title = uiResources.getString(R.string.ui_high_contrast_dark_mode),
                                     subtitle = uiResources.getString(R.string.ui_pitch_black_dark_theme_for_devices_with_oled_display),
-                                    icon = { Icon(Icons.Default.Contrast, null, tint = MaterialTheme.colorScheme.primary) },
-                                    action = {
-                                        Switch(
-                                            checked = highContrastMode,
-                                            onCheckedChange = { 
-                                                highContrastMode = it
-                                                sharedPrefs.edit { putBoolean("high_contrast_mode", it) }
-                                            }
-                                        )
+                                    checked = highContrastMode,
+                                    onCheckedChange = {
+                                        highContrastMode = it
+                                        sharedPrefs.edit { putBoolean("high_contrast_mode", it) }
                                     }
                                 )
                             )

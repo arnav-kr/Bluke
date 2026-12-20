@@ -141,6 +141,8 @@ Open the phone icon and choose how to type.
 
 ## 4. Settings & Customization
 
+Use **Search settings** to find a control by name. Try **Caps Lock** or **Extra keys**. Open a result, then go back to return to the same search. Clear the query to browse all available results.
+
 ### Personalization
 * **Keyboard Theme Studio:**
   * Choose from built-in theme presets: *Olivia, Dracula, Model M, Mizu, Oblivion, Cafe, Laser, HHKB, 9009, 8008*.

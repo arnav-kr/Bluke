@@ -18,7 +18,6 @@
     <string name="ui_edit">編輯</string>
     <string name="ui_expand">展開</string>
     <string name="ui_collapse">收合</string>
-    <string name="ui_selected">已選擇</string>
     <string name="ui_none">無</string>
     <string name="ui_system">跟隨系統</string>
     <string name="ui_off">關閉</string>
@@ -47,7 +46,6 @@
     <string name="ui_consoles">手把配置</string>
     <string name="ui_general">一般</string>
     <string name="ui_language">語言</string>
-    <string name="ui_personalization">個人化</string>
     <string name="ui_look_feel">外觀與觸感</string>
     <string name="ui_app_colors_dark_theme_haptics_and_key_sounds">應用程式配色、深色主題、觸感回饋與按鍵音效</string>
     <string name="ui_keyboard">鍵盤</string>
@@ -609,4 +607,8 @@
     <string name="keys_super_chord">組合鍵 Super</string>
     <string name="assist_expanded">已展開</string>
     <string name="assist_collapsed">已收合</string>
+    <string name="search_settings">搜尋設定</string>
+    <string name="clear_settings_search">清除搜尋</string>
+    <string name="no_settings_found">找不到相符的設定</string>
+    <string name="cycle_summary">選擇工具列中的模式</string>
 </resources>

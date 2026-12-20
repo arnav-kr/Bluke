@@ -1,6 +1,10 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package dev.arnv.bluke
 
 import androidx.compose.ui.res.stringResource
+import dev.arnv.bluke.ui.SettingsItemData
+import dev.arnv.bluke.ui.SettingsSegment
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
@@ -77,7 +81,7 @@ class KeyboardLayoutsActivity : BlukeActivity() {
                 Scaffold(
                     modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
                     topBar = {
-                        LargeTopAppBar(
+                        androidx.compose.material3.LargeFlexibleTopAppBar(
                             title = { Text(stringResource(R.string.ui_keyboard_layouts)) },
                             navigationIcon = { IconButton(onClick = ::finish) { Icon(Icons.AutoMirrored.Filled.ArrowBack, uiResources.getString(R.string.ui_back)) } },
                             scrollBehavior = scrollBehavior,
@@ -86,8 +90,8 @@ class KeyboardLayoutsActivity : BlukeActivity() {
                 ) { padding ->
                     LazyColumn(
                         modifier = Modifier.fillMaxSize().padding(padding),
-                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         item {
                             Text(
@@ -100,7 +104,10 @@ class KeyboardLayoutsActivity : BlukeActivity() {
                         items(KeyboardGeometry.entries.size) { index ->
                             val layout = KeyboardGeometry.entries[index]
                             val active = selectedLayout == layout
-                            Surface(
+                            SettingsSegment(SettingsItemData(
+                                title = stringResource(layout.labelRes),
+                                selected = active,
+                                icon = { Icon(Icons.Default.Keyboard, null) },
                                 onClick = {
                                     selectedLayout = layout
                                     val nextCycle = cycleSelection + layout.name
@@ -110,23 +117,7 @@ class KeyboardLayoutsActivity : BlukeActivity() {
                                         putStringSet(CYCLE_KEYBOARD_GEOMETRIES_PREFERENCE, nextCycle)
                                     }
                                 },
-                                shape = RoundedCornerShape(
-                                    topStart = if (index == 0) 28.dp else 4.dp,
-                                    topEnd = if (index == 0) 28.dp else 4.dp,
-                                    bottomStart = if (index == KeyboardGeometry.entries.lastIndex) 28.dp else 4.dp,
-                                    bottomEnd = if (index == KeyboardGeometry.entries.lastIndex) 28.dp else 4.dp,
-                                ),
-                                color = if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Icon(Icons.Default.Keyboard, null, tint = MaterialTheme.colorScheme.primary)
-                                    Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
-                                        Text(androidx.compose.ui.res.stringResource(layout.labelRes), style = MaterialTheme.typography.titleMedium)
-                                    }
-                                    if (active) Icon(Icons.Default.Check, uiResources.getString(R.string.ui_selected))
+                                action = {
                                     val include = stringResource(R.string.ui_include_in_toolbar_cycle) + ", " + stringResource(layout.labelRes)
                                     Checkbox(
                                         modifier = Modifier.semantics { contentDescription = include },
@@ -143,8 +134,8 @@ class KeyboardLayoutsActivity : BlukeActivity() {
                                             }
                                         },
                                     )
-                                }
-                            }
+                                },
+                            ), index, KeyboardGeometry.entries.size)
                         }
                     }
                 }
