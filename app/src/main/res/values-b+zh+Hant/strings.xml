@@ -164,7 +164,6 @@
     <string name="ui_this_removes_the_imported_pack_from_bluke_built_in_sounds_are_not_affect">這將從 Bluke 中移除匯入的音效包，內建音效不受影響。</string>
     <string name="ui_deleted_s">已刪除「%1$s」。</string>
     <string name="ui_could_not_delete_s">無法刪除「%1$s」。</string>
-    <string name="ui_delete_named_item">刪除「%1$s」</string>
     <string name="ui_you_are_now_a_developer">你現在是開發人員了！</string>
     <string name="ui_no_need_you_are_already_a_developer">無需操作，你已經是開發人員了。</string>
     <string name="ui_app_logo">應用程式圖示</string>
@@ -634,4 +633,12 @@
     <string name="widen_key">加寬按鍵</string>
     <string name="swap_key">交換按鍵</string>
     <string name="key_width_hint">請先騰出相鄰的空位。</string>
+    <string name="media_rotate">旋轉控制項</string>
+    <string name="media_rotate_locked">旋轉控制項。長按恢復自動旋轉。</string>
+    <string name="side_off">僅手機</string>
+    <string name="side_all">所有控制模式下調整另一部裝置</string>
+    <string name="key_drop">拖曳到外部以移除</string>
+    <string name="key_release">放開以移除</string>
+    <string name="pack_rename">重新命名音效包</string>
+    <string name="pack_name">音效包名稱</string>
 </resources>

@@ -125,25 +125,29 @@ class MainActivity : BlukeActivity(), RemoteVolumeKeyHost {
         }
     }
 
+    // Route a physical press once. A mode change between down and up must not
+    // forward an orphan release or transfer a repeat to the next host.
+    private val capturedVolume = mutableMapOf<Int, Long>()
+
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         val handler = remoteVolumeKeyHandler
-        val isVolumeKey = keyCode == KeyEvent.KEYCODE_VOLUME_UP ||
-            keyCode == KeyEvent.KEYCODE_VOLUME_DOWN
-        if (handler != null && isVolumeKey) {
+        if (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) {
             if (event.repeatCount == 0) {
-                handler(keyCode, true)
-            }
-            return true
+                capturedVolume.remove(keyCode)
+                if (handler != null) {
+                    capturedVolume[keyCode] = event.downTime
+                    handler(keyCode, true)
+                    return true
+                }
+            } else if (capturedVolume[keyCode] == event.downTime) return true
         }
         return super.onKeyDown(keyCode, event)
     }
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
-        val handler = remoteVolumeKeyHandler
-        val isVolumeKey = keyCode == KeyEvent.KEYCODE_VOLUME_UP ||
-            keyCode == KeyEvent.KEYCODE_VOLUME_DOWN
-        if (handler != null && isVolumeKey) {
-            handler(keyCode, false)
+        if (capturedVolume[keyCode] == event.downTime) {
+            capturedVolume.remove(keyCode)
+            remoteVolumeKeyHandler?.invoke(keyCode, false)
             return true
         }
         return super.onKeyUp(keyCode, event)

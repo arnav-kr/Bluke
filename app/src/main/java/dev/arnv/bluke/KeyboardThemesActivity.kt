@@ -657,7 +657,7 @@ private fun KeyboardThemeEditor(
                     if (target == ThemeEditTarget.CASE) {
                         Column(verticalArrangement = Arrangement.spacedBy(GroupGap)) {
                             ThemeColorRow(stringResource(R.string.ui_keyboard_case), caseArgb,
-                                initialTheme.caseArgb, 0, 2) { caseArgb = it }
+                                initialTheme.caseArgb, 0, 2, preview = { ColorSample(it, plateArgb, alphaStyle, "A") }) { caseArgb = it }
                             SettingsSegment(SettingsItemData(
                                 title = stringResource(R.string.ui_metallic_finish),
                                 checked = caseMetallic,
@@ -665,7 +665,8 @@ private fun KeyboardThemeEditor(
                             ), 1, 2)
                         }
                     } else if (target == ThemeEditTarget.PLATE) {
-                        ThemeColorRow(stringResource(R.string.ui_keyboard_background), plateArgb, initialTheme.plateArgb) { plateArgb = it }
+                        ThemeColorRow(stringResource(R.string.ui_keyboard_background), plateArgb, initialTheme.plateArgb,
+                            preview = { ColorSample(caseArgb, it, alphaStyle, "A") }) { plateArgb = it }
                     } else if (selectedStyle != null) {
                         val original = when (target) {
                             ThemeEditTarget.KEY -> selectedKey?.let { initialTheme.keyOverrides[it.styleId] ?: groupStyleFor(it) }
@@ -674,11 +675,21 @@ private fun KeyboardThemeEditor(
                             ThemeEditTarget.ACCENT -> initialTheme.accentStyle
                             else -> null
                         } ?: selectedStyle
+                        val legend = when (target) {
+                            ThemeEditTarget.KEY -> selectedKey?.legend.orEmpty().ifBlank { "Space" }
+                            ThemeEditTarget.ACCENT -> "Esc"
+                            ThemeEditTarget.MODIFIER -> "Ctrl"
+                            else -> "A"
+                        }
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             ThemeColorRow(stringResource(R.string.ui_key_color), selectedStyle.backgroundArgb,
-                                original.backgroundArgb, 0, 2) { color -> updateTargetStyle { it.copy(backgroundArgb = color) } }
+                                original.backgroundArgb, 0, 2, preview = {
+                                    ColorSample(caseArgb, plateArgb, selectedStyle.copy(backgroundArgb = it), legend)
+                                }) { color -> updateTargetStyle { it.copy(backgroundArgb = color) } }
                             ThemeColorRow(stringResource(R.string.ui_key_text_color), selectedStyle.legendArgb,
-                                original.legendArgb, 1, 2) { color -> updateTargetStyle { it.copy(legendArgb = color) } }
+                                original.legendArgb, 1, 2, preview = {
+                                    ColorSample(caseArgb, plateArgb, selectedStyle.copy(legendArgb = it), legend)
+                                }) { color -> updateTargetStyle { it.copy(legendArgb = color) } }
                         }
                         if (target == ThemeEditTarget.KEY && selectedKey?.styleId?.let { it in overrides } == true) {
                             TextButton(
@@ -773,8 +784,22 @@ private fun <T> EditorMenu(items: List<T>, selected: T, label: @Composable (T) -
 }
 
 @Composable
+private fun ColorSample(case: Int, plate: Int, style: KeyboardKeyStyle, legend: String) {
+    val compact = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height < with(androidx.compose.ui.platform.LocalDensity.current) { 500.dp.roundToPx() }
+    val unit = if (compact) 38.dp else 54.dp
+    Box(Modifier.fillMaxWidth().testTag("color_sample")
+        .background(Color(case), MaterialTheme.shapes.large).padding(8.dp)
+        .background(Color(plate), MaterialTheme.shapes.medium).padding(4.dp),
+        contentAlignment = Alignment.Center) {
+        dev.arnv.bluke.ui.KeyCap(legend, "", if (legend.length > 1) unit * 2 else unit, unit, false,
+            Color(style.backgroundArgb), Color(style.legendArgb), unit, legendScale = style.legendScale)
+    }
+}
+
+@Composable
 private fun ThemeColorRow(
-    label: String, value: Int, original: Int, index: Int = 0, count: Int = 1, change: (Int) -> Unit,
+    label: String, value: Int, original: Int, index: Int = 0, count: Int = 1,
+    preview: @Composable (Int) -> Unit, change: (Int) -> Unit,
 ) {
     var editing by remember { mutableStateOf(false) }
     SettingsSegment(SettingsItemData(
@@ -792,6 +817,7 @@ private fun ThemeColorRow(
         var valid by remember { mutableStateOf(true) }
         AlertDialog(
             onDismissRequest = { editing = false },
+            title = { preview(draft) },
             text = {
                 val hexFocus = rememberEditorFocus()
                 Column(hexFocus.container.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {

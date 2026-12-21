@@ -325,13 +325,14 @@ class VisualMatrixTest {
         var saved: List<List<String>>? = null
         ui.setContent { MyApplicationTheme { ShortcutScreen(ImeKeyBar.DEFAULT_ROWS, {}) { rows -> saved = rows } } }
         capture("shortcut-editor")
+        val editorRoot = ui.onNode(isRoot() and hasAnyDescendant(hasTestTag("shortcut_preview")))
         fun drag(from: String, to: String) {
             fun point(id: String) = ui.onNodeWithTag("phone_keyboard_key_$id").fetchSemanticsNode().boundsInRoot.center
             val start = point(from)
             val finish = point(to)
-            ui.onRoot().performTouchInput { down(start) }
+            editorRoot.performTouchInput { down(start) }
             ui.mainClock.advanceTimeBy(750)
-            ui.onRoot().performTouchInput {
+            editorRoot.performTouchInput {
                 advanceEventTime(750)
                 moveTo(start + (finish - start) * 0.5f)
                 moveTo(finish)
@@ -358,10 +359,12 @@ class VisualMatrixTest {
         val start = esc.fetchSemanticsNode().boundsInRoot.center
         val outside = start.copy(y = ui.onNodeWithTag("shortcut_preview").fetchSemanticsNode().boundsInRoot.bottom + 40f)
         for (finish in listOf("cancel", "return", "drop")) {
-            ui.onRoot().performTouchInput { down(start) }
+            editorRoot.performTouchInput { down(start) }
             ui.mainClock.advanceTimeBy(750)
-            ui.onRoot().performTouchInput { advanceEventTime(750); moveTo(outside) }
-            ui.onRoot().performTouchInput {
+            ui.onNodeWithTag("shortcut_drop_hint").assertIsDisplayed()
+            editorRoot.performTouchInput { advanceEventTime(750); moveTo(outside) }
+            ui.onNodeWithTag("shortcut_drag_key").assertIsDisplayed()
+            editorRoot.performTouchInput {
                 when (finish) {
                     "cancel" -> cancel()
                     "return" -> { moveTo(start); up() }
@@ -637,10 +640,10 @@ class VisualMatrixTest {
                 dev.arnv.bluke.HelpContent(state, true, {}) { action = it }
             }
         }
-        capture("help-off")
-        ui.onNodeWithText(app.getString(R.string.assist_checks)).activate()
+        ui.onNodeWithText(app.getString(R.string.assist_service)).assertExists()
         capture("help-checks")
         ui.onNodeWithText(app.getString(R.string.assist_checks)).activate()
+        capture("help-off")
         ui.onNodeWithText(app.getString(R.string.ui_connect_a_new_host)).performScrollTo().activate()
         capture("help-topic")
         ui.onNodeWithText(app.getString(R.string.ui_connect_a_new_host)).activate()

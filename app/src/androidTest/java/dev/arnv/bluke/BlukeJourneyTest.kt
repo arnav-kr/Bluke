@@ -86,14 +86,14 @@ class BlukeJourneyTest {
         try {
             ActivityScenario.launch(KeyboardSettingsActivity::class.java).use { scenario ->
                 ui.onNode(text(R.string.ui_caps_lock)).performScrollTo().performClick()
-                await(text(R.string.ui_host_controlled) and hasAnyAncestor(isPopup())).assertIsDisplayed()
+                await(text(R.string.ui_host_controlled)).assertIsDisplayed()
                 instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
                 await(text(R.string.ui_caps_lock)).assertIsDisplayed()
                 ui.onNode(text(R.string.mod_keys)).performScrollTo().performClick()
                 await(text(R.string.mod_once)).performClick()
                 ui.waitForIdle()
                 ui.onNode(text(R.string.space_shortcut)).performScrollTo().performClick()
-                await(text(R.string.space_remote) and hasAnyAncestor(isPopup())).performClick()
+                await(text(R.string.space_remote)).performClick()
                 ui.waitForIdle()
                 scenario.recreate()
                 ui.onNode(text(R.string.mod_once)).performScrollTo().assertIsDisplayed()
@@ -189,6 +189,11 @@ class BlukeJourneyTest {
                 scenario.recreate()
                 await(text(title))
                 captureSettings(activity.simpleName)
+                if (activity == HelpActivity::class.java) {
+                    ui.onNode(text(R.string.assist_service)).performScrollTo().assertIsDisplayed()
+                    ui.onNodeWithTag("help_check").performScrollTo().performClick()
+                    ui.waitUntil(12000) { ui.onAllNodesWithTag("help_result").fetchSemanticsNodes().isNotEmpty() }
+                }
             }
         }
     }
@@ -293,6 +298,7 @@ class BlukeJourneyTest {
             captureSettings("ColorRowsActivity")
             color.performClick()
             await(hasTestTag("color_plane_$label")).performTouchInput { click(center) }
+            ui.onNodeWithTag("color_sample").assertIsDisplayed()
             captureSettings("PickColorActivity")
             ui.onNode(hasText(app.getString(R.string.ui_cancel)) and hasAnyAncestor(isDialog())).performClick()
             reset.assertIsNotEnabled()

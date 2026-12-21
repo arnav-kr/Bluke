@@ -230,9 +230,29 @@ private fun EditableRail(
             }
         }
         source?.let { slot ->
-            if (!outside()) Surface(Modifier.offset { IntOffset(pointer.x.toInt() - 28.dp.roundToPx(), (pointer.y.toInt() - 60.dp.roundToPx()).coerceAtLeast(0)) },
-                shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.primary, shadowElevation = 4.dp) {
-                Text(keys[slot.row][slot.index].pickerName(), Modifier.padding(12.dp), style = MaterialTheme.typography.labelLarge)
+            val removing = canRemove && outside()
+            val colors = MaterialTheme.colorScheme
+            // Separate popup layers escape the rounded preview clip without moving
+            // the card or intercepting the pointer that owns this drag.
+            if (canRemove) androidx.compose.ui.window.Popup(
+                alignment = Alignment.TopCenter,
+                offset = IntOffset(0, viewport.height.toInt() + with(density) { 8.dp.roundToPx() }),
+            ) {
+                Surface(shape = MaterialTheme.shapes.large, modifier = Modifier.width(with(density) { viewport.width.toDp() })
+                    .testTag("shortcut_drop_hint"),
+                    color = if (removing) colors.error else colors.errorContainer) {
+                    Text(stringResource(if (removing) R.string.key_release else R.string.key_drop),
+                        Modifier.padding(14.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        style = MaterialTheme.typography.labelLarge)
+                }
+            }
+            androidx.compose.ui.window.Popup(alignment = Alignment.TopStart, offset = with(density) {
+                IntOffset(pointer.x.toInt() - 28.dp.roundToPx(), pointer.y.toInt() - 68.dp.roundToPx())
+            }) {
+                Surface(Modifier.testTag("shortcut_drag_key"), shape = MaterialTheme.shapes.medium,
+                    color = if (removing) colors.error else colors.primary, shadowElevation = 4.dp) {
+                    Text(keys[slot.row][slot.index].pickerName(), Modifier.padding(12.dp), style = MaterialTheme.typography.labelLarge)
+                }
             }
         }
     }

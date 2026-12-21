@@ -402,9 +402,12 @@ fun PhoneKeyboardView(
         heldKeys = holds.keys
         latch.consumeOnce()
         latchRevision++
-        feedback()
+        val soundKey = keys.last()
+        val played = isSoundEnabled && soundSynth.playEdge(soundKey, true)
+        if (isVibrationEnabled) view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
         return {
             release()
+            if (played && isSoundEnabled) soundSynth.playEdge(soundKey, false)
             heldKeys = holds.keys
         }
     }

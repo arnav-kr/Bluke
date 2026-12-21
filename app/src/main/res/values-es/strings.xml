@@ -163,7 +163,6 @@
     <string name="ui_this_removes_the_imported_pack_from_bluke_built_in_sounds_are_not_affect">Se eliminará el paquete de Bluke. Se conservarán los sonidos incluidos.</string>
     <string name="ui_deleted_s">Se eliminó %1$s.</string>
     <string name="ui_could_not_delete_s">No se pudo eliminar %1$s.</string>
-    <string name="ui_delete_named_item">Eliminar %1$s</string>
     <string name="ui_you_are_now_a_developer">¡Ya eres desarrollador!</string>
     <string name="ui_no_need_you_are_already_a_developer">Ya eres desarrollador.</string>
     <string name="ui_app_logo">Logo de la aplicación</string>
@@ -645,4 +644,12 @@
     <string name="widen_key">Aumentar ancho</string>
     <string name="swap_key">Intercambiar con</string>
     <string name="key_width_hint">Deja un espacio junto a la tecla para ampliarla.</string>
+    <string name="media_rotate">Girar controles</string>
+    <string name="media_rotate_locked">Girar controles. Mantén pulsado para volver al giro automático.</string>
+    <string name="side_off">Solo el teléfono</string>
+    <string name="side_all">Otro dispositivo en todos los modos</string>
+    <string name="key_drop">Suelta fuera para quitar</string>
+    <string name="key_release">Suelta para quitar</string>
+    <string name="pack_rename">Cambiar nombre del paquete</string>
+    <string name="pack_name">Nombre del paquete</string>
 </resources>

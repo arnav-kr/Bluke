@@ -1,6 +1,7 @@
 package dev.arnv.bluke
 
 import dev.arnv.bluke.ui.MenuChevron
+import kotlinx.coroutines.launch
 
 import androidx.compose.ui.res.stringResource
 import android.os.Bundle
@@ -38,6 +39,7 @@ import dev.arnv.bluke.bluetooth.*
 
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -62,7 +64,11 @@ class HelpActivity : BlukeActivity() {
                 onPauseOrDispose {}
             }
             MyApplicationTheme {
-                HelpContent(state, access, onBack = { finish() }, origin = intent.getStringExtra("guide")) { action ->
+                HelpContent(state, access, onBack = { finish() }, origin = intent.getStringExtra("guide"),
+                    checkLink = {
+                        access = hasBluetoothPermissions()
+                        manager.checkCurrentLink()
+                    }) { action ->
                     when (action) {
                         Fix.RETURN -> finish()
                         Fix.CHECK -> manager.retryBluetoothCapabilities()
@@ -182,7 +188,7 @@ fun StepSection(icon: ImageVector, title: String, steps: List<String>, isWarning
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
-internal fun HelpContent(state: HomeUiState, access: Boolean, onBack: () -> Unit, origin: String? = null, act: (Fix) -> Unit) {
+internal fun HelpContent(state: HomeUiState, access: Boolean, onBack: () -> Unit, origin: String? = null, checkLink: (suspend () -> LinkCheck)? = null, act: (Fix) -> Unit) {
     var host by rememberSaveable { mutableStateOf(HostSystem.OTHER) }
     var picking by rememberSaveable { mutableStateOf(false) }
     val initialTopic = when (origin) {
@@ -283,7 +289,7 @@ internal fun HelpContent(state: HomeUiState, access: Boolean, onBack: () -> Unit
                     }
                 }
             }
-            var details by rememberSaveable { mutableStateOf(false) }
+            var details by rememberSaveable { mutableStateOf(true) }
             HelpDisclosure(R.string.assist_checks, Icons.AutoMirrored.Filled.FactCheck, details, { details = !details }) {
                     listOf(R.string.assist_access to permission, R.string.ui_bluetooth to (permission && radio),
                         R.string.assist_service to (radio && permission && state.registered && session.phase != SessionPhase.RECOVER),
@@ -304,6 +310,39 @@ internal fun HelpContent(state: HomeUiState, access: Boolean, onBack: () -> Unit
                                 Text(stringResource(name), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                                 Text(stringResource(label), style = MaterialTheme.typography.labelLarge)
                             }
+                        }
+                    }
+                    if (checkLink != null) androidx.compose.runtime.key(state.bluetoothState, state.connectedDevice, state.registered, session.phase, access) {
+                        val scope = rememberCoroutineScope()
+                        var running by remember { mutableStateOf(false) }
+                        var result by remember { mutableStateOf<LinkCheck?>(null) }
+                        TextButton(modifier = Modifier.testTag("help_check"), enabled = !running, onClick = {
+                            running = true
+                            result = null
+                            scope.launch {
+                                try {
+                                    result = kotlinx.coroutines.withTimeoutOrNull(4000L) { checkLink() } ?: LinkCheck.UNKNOWN
+                                } finally { running = false }
+                            }
+                        }) {
+                            Icon(Icons.Default.Refresh, null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(if (running) R.string.ui_checking_link else R.string.assist_retry))
+                        }
+                        result?.let { status ->
+                            val message = when (status) {
+                                LinkCheck.ACCESS -> R.string.assist_permission
+                                LinkCheck.OFF -> R.string.assist_off
+                                LinkCheck.UNSUPPORTED -> R.string.assist_unavailable
+                                LinkCheck.SERVICE -> R.string.ui_start_detail
+                                LinkCheck.PAIR -> host.tip
+                                LinkCheck.WAIT -> R.string.ui_waiting_pair_detail
+                                LinkCheck.DISCONNECTED -> R.string.ui_connection_lost
+                                LinkCheck.READY -> R.string.assist_focus
+                                LinkCheck.UNKNOWN -> R.string.ui_check_detail
+                            }
+                            Text(stringResource(message), modifier = Modifier.testTag("help_result").semantics { liveRegion = LiveRegionMode.Polite },
+                                style = MaterialTheme.typography.bodyMedium)
                         }
                     }
             }

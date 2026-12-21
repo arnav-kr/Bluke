@@ -287,6 +287,7 @@ internal fun ToolbarPill(
     tonal: Boolean = false,
     hint: String? = null,
     onLongClick: (() -> Unit)? = null,
+    longClickLabel: String? = null,
     content: @Composable RowScope.() -> Unit,
 ) {
     ControlHint(hint, hoverOnly = onLongClick != null) {
@@ -301,8 +302,8 @@ internal fun ToolbarPill(
                         Modifier.clickable(onClick = onClick)
                     } else {
                         Modifier.combinedClickable(
-                            onClickLabel = androidx.compose.ui.res.stringResource(dev.arnv.bluke.R.string.ui_next_input_mode),
-                            onLongClickLabel = androidx.compose.ui.res.stringResource(dev.arnv.bluke.R.string.ui_configure_input_mode_cycle),
+                            onClickLabel = hint,
+                            onLongClickLabel = longClickLabel ?: androidx.compose.ui.res.stringResource(dev.arnv.bluke.R.string.ui_configure_input_mode_cycle),
                             onClick = onClick, onLongClick = onLongClick,
                         )
                     },

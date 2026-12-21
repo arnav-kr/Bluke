@@ -24,3 +24,21 @@ internal val touchpadSpeedSteps = listOf(0.25f, 0.5f, 1f, 1.5f, 2f, 2.5f)
 
 fun nextTouchpadSpeed(current: Float): Float =
     touchpadSpeedSteps.firstOrNull { it > current + 0.01f } ?: touchpadSpeedSteps.first()
+
+internal enum class SideVolume(val title: Int) {
+    OFF(R.string.side_off),
+    MULTIMEDIA(R.string.ui_only_while_multimedia_is_open),
+    ALL(R.string.side_all);
+
+    fun routes(mode: Int, active: Boolean, connected: Boolean) = active && connected &&
+        (this == ALL || this == MULTIMEDIA && mode == InputMode.MEDIA_PRESENTATION.id)
+
+    companion object {
+        const val KEY = "side_volume_scope"
+        fun read(prefs: android.content.SharedPreferences): SideVolume {
+            val scope = prefs.getString(KEY, null)
+            return entries.find { it.name == scope }
+                ?: if (scope == null && prefs.getBoolean(HARDWARE_VOLUME_REMOTE_PREFERENCE, false)) MULTIMEDIA else OFF
+        }
+    }
+}

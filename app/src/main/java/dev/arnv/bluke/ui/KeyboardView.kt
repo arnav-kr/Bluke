@@ -138,7 +138,7 @@ fun KeyboardView(
 
                     val isShiftActive = activePressedKeys.contains(0xE1) || activePressedKeys.contains(0xE5)
                     val isUppercase = isCapsLockActive xor isShiftActive
-                    val isAlphabetic = key.legend.length == 1 && key.legend[0].isLetter()
+                    val isAlphabetic = key.shiftedLegend.isEmpty() && key.legend.length == 1 && key.legend[0].isLetter()
                     val baseDisplayLegend = if (isAlphabetic) {
                         if (isUppercase) key.legend.uppercase() else key.legend.lowercase()
                     } else {

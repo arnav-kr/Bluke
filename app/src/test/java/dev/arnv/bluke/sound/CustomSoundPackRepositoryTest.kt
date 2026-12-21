@@ -101,6 +101,11 @@ class CustomSoundPackRepositoryTest {
         val pack = (result as SoundPackImportResult.Success).pack
         assertEquals("test-multi-pack", repository.selectedPackId())
         assertEquals(setOf("previous", customSoundProfileId(pack.id)), prefs.getStringSet(CYCLE_KEY_SOUNDS_PREFERENCE, null))
+        repository.renamePack(pack.id, "  Daily  ")
+        assertEquals("Daily", CustomSoundPackRepository(context).selectedPack()?.name)
+        assertTrue(runCatching { repository.renamePack(pack.id, " ") }.isFailure)
+        assertTrue(runCatching { repository.renamePack(pack.id, "a".repeat(49)) }.isFailure)
+        assertEquals(pack.id, repository.selectedPackId())
         val backup = java.io.File(pack.directory.parentFile, ".restore-${pack.directory.name}")
         assertTrue(pack.directory.renameTo(backup))
         assertEquals(pack.id, CustomSoundPackRepository(context).selectedPack()?.id)

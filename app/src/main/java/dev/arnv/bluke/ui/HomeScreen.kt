@@ -125,6 +125,7 @@ fun HomeScreen(
     var easterEggClicks by remember { mutableIntStateOf(0) }
     
     val view = LocalView.current
+    var sideVolume by remember { mutableStateOf(SideVolume.read(sharedPrefs)) }
     var isHapticsEnabled by remember { mutableStateOf(sharedPrefs.getBoolean("haptics_enabled", true)) }
     var keySensitivity by remember { mutableFloatStateOf(sharedPrefs.getFloat("key_sensitivity", 6f)) }
     var modifierMode by remember { mutableStateOf(ModifierMode.read(sharedPrefs)) }
@@ -149,6 +150,7 @@ fun HomeScreen(
     DisposableEffect(lifecycleOwner, sharedPrefs, soundSynth) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
+                sideVolume = SideVolume.read(sharedPrefs)
                 hideUnknownDevices = sharedPrefs.getBoolean("hide_unknown", false)
                 hideUnsupportedDevices = sharedPrefs.getBoolean("hide_unsupported", true)
                 showMacAddress = sharedPrefs.getBoolean("show_mac", false)
@@ -217,6 +219,43 @@ fun HomeScreen(
     var descriptorRefreshRequired by rememberSaveable { mutableStateOf(false) }
     var showGamepadGuide by rememberSaveable { mutableStateOf(false) }
     var pendingGamepadMode by rememberSaveable { mutableStateOf<Int?>(null) }
+
+    val volumeHost = remember(context) { context.findRemoteVolumeKeyHost() }
+    DisposableEffect(volumeHost, sideVolume, isKeyboardActive, launchMode, session.host, session.inputEnabled, lifecycleOwner) {
+        val held = linkedSetOf<Int>()
+        fun clear() {
+            volumeHost?.setRemoteVolumeKeyHandler(null)
+            if (held.isNotEmpty()) btManager.sendConsumerControl(null)
+            held.clear()
+        }
+        fun bind() {
+            if (sideVolume.routes(launchMode, isKeyboardActive, session.inputEnabled)) {
+                volumeHost?.setRemoteVolumeKeyHandler { code, down ->
+                    if (down) {
+                        held.add(code)
+                        btManager.sendConsumerControl(consumerControlForHardwareVolumeKey(code))
+                        val vibrate = if (launchMode == InputMode.MEDIA_PRESENTATION.id)
+                            sharedPrefs.getBoolean("multimedia_vibration_enabled", isHapticsEnabled) else isHapticsEnabled
+                        if (vibrate) view.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
+                    } else {
+                        val active = held.lastOrNull()
+                        if (held.remove(code) && code == active) {
+                            btManager.sendConsumerControl(held.lastOrNull()?.let(::consumerControlForHardwareVolumeKey))
+                        }
+                    }
+                }
+            }
+        }
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> bind()
+                Lifecycle.Event.ON_PAUSE -> clear()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer); clear() }
+    }
 
     DisposableEffect(launchMode, isKeyboardActive, session.host, session.inputEnabled, modifierMode, localShortcut, lifecycleOwner, view) {
         fun release() {

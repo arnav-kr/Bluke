@@ -51,6 +51,8 @@ sealed class BluetoothState {
     data class Connected(val deviceName: String) : BluetoothState()
 }
 
+internal enum class LinkCheck { ACCESS, OFF, UNSUPPORTED, SERVICE, PAIR, WAIT, DISCONNECTED, READY, UNKNOWN }
+
 class BluetoothKeyboardManager(
     private val context: Context,
     private val reconciliationDispatcher: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.IO,
@@ -1828,6 +1830,34 @@ class BluetoothKeyboardManager(
         val session = sessionSnapshot(_serviceState.value, _lifecycleState.value, appRegistrationState.value,
             _connectedDevice.value?.address, _connectionTargetAddress.value, _hasPendingConnection.value, checkingLink.value)
         if (session.inputEnabled) connectionEpoch.get() else null
+    }
+
+    /** Read-only diagnostic. Never send a test key, restart HID or change the chosen host. */
+    @SuppressLint("MissingPermission")
+    internal suspend fun checkCurrentLink(): LinkCheck = kotlinx.coroutines.withContext(Dispatchers.IO) {
+        if (!context.hasBluetoothPermissions()) return@withContext LinkCheck.ACCESS
+        val adapter = bluetoothAdapter ?: return@withContext LinkCheck.UNSUPPORTED
+        val epoch = connectionEpoch.get()
+        val profile = hidDeviceProfile
+        val host = _connectedDevice.value
+        val observed = try {
+            when {
+                !adapter.isEnabled -> LinkCheck.OFF
+                _serviceState.value == BluetoothState.ProfileNotSupported -> LinkCheck.UNSUPPORTED
+                profile == null || !isAppRegistered -> LinkCheck.SERVICE
+                _hasPendingConnection.value || checkingLink.value -> LinkCheck.WAIT
+                host == null -> LinkCheck.PAIR
+                profile.getConnectionState(host) != BluetoothProfile.STATE_CONNECTED -> LinkCheck.DISCONNECTED
+                inputEpoch() != epoch -> LinkCheck.WAIT
+                else -> LinkCheck.READY
+            }
+        } catch (_: SecurityException) {
+            LinkCheck.ACCESS
+        } catch (_: IllegalStateException) {
+            LinkCheck.UNKNOWN
+        }
+        if (closed || profile !== hidDeviceProfile || connectionEpoch.get() != epoch || _connectedDevice.value != host)
+            LinkCheck.UNKNOWN else observed
     }
 
     // IME strokes can spend seconds queued before reaching the report executor.

@@ -82,10 +82,18 @@ internal class CustomSoundPackRepository(
         return runCatching { parsePack(directory) }.getOrNull()
     }
 
+    fun renamePack(id: String, label: String) = synchronized(installLock) {
+        val name = label.trim()
+        require(name.isNotEmpty() && name.codePointCount(0, name.length) <= 48 && name.none { it.isISOControl() })
+        // Keep the archive and stable ID untouched, including when the ID uses the config hash.
+        preferences.edit { putString("sound_label_$id", name) }
+    }
+
     fun deletePack(id: String): Boolean = synchronized(installLock) {
         val pack = findPack(id) ?: return false
         val wasSelected = selectedPackId() == pack.id
         val deleted = pack.directory.deleteRecursively()
+        if (deleted) preferences.edit { remove("sound_label_$id") }
         if (deleted && wasSelected) select(null)
         return deleted
     }
@@ -319,7 +327,7 @@ internal class CustomSoundPackRepository(
         }
         return CustomSoundPack(
             id = id,
-            name = name,
+            name = preferences.getString("sound_label_$id", null) ?: name,
             directory = root,
             defaultPressFiles = defaultPress,
             defaultReleaseFiles = defaultRelease,

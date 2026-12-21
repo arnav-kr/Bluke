@@ -25,7 +25,6 @@ enum class KeyboardCharacterLayout(
 private data class KeyLegend(
     val normal: String,
     val shifted: String = "",
-    val outputKeyCode: Int? = outputKeyCodeForLegend(normal),
 )
 
 internal fun List<List<KeyLayoutInfo>>.withCharacterLayout(
@@ -36,11 +35,11 @@ internal fun List<List<KeyLayoutInfo>>.withCharacterLayout(
 
     return map { row ->
         row.map { key ->
-            overrides[key.keyCode]?.let { legend ->
+            overrides[key.physicalKeyCode]?.let { legend ->
                 key.copy(
                     legend = legend.normal,
                     shiftedLegend = legend.shifted,
-                    keyCode = legend.outputKeyCode ?: key.keyCode,
+                    keyCode = key.physicalKeyCode,
                 )
             } ?: key
         }
@@ -49,20 +48,15 @@ internal fun List<List<KeyLayoutInfo>>.withCharacterLayout(
 
 private fun KeyboardCharacterLayout.legendOverrides(): Map<Int, KeyLegend> = when (this) {
     KeyboardCharacterLayout.US_QWERTY -> emptyMap()
-    KeyboardCharacterLayout.GERMAN_QWERTZ -> mapOf(
-        KeyboardLayouts.KEY_Y to KeyLegend("Z"),
-        KeyboardLayouts.KEY_Z to KeyLegend("Y"),
+    KeyboardCharacterLayout.GERMAN_QWERTZ -> hostLegends("de") + mapOf(
+        KeyboardLayouts.KEY_GRAVE to KeyLegend("^", "°"),
+        KeyboardLayouts.KEY_EQUAL to KeyLegend("´", "`"),
     )
-    KeyboardCharacterLayout.FRENCH_AZERTY -> mapOf(
-        KeyboardLayouts.KEY_Q to KeyLegend("A"),
-        KeyboardLayouts.KEY_W to KeyLegend("Z"),
-        KeyboardLayouts.KEY_A to KeyLegend("Q"),
-        KeyboardLayouts.KEY_Z to KeyLegend("W"),
-        KeyboardLayouts.KEY_SEMICOLON to KeyLegend("M"),
-        KeyboardLayouts.KEY_M to KeyLegend(",", "<"),
-        KeyboardLayouts.KEY_COMMA to KeyLegend(";", "."),
+    KeyboardCharacterLayout.FRENCH_AZERTY -> hostLegends("fr") + mapOf(
+        KeyboardLayouts.KEY_LBRACKET to KeyLegend("^", "¨"),
     )
     KeyboardCharacterLayout.DVORAK -> legendMap(
+        KeyboardLayouts.KEY_MINUS to "[", KeyboardLayouts.KEY_EQUAL to "]",
         KeyboardLayouts.KEY_Q to "'", KeyboardLayouts.KEY_W to ",",
         KeyboardLayouts.KEY_E to ".", KeyboardLayouts.KEY_R to "P",
         KeyboardLayouts.KEY_T to "Y", KeyboardLayouts.KEY_Y to "F",
@@ -146,27 +140,38 @@ private fun physicalLegend(
     keyCode: Int,
     normal: String,
     shifted: String = "",
-): Pair<Int, KeyLegend> = keyCode to KeyLegend(normal, shifted, keyCode)
+): Pair<Int, KeyLegend> = keyCode to KeyLegend(normal, shifted)
 
 private fun legendMap(vararg entries: Pair<Int, String>): Map<Int, KeyLegend> =
-    entries.associate { (keyCode, legend) -> keyCode to KeyLegend(legend) }
-
-private fun outputKeyCodeForLegend(legend: String): Int? {
-    if (legend.length == 1 && legend[0].isLetter() && legend[0].code < 128) {
-        return KeyboardLayouts.KEY_A + (legend[0].uppercaseChar() - 'A')
+    entries.associate { (keyCode, legend) ->
+        val shifted = when (legend) {
+            "'" -> "\""
+            "," -> "<"
+            "." -> ">"
+            ";" -> ":"
+            "/" -> "?"
+            "=" -> "+"
+            "-" -> "_"
+            "[" -> "{"
+            "]" -> "}"
+            else -> ""
+        }
+        keyCode to KeyLegend(legend, shifted)
     }
-    return when (legend) {
-        "-" -> KeyboardLayouts.KEY_MINUS
-        "=" -> KeyboardLayouts.KEY_EQUAL
-        "[" -> KeyboardLayouts.KEY_LBRACKET
-        "]" -> KeyboardLayouts.KEY_RBRACKET
-        "\\" -> KeyboardLayouts.KEY_BACKSLASH
-        ";" -> KeyboardLayouts.KEY_SEMICOLON
-        "'" -> KeyboardLayouts.KEY_APOSTROPHE
-        "`" -> KeyboardLayouts.KEY_GRAVE
-        "," -> KeyboardLayouts.KEY_COMMA
-        "." -> KeyboardLayouts.KEY_PERIOD
-        "/" -> KeyboardLayouts.KEY_SLASH
-        else -> null
+
+// The host applies its layout to HID positions. Do not translate the legend back
+// to a US usage or the receiving keyboard will remap the character a second time.
+private fun hostLegends(id: String): Map<Int, KeyLegend> {
+    val direct = HostLayouts.byId(id).direct.entries
+        .filter { (letter, stroke) -> !stroke.altGr && !letter.isWhitespace() && !letter.isISOControl() }
+        .associate { (letter, stroke) -> stroke to letter }
+    return buildMap {
+        for ((stroke, normal) in direct) {
+            if (stroke.shift) continue
+            val shifted = direct[stroke.copy(shift = true)]
+            val alphabetic = normal.isLetter() && shifted == normal.uppercaseChar()
+            put(stroke.keyCode, if (alphabetic) KeyLegend(normal.uppercase())
+                else KeyLegend(normal.toString(), shifted?.toString().orEmpty()))
+        }
     }
 }

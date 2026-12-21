@@ -40,6 +40,16 @@ class LanguageResourcesTest {
     }
 
     @Test
+    fun russianUsesRegionalTagsAndPluralForms() {
+        assertEquals(AppLanguage.RUSSIAN, AppLanguage.fromStorage("ru-RU"))
+        val ru = context("ru-RU")
+        assertEquals("Настройки", ru.getString(R.string.ui_settings))
+        for ((n, label) in mapOf(1 to "устройство", 2 to "устройства", 11 to "устройств", 21 to "устройство")) {
+            assertEquals("$n $label", ru.resources.getQuantityString(R.plurals.ui_d_devices, n, n))
+        }
+    }
+
+    @Test
     fun unsupportedLanguageFallsBackToEnglish() {
         assertEquals("Settings", context("fr-FR").getString(R.string.ui_settings))
     }

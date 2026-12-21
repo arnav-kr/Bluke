@@ -100,13 +100,14 @@ A dedicated remote for couch media browsing and presentations.
 - **Media Controls:** Play/Pause, Next/Previous track, and Volume Up/Down/Mute.
 - **Adaptive Layout:** Automatically rearranges buttons for easy one-handed thumb use whether holding your phone upright (portrait) or sideways (landscape).
 - **Button feedback:** Use the vibration icon in Multimedia to turn feedback on or off independently of the touchpad. Android’s touch feedback setting also applies.
-- **Phone Volume Buttons:** Turn on **Settings → Behavior → Use volume keys for the other device** to use the phone rocker while Multimedia is open. Leave it off to adjust the phone volume.
+- **Phone volume buttons** — Choose **Settings → Behavior → Control volume with side keys**. Keep them on the phone, use them only in Multimedia, or control the connected device in all input modes. Outside an active connection they control the phone.
+- **Rotation** — Tap Rotate to turn the remote a quarter turn and keep that orientation. Tap Auto or hold Rotate to follow the phone again. Multimedia starts at 1× pointer speed and remembers its own speed.
 
 ---
 
 ### Keyboard shortcuts
 
-**Settings > Language** changes the app interface. Choose English, Spanish, Portuguese, Simplified Chinese, Traditional Chinese or the system language. Choose the layout used by the receiving device separately under **Keyboard > Phone Keyboard > Host keyboard layout**.
+**Settings > Language** changes the app interface. Choose English, Russian, Spanish, Portuguese, Simplified Chinese, Traditional Chinese or the system language. Choose the layout used by the receiving device separately under **Keyboard > Phone Keyboard > Host keyboard layout**.
 
 In **Settings > Keyboard > Modifier keys**, choose to hold Ctrl, Alt, Shift and Windows, tap once for the next key, or tap to turn them on and off. For example, with one-shot enabled, tap Ctrl, Windows, then Left. The modifiers release when the last regular key comes up.
 
@@ -155,6 +156,7 @@ Use **Search settings** to find a control by name. Try **Caps Lock**, **pointer 
   * Select a key in the preview, then zoom in to center it. Tap a color to pick a shade or enter a hex value. **Done** applies the color to the preview. Use the reset arrow beside a color to undo that change. **Save** keeps the theme.
   * Customize case color, matte or metallic finish, plate accents, keycap groups, and individual keys.
 * **Key Sound Packs & Mechvibes Import:**
+  * Imported sound packs can be renamed from their overflow menu. Renaming keeps the original files and toolbar selection. The preview uses press and release samples when available.
   * Tap Play to hear a sample through media audio. Tap the sound name to select it. The checkbox controls whether it appears in the toolbar cycle.
   * Choose from 12 built-in switch sounds: *Cherry MX Brown, Holy Panda, Alpaca, Turquoise Tealios, Gateron Black Ink, Cherry MX Black, Cherry MX Blue, Kailh Box Navy, Buckling Spring, SKCM Blue Alps, Topre 45g, NovelKeys Cream*.
   * **Import Mechvibes Packs:** Choose a Mechvibes keyboard ZIP. Bluke supports legacy numbered keys and V2 named keys, with one recording or separate files. Mouse-only packs are unsupported. Use one pack per ZIP, up to 16 MiB per file and 64 MiB unpacked.

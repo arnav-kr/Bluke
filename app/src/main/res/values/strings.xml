@@ -163,7 +163,6 @@
     <string name="ui_this_removes_the_imported_pack_from_bluke_built_in_sounds_are_not_affect">This removes the imported pack from Bluke. Built-in sounds are not affected.</string>
     <string name="ui_deleted_s">Deleted %1$s.</string>
     <string name="ui_could_not_delete_s">Could not delete %1$s.</string>
-    <string name="ui_delete_named_item">Delete %1$s</string>
     <string name="ui_you_are_now_a_developer">You are now a developer!</string>
     <string name="ui_no_need_you_are_already_a_developer">No need, you are already a developer.</string>
     <string name="ui_app_logo">App Logo</string>
@@ -640,4 +639,12 @@
     <string name="widen_key">Make key wider</string>
     <string name="swap_key">Swap with</string>
     <string name="key_width_hint">Free a slot beside this key to widen it.</string>
+    <string name="media_rotate">Rotate controls</string>
+    <string name="media_rotate_locked">Rotate controls. Hold for automatic rotation.</string>
+    <string name="side_off">Phone only</string>
+    <string name="side_all">Other device in all control modes</string>
+    <string name="key_drop">Drop outside to remove</string>
+    <string name="key_release">Release to remove</string>
+    <string name="pack_rename">Rename sound pack</string>
+    <string name="pack_name">Pack name</string>
 </resources>

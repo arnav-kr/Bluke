@@ -47,11 +47,11 @@ class MediaPresentationScreenshotTest {
 
     @Test
     fun rotatingThePadRemapsBothPointerAxesAndRestoresLandscape() {
-        val portrait = androidx.compose.runtime.mutableStateOf(false)
+        val direction = androidx.compose.runtime.mutableStateOf(MultimediaPosture.LANDSCAPE)
         val samples = mutableMapOf<Long, MutableList<Offset>>()
         composeTestRule.setContent {
             Box(Modifier.size(240.dp, 140.dp).testTag("outer")) {
-                Box(Modifier.fillMaxSize().then(if (portrait.value) Modifier.uprightMedia() else Modifier)
+                Box(Modifier.fillMaxSize().mediaDirection(direction.value).then(if (direction.value.base == MultimediaPosture.PORTRAIT_HELD) Modifier.uprightMedia() else Modifier)
                     .pointerInput(Unit) {
                         awaitPointerEventScope {
                             while (true) awaitPointerEvent().changes.forEach {
@@ -61,8 +61,9 @@ class MediaPresentationScreenshotTest {
                     })
             }
         }
-        for (upright in listOf(false, true, false)) {
-            composeTestRule.runOnIdle { portrait.value = upright }
+        for (orientation in MultimediaPosture.entries + MultimediaPosture.LANDSCAPE) {
+            val upright = orientation.base == MultimediaPosture.PORTRAIT_HELD
+            composeTestRule.runOnIdle { direction.value = orientation }
             composeTestRule.waitForIdle()
             for (horizontal in listOf(true, false)) {
                 composeTestRule.runOnIdle { samples.clear() }
@@ -77,9 +78,10 @@ class MediaPresentationScreenshotTest {
                     up(0)
                 }
                 composeTestRule.runOnIdle {
-                    val expected = if (upright) {
+                    val base = if (upright) {
                         if (horizontal) Offset(0f, 32f) else Offset(32f, 0f)
                     } else if (horizontal) Offset(32f, 0f) else Offset(0f, -32f)
+                    val expected = if (orientation.reversed) -base else base
                     assertTrue(samples.size == 2)
                     samples.values.forEach { points ->
                         val delta = points.last() - points.first()
@@ -129,6 +131,24 @@ class MediaPresentationScreenshotTest {
         check(pulses == 2)
         composeTestRule.mainClock.advanceTimeBy(600)
         composeTestRule.onRoot().captureRoboImage(filePath = "src/test/screenshots/multimedia-landscape-off.png")
+    }
+
+    @Test
+    fun manualRotationCyclesAllFourDirectionsAndReturnsToAuto() {
+        val prefs = context.getSharedPreferences("manual-rotation", Context.MODE_PRIVATE)
+        composeTestRule.setContent {
+            MyApplicationTheme {
+                MediaPresentationView(manager, {}, InputMode.MEDIA_PRESENTATION.id, {}, prefs, false,
+                    postureOverride = MultimediaPosture.LANDSCAPE)
+            }
+        }
+        repeat(4) {
+            composeTestRule.onNodeWithTag("rotate_media").performClick()
+            composeTestRule.onNodeWithTag("auto_media").assertExists()
+            composeTestRule.onRoot().captureRoboImage(filePath = "src/test/screenshots/media-rotation-$it.png")
+        }
+        composeTestRule.onNodeWithTag("auto_media").performClick()
+        composeTestRule.onNodeWithTag("auto_media").assertDoesNotExist()
     }
 
     @Test

@@ -14,6 +14,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -191,6 +192,27 @@ class SoundPacksActivity : BlukeActivity() {
                 }
                 val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
+                var renaming by remember { mutableStateOf<CustomSoundPack?>(null) }
+                renaming?.let { pack ->
+                    var name by remember(pack.id) { mutableStateOf(pack.name) }
+                    val label = name.trim()
+                    val valid = label.isNotEmpty() && label.codePointCount(0, label.length) <= 48 && label.none { it.isISOControl() }
+                    AlertDialog(onDismissRequest = { renaming = null },
+                        title = { Text(stringResource(R.string.pack_rename)) },
+                        text = {
+                            androidx.compose.material3.OutlinedTextField(value = name, onValueChange = { name = it },
+                                singleLine = true, label = { Text(stringResource(R.string.pack_name)) }, isError = !valid,
+                                supportingText = { Text("${label.codePointCount(0, label.length)} / 48") })
+                        },
+                        confirmButton = {
+                            TextButton(enabled = valid, onClick = {
+                                repository.renamePack(pack.id, label)
+                                packs = packs.map { if (it.id == pack.id) it.copy(name = label) else it }
+                                renaming = null
+                            }) { Text(stringResource(R.string.ui_save)) }
+                        },
+                        dismissButton = { TextButton(onClick = { renaming = null }) { Text(stringResource(R.string.ui_cancel)) } })
+                }
                 pendingDeletion?.let { pack ->
                     AlertDialog(
                         onDismissRequest = { pendingDeletion = null },
@@ -316,6 +338,9 @@ class SoundPacksActivity : BlukeActivity() {
                                     canRemoveFromCycle = choice.id !in cycleSelection || cycleSelection.size > 1,
                                     index = index,
                                     count = choices.size,
+                                    onRename = (choice as? SoundChoice.Imported)?.let {
+                                        { preview = null; renaming = it.pack }
+                                    },
                                     onDelete = (choice as? SoundChoice.Imported)?.let {
                                         { preview = null; pendingDeletion = it.pack }
                                     },
@@ -382,13 +407,14 @@ private fun SoundProfileChoice(
     canRemoveFromCycle: Boolean,
     index: Int,
     count: Int,
+    onRename: (() -> Unit)?,
     onDelete: (() -> Unit)?,
     onSelect: () -> Unit,
     onCycleToggle: () -> Unit,
 ) {
     val uiResources = androidx.compose.ui.platform.LocalResources.current
     SettingsSegment(SettingsItemData(
-        title = title,
+        title = if (title.length > 48) title.take(47).trimEnd { it.isHighSurrogate() } + "…" else title,
         subtitle = subtitle,
         selected = selected,
         onClick = onSelect,
@@ -408,9 +434,18 @@ private fun SoundProfileChoice(
                     enabled = canRemoveFromCycle,
                     onCheckedChange = { onCycleToggle() },
                 )
-                if (onDelete != null) {
-                    IconButton(onClick = onDelete) {
-                        Icon(Icons.Default.Delete, contentDescription = uiResources.getString(R.string.ui_delete_named_item, title))
+                if (onDelete != null && onRename != null) {
+                    var open by remember { mutableStateOf(false) }
+                    androidx.compose.foundation.layout.Box {
+                        IconButton(onClick = { open = true }) {
+                            Icon(Icons.Default.MoreVert, uiResources.getString(R.string.ui_more_options_for_s, title))
+                        }
+                        dev.arnv.bluke.ui.SettingsMenu(open, { open = false }) {
+                            androidx.compose.material3.DropdownMenuItem(text = { Text(stringResource(R.string.pack_rename)) },
+                                onClick = { open = false; onRename() })
+                            androidx.compose.material3.DropdownMenuItem(text = { Text(stringResource(R.string.ui_delete)) },
+                                onClick = { open = false; onDelete() })
+                        }
                     }
                 }
             }
@@ -420,28 +455,40 @@ private fun SoundProfileChoice(
 
 // A short, isolated audition never changes the keyboard, cycle or mute preference.
 private suspend fun SoundPacksActivity.previewSound(choice: SoundChoice) {
-    val pool = android.media.SoundPool.Builder().setMaxStreams(1)
+    val pool = android.media.SoundPool.Builder().setMaxStreams(4)
         .setAudioAttributes(android.media.AudioAttributes.Builder()
             .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
             .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build()).build()
     try {
-        val ready = kotlinx.coroutines.CompletableDeferred<Boolean>()
-        pool.setOnLoadCompleteListener { _, _, status -> ready.complete(status == 0) }
-        val id = withContext(Dispatchers.IO) {
-            when (choice) {
-                is SoundChoice.BuiltIn -> assets.openFd("audio/${choice.switchType.toFolderName()}/press/GENERIC_R0.wav")
-                    .use { pool.load(it, 1) }
-                is SoundChoice.Imported -> {
-                    val file = choice.pack.defaultPressFiles.firstOrNull()
-                        ?: choice.pack.pressFiles.toSortedMap().values.first { it.isNotEmpty() }.first()
-                    pool.load(file.absolutePath, 1)
-                }
-            }
+        // Use the same physical key for both samples. A down-only pack stays down-only.
+        val pack = (choice as? SoundChoice.Imported)?.pack
+        val code = pack?.pressFiles?.keys?.sorted()?.let { keys ->
+            keys.firstOrNull { it in pack.releaseFiles } ?: keys.firstOrNull()
         }
-        check(id != 0 && ready.await())
+        suspend fun load(down: Boolean): Int? {
+            val ready = kotlinx.coroutines.CompletableDeferred<Boolean>()
+            pool.setOnLoadCompleteListener { _, _, status -> ready.complete(status == 0) }
+            val id = withContext(Dispatchers.IO) {
+                if (choice is SoundChoice.BuiltIn) {
+                    val path = if (down) "press/GENERIC_R0.wav" else "release/GENERIC.wav"
+                    assets.openFd("audio/${choice.switchType.toFolderName()}/$path").use { pool.load(it, 1) }
+                } else {
+                    val p = checkNotNull(pack)
+                    val samples = if (down) p.pressFiles[code] ?: p.defaultPressFiles
+                        else p.releaseFiles[code] ?: p.defaultReleaseFiles
+                    samples.firstOrNull()?.let { pool.load(it.absolutePath, 1) }
+                }
+            } ?: return null
+            check(id != 0 && ready.await())
+            return id
+        }
+        val press = checkNotNull(load(true))
+        val lift = load(false)
         repeat(3) {
-            check(pool.play(id, .8f, .8f, 1, 0, 1f) != 0)
-            kotlinx.coroutines.delay(if (it == 2) 420L else 165L)
+            check(pool.play(press, .8f, .8f, 1, 0, 1f) != 0)
+            kotlinx.coroutines.delay(95)
+            if (lift != null) check(pool.play(lift, .8f, .8f, 1, 0, 1f) != 0)
+            kotlinx.coroutines.delay(if (it == 2) 420L else 90L)
         }
     } finally {
         pool.release()

@@ -22,63 +22,28 @@ class MediaPresentationControlsTest {
     }
 
     @Test
-    fun physicalOrientationRequiresAlignmentBeforeSelectingALayout() {
-        assertEquals(
-            MultimediaPosture.PORTRAIT_HELD,
-            multimediaPostureForDegrees(0, MultimediaPosture.LANDSCAPE),
-        )
-        assertEquals(
-            MultimediaPosture.LANDSCAPE,
-            multimediaPostureForDegrees(90, MultimediaPosture.PORTRAIT_HELD),
-        )
-        assertEquals(
-            MultimediaPosture.PORTRAIT_HELD,
-            multimediaPostureForDegrees(45, MultimediaPosture.PORTRAIT_HELD),
-        )
-        assertEquals(
-            MultimediaPosture.LANDSCAPE,
-            multimediaPostureForDegrees(45, MultimediaPosture.LANDSCAPE),
-        )
-        assertEquals(
-            MultimediaPosture.LANDSCAPE,
-            multimediaPostureForDegrees(21, MultimediaPosture.LANDSCAPE),
-        )
-        assertEquals(
-            MultimediaPosture.PORTRAIT_HELD,
-            multimediaPostureForDegrees(69, MultimediaPosture.PORTRAIT_HELD),
-        )
-        assertEquals(
-            MultimediaPosture.LANDSCAPE,
-            multimediaPostureForDegrees(
-                OrientationEventListener.ORIENTATION_UNKNOWN,
-                MultimediaPosture.LANDSCAPE,
-            ),
-        )
+    fun rotationIsRelativeToDisplayInBothDirections() {
+        for (display in 0..3) for (index in 0..3) {
+            val natural = (index - display + 4) * 90
+            for (offset in -14..14) {
+                val angle = relativeMediaAngle((natural + offset) % 360, display)
+                for (start in MultimediaPosture.entries)
+                    assertEquals(MultimediaPosture.entries[index], multimediaPostureForDegrees(angle, start))
+            }
+        }
+        for (start in MultimediaPosture.entries) {
+            assertEquals(start, start.next().next().next().next())
+            assertEquals(start, multimediaPostureForDegrees(relativeMediaAngle(-1, 3), start))
+        }
     }
 
     @Test
-    fun physicalOrientationMustRemainStableBeforeLayoutSwitches() {
-        val stabilizer = MultimediaPostureStabilizer(MultimediaPosture.LANDSCAPE)
-
-        assertEquals(MultimediaPosture.LANDSCAPE, stabilizer.update(0, 1_000L))
-        assertEquals(
-            MultimediaPosture.LANDSCAPE,
-            stabilizer.update(0, 1_000L + POSTURE_STABILITY_MILLIS - 1L),
-        )
-        assertEquals(
-            MultimediaPosture.PORTRAIT_HELD,
-            stabilizer.update(0, 1_000L + POSTURE_STABILITY_MILLIS),
-        )
-    }
-
-    @Test
-    fun leavingTheAlignmentWindowCancelsAPendingLayoutSwitch() {
-        val stabilizer = MultimediaPostureStabilizer(MultimediaPosture.LANDSCAPE)
-
-        assertEquals(MultimediaPosture.LANDSCAPE, stabilizer.update(0, 1_000L))
-        assertEquals(MultimediaPosture.LANDSCAPE, stabilizer.update(45, 1_400L))
-        assertEquals(MultimediaPosture.LANDSCAPE, stabilizer.update(0, 1_500L))
-        assertEquals(MultimediaPosture.LANDSCAPE, stabilizer.update(0, 1_999L))
-        assertEquals(MultimediaPosture.PORTRAIT_HELD, stabilizer.update(0, 2_000L))
+    fun volumeRoutesOnlyInTheChosenConnectedControlModes() {
+        for (scope in SideVolume.entries) for (mode in InputMode.entries) {
+            assertEquals(false, scope.routes(mode.id, true, false))
+            assertEquals(false, scope.routes(mode.id, false, true))
+            assertEquals(scope == SideVolume.ALL || scope == SideVolume.MULTIMEDIA && mode == InputMode.MEDIA_PRESENTATION,
+                scope.routes(mode.id, true, true))
+        }
     }
 }

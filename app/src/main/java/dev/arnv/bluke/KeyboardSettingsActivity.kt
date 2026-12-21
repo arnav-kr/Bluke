@@ -180,15 +180,16 @@ class KeyboardSettingsActivity : BlukeActivity() {
                                             subtitle = modifierChoices.getOrElse(modifiers) { modifierChoices.first() },
                                             onClick = { dialog = KeyboardDialog.MODIFIERS },
                                         ),
-                                        compactChoice(
+                                        SettingsItemData(
                                             uiResources.getString(R.string.space_shortcut),
-                                            spaceChoices, shortcut, ::chooseShortcut,
+                                            spaceChoices.getOrElse(shortcut) { spaceChoices.first() }, navigation = true,
+                                            onClick = { dialog = KeyboardDialog.SPACE },
                                         ),
-                                        compactChoice(
+                                        SettingsItemData(
                                             uiResources.getString(R.string.ui_caps_lock),
-                                            lockChoices, if (lockSyncMode == "host") 0 else 1, ::chooseLock,
                                             uiResources.getString(if (lockSyncMode == "host")
                                                 R.string.ui_follow_host_indicators else R.string.ui_track_locally_on_this_phone),
+                                            navigation = true, onClick = { dialog = KeyboardDialog.CAPS_LOCK },
                                         ),
                                     ),
                                 )
@@ -402,7 +403,7 @@ private fun SettingsPage(title: String, onDismiss: () -> Unit, body: @Composable
 
 
 @Composable
-private fun compactChoice(
+internal fun compactChoice(
     title: String,
     options: List<String>,
     selected: Int,

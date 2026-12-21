@@ -18,7 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
-import dev.arnv.bluke.ui.HARDWARE_VOLUME_REMOTE_PREFERENCE
+import dev.arnv.bluke.ui.SideVolume
 import dev.arnv.bluke.ui.SettingsCardGroup
 import dev.arnv.bluke.ui.SettingsItemData
 import dev.arnv.bluke.ui.theme.MyApplicationTheme
@@ -36,7 +36,7 @@ class BehaviorActivity : BlukeActivity() {
                 var showMac by remember { mutableStateOf(preferences.getBoolean("show_mac", false)) }
                 var reconnect by remember { mutableStateOf(preferences.getBoolean("auto_connect", true)) }
                 var keepAudio by remember { mutableStateOf(preferences.getBoolean("disconnect_audio_profiles", false)) }
-                var volumeControlsHost by remember { mutableStateOf(preferences.getBoolean(HARDWARE_VOLUME_REMOTE_PREFERENCE, false)) }
+                var volumeScope by remember { mutableStateOf(SideVolume.read(preferences)) }
                 val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
                 Scaffold(
                     modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -60,7 +60,11 @@ class BehaviorActivity : BlukeActivity() {
                                 SettingsItemData(uiResources.getString(R.string.ui_hide_unlikely_hosts), uiResources.getString(R.string.ui_filter_devices_that_do_not_appear_able_to_accept_input), checked = hideUnlikely, onCheckedChange = { hideUnlikely = it; preferences.edit { putBoolean("hide_unsupported", it) } }),
                                 SettingsItemData(uiResources.getString(R.string.ui_show_mac_addresses), uiResources.getString(R.string.ui_useful_when_similarly_named_bluetooth_devices_are_nearby), checked = showMac, onCheckedChange = { showMac = it; preferences.edit { putBoolean("show_mac", it) } }),
                                 SettingsItemData(uiResources.getString(R.string.ui_keep_audio_on_this_phone), uiResources.getString(R.string.ui_best_effort_workaround_when_a_host_takes_over_phone_audio), checked = keepAudio, onCheckedChange = { keepAudio = it; preferences.edit { putBoolean("disconnect_audio_profiles", it) } }),
-                                SettingsItemData(uiResources.getString(R.string.ui_volume_buttons_control_host_volume), uiResources.getString(R.string.ui_only_while_multimedia_is_open), checked = volumeControlsHost, onCheckedChange = { volumeControlsHost = it; preferences.edit { putBoolean(HARDWARE_VOLUME_REMOTE_PREFERENCE, it) } }),
+                                compactChoice(stringResource(R.string.ui_volume_buttons_control_host_volume),
+                                    SideVolume.entries.map { stringResource(it.title) }, volumeScope.ordinal, { index ->
+                                        volumeScope = SideVolume.entries[index]
+                                        preferences.edit { putString(SideVolume.KEY, volumeScope.name) }
+                                    }),
                             ),
                         )
                         Spacer(Modifier.height(32.dp))
