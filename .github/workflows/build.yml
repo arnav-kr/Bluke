@@ -134,9 +134,16 @@ jobs:
             echo "Page size $page_size"
             test "$page_size" = 16384
           fi
+          # Long instrumentation runs need a foreground window for Back, clipboard and held keys.
+          adb shell settings put system screen_off_timeout 3600000
+          adb shell svc power stayon true
+          adb shell input keyevent KEYCODE_WAKEUP
+          adb shell wm dismiss-keyguard
           adb shell input keyevent 82
           adb install -g app/build/outputs/apk/debug/app-debug.apk
           adb install app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          # Record only window transitions on the disposable AVD for failed journey diagnosis.
+          adb logcat -b events -v time -T 1 input_focus:I wm_set_resumed_activity:I wm_on_paused_called:I wm_on_resume_called:I '*:S' > focus.log &
           adb shell am instrument -w dev.arnv.bluke.test/androidx.test.runner.AndroidJUnitRunner | tee journey.log
           grep -Eq '^OK [(][1-9][0-9]* tests?[)]' journey.log
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -145,6 +152,7 @@ jobs:
           name: journey-${{ matrix.api }}
           path: |
             journey.log
+            focus.log
             emulator.log
           retention-days: 7
 
