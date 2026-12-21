@@ -658,4 +658,8 @@
     <string name="key_release">Отпустите для удаления</string>
     <string name="pack_rename">Переименовать набор звуков</string>
     <string name="pack_name">Название набора</string>
+    <string name="scroll_rail">Прокрутка</string>
+    <string name="iso_shape">Дополнительная клавиша рядом с Shift в совместимых раскладках</string>
+    <string name="controller_bindings">Назначение кнопок</string>
+    <string name="controller_chord">Выберите одну кнопку или сочетание</string>
 </resources>

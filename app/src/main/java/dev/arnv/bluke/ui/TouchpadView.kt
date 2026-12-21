@@ -719,6 +719,7 @@ fun TouchGestureLayer(
 
     // Tap tracking
     val pointerDownInfo = remember { mutableMapOf<PointerId, Pair<Long, Offset>>() }
+    var scrollFinger by remember { mutableStateOf<Float?>(null) }
     var buttonGesture by remember { mutableStateOf(false) }
     var maxPointersInTap by remember { mutableIntStateOf(0) }
     val gestureScope = rememberCoroutineScope()
@@ -773,6 +774,12 @@ fun TouchGestureLayer(
         sendMouse(0, 0, 0, 0)
         return true
     }
+    fun wheelAction(label: Int, amount: Byte) = CustomAccessibilityAction(
+        uiResources.getString(R.string.scroll_rail) + " " + uiResources.getString(label)
+    ) {
+        if (isTouchActive || scrollFinger != null || activeMouseButton.toInt() != 0 || btManager.inputEpoch() == null) false
+        else { sendMouse(0, 0, 0, amount); true }
+    }
     fun moveAction(label: Int, dx: Byte, dy: Byte) = CustomAccessibilityAction(uiResources.getString(label)) {
         if (isTouchActive || btManager.inputEpoch() == null) false else {
             sendMouse(0, dx, dy, 0)
@@ -787,6 +794,7 @@ fun TouchGestureLayer(
                 onClick(label = uiResources.getString(R.string.ui_left_mouse_button)) { clickButton(1) }
                 customActions = listOf(
                     CustomAccessibilityAction(uiResources.getString(R.string.ui_right_mouse_button)) { clickButton(2) },
+                    wheelAction(R.string.ui_up, 3), wheelAction(R.string.ui_down, -3),
                     moveAction(R.string.ui_left, -16, 0), moveAction(R.string.ui_right, 16, 0),
                     moveAction(R.string.ui_up, 0, -16), moveAction(R.string.ui_down, 0, 16),
                 )
@@ -794,6 +802,9 @@ fun TouchGestureLayer(
             .onGloballyPositioned { origin.value = it }
             .pointerInput(sensitivity, scrollSensitivity, buttonMode, showNumpadLed) {
                 val held = mutableMapOf<PointerId, Int>()
+                var railOwner: PointerId? = null
+                var wheelRemainder = 0f
+                var railY = 0f
                 val tapSlopPx = TouchpadGesturePolicy.TAP_SLOP_DP.dp.toPx()
                 try {
                 awaitPointerEventScope {
@@ -802,6 +813,35 @@ fun TouchGestureLayer(
                         // keyboard activation still use onClick. A held pointer owns its button
                         // until lift even if it slides away or a second finger moves the cursor.
                         val event = awaitPointerEvent(PointerEventPass.Initial)
+                        // Only a fresh first contact can claim the rail. Keep that ownership
+                        // until all fingers lift, even when the thumb moves outside the strip.
+                        if (railOwner == null && !showNumpadLed && !isTouchActive && held.isEmpty()) {
+                            val down = event.changes.singleOrNull()
+                            val bottom = size.height - (if (buttons.isEmpty()) 12.dp else 68.dp).toPx()
+                            if (down != null && down.changedToDown() && down.position.x in 0f..32.dp.toPx() &&
+                                down.position.y in 12.dp.toPx()..bottom && size.width >= 180.dp.toPx()) {
+                                tapDrag.cancel()
+                                railOwner = down.id
+                                wheelRemainder = 0f
+                                railY = down.position.y
+                            }
+                        }
+                        if (railOwner != null) {
+                            val owner = event.changes.firstOrNull { it.id == railOwner }
+                            if (owner != null) {
+                                wheelRemainder += (owner.position.y - railY) * scrollSensitivity / 9.dp.toPx()
+                                railY = owner.position.y
+                                val ticks = wheelRemainder.toInt().coerceIn(-127, 127)
+                                if (ticks != 0) {
+                                    sendMouse(0, 0, 0, ticks.toByte())
+                                    wheelRemainder -= ticks
+                                }
+                            }
+                            scrollFinger = if (owner?.pressed == true) railY else null
+                            event.changes.forEach { it.consume() }
+                            if (event.changes.none { it.pressed }) railOwner = null
+                            continue
+                        }
                         val changes = if (buttons.isEmpty()) event.changes else event.changes.filterNot { change ->
                             if (change.changedToDown()) {
                                 val point = change.position + (origin.value?.positionInRoot() ?: Offset.Zero)
@@ -983,6 +1023,7 @@ fun TouchGestureLayer(
                     sendMouse(0, 0, 0, 0)
                     activeMouseButton = 0
                     pointerDownInfo.clear()
+                    scrollFinger = null
                     lastActivePointerId = null
                     buttonGesture = false
                     maxPointersInTap = 0
@@ -996,6 +1037,23 @@ fun TouchGestureLayer(
                 }
             }
     ) {
+        if (!showNumpadLed) {
+            val thickness by animateFloatAsState(if (scrollFinger == null) 3f else 9f,
+                spring(stiffness = Spring.StiffnessMedium), label = "Scroll rail width")
+            val railInk = if (neutral) Color.White else MaterialTheme.colorScheme.onSurface
+            androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                val top = 12.dp.toPx()
+                val bottom = size.height - (if (buttons.isEmpty()) 12.dp else 68.dp).toPx()
+                if (size.width >= 180.dp.toPx() && bottom > top) {
+                    val x = 18.dp.toPx()
+                    drawLine(railInk.copy(alpha = .32f), Offset(x, top), Offset(x, bottom), 3.dp.toPx(), androidx.compose.ui.graphics.StrokeCap.Round)
+                    val length = minOf(24.dp.toPx(), (bottom - top) / 2)
+                    val y = (scrollFinger ?: (top + bottom) / 2).coerceIn(top + length, bottom - length)
+                    drawLine(railInk.copy(alpha = if (scrollFinger == null) .54f else .95f),
+                        Offset(x, y - length), Offset(x, y + length), thickness.dp.toPx(), androidx.compose.ui.graphics.StrokeCap.Round)
+                }
+            }
+        }
         if (buttons.isNotEmpty()) {
             val inset = 6.dp
             val outside = maxOf(GroupJoinRadius, padCorner - inset)

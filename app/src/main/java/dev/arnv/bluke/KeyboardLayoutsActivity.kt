@@ -101,6 +101,14 @@ class KeyboardLayoutsActivity : BlukeActivity() {
                                 modifier = Modifier.padding(bottom = 12.dp),
                             )
                         }
+                        item {
+                            var iso by remember { mutableStateOf(preferences.getBoolean("keyboard_iso", false)) }
+                            dev.arnv.bluke.ui.SettingsSegment(SettingsItemData("ISO", stringResource(R.string.iso_shape),
+                                checked = iso, onCheckedChange = { value ->
+                                    preferences.edit { putBoolean("keyboard_iso", value) }
+                                    iso = value
+                                }), 0, 1)
+                        }
                         items(KeyboardGeometry.entries.size) { index ->
                             val layout = KeyboardGeometry.entries[index]
                             val active = selectedLayout == layout

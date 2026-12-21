@@ -652,4 +652,8 @@
     <string name="key_release">Suelta para quitar</string>
     <string name="pack_rename">Cambiar nombre del paquete</string>
     <string name="pack_name">Nombre del paquete</string>
+    <string name="scroll_rail">Desplazar</string>
+    <string name="iso_shape">Tecla adicional junto a Mayús en diseños compatibles</string>
+    <string name="controller_bindings">Asignación de botones</string>
+    <string name="controller_chord">Elige uno o varios botones para pulsarlos a la vez</string>
 </resources>

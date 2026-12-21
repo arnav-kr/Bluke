@@ -317,6 +317,34 @@ object KeyboardLayouts {
         characterLayout: KeyboardCharacterLayout = KeyboardCharacterLayout.US_QWERTY,
     ): List<List<KeyLayoutInfo>> = getLayout(geometry.legacySource, characterLayout)
 
+    /** ISO uses the extra non-US position beside the shortened left Shift.
+     * A single two-row Enter owns its whole hit area. No theme selects a geometry. */
+    internal fun isoRows(rows: List<List<KeyLayoutInfo>>, layout: KeyboardCharacterLayout): List<List<KeyLayoutInfo>> {
+        val all = rows.flatten()
+        val enter = all.singleOrNull { it.keyCode == KEY_ENTER && it.widthRatio >= 2f } ?: return rows
+        val slash = all.singleOrNull { it.keyCode == KEY_BACKSLASH && it.widthRatio >= 1.25f } ?: return rows
+        val shift = all.firstOrNull { it.keyCode == MOD_LSHIFT && it.widthRatio >= 2f && it.x < 0.5f } ?: return rows
+        if (kotlin.math.abs(enter.x + enter.widthRatio - slash.x - slash.widthRatio) > 0.01f ||
+            kotlin.math.abs(enter.y - slash.y - 1f) > 0.01f) return rows
+        val iso = KEY_NONUS_BACKSLASH
+        val extra = when (layout) {
+            KeyboardCharacterLayout.FRENCH_AZERTY, KeyboardCharacterLayout.GERMAN_QWERTZ -> "<" to ">"
+            KeyboardCharacterLayout.RUSSIAN_JCUKEN -> "/" to "|"
+            else -> "\\" to "|"
+        }
+        return rows.map { row ->
+            row.flatMap { key -> when {
+                key === shift -> listOf(shift.copy(widthRatio = shift.widthRatio - 1),
+                    KeyLayoutInfo(extra.first, "$iso:0", extra.second, x = shift.x + shift.widthRatio - 1,
+                        y = shift.y, keyCode = iso))
+                key === slash -> listOf(enter.copy(x = enter.x + 1, y = slash.y, widthRatio = enter.widthRatio - 1, heightRatio = 2f))
+                key === enter -> listOf(slash.copy(x = enter.x, y = enter.y, widthRatio = 1f,
+                    keyCode = 0x32, physicalKeyCode = 0x32))
+                else -> listOf(key)
+            } }
+        }
+    }
+
     private fun getKleString(type: KeyboardLayoutType): String {
         return when (type) {
             KeyboardLayoutType.OLIVIA_75 -> """

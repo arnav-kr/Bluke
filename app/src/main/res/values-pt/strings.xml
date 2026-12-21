@@ -652,4 +652,8 @@
     <string name="key_release">Solte para remover</string>
     <string name="pack_rename">Renomear pacote de sons</string>
     <string name="pack_name">Nome do pacote</string>
+    <string name="scroll_rail">Rolar</string>
+    <string name="iso_shape">Tecla extra ao lado do Shift em layouts compatíveis</string>
+    <string name="controller_bindings">Mapeamento de botões</string>
+    <string name="controller_chord">Escolha um ou mais botões para pressionar juntos</string>
 </resources>

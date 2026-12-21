@@ -749,9 +749,107 @@ class VisualMatrixTest {
             ui.runOnIdle { mode = TrackpadButtonMode.CLICKPAD }
             ui.onNodeWithTag("mouse_1").assertDoesNotExist()
             ui.runOnIdle { reports.clear() }
-            ui.onRoot().performTouchInput { swipe(percentOffset(.1f, .95f), percentOffset(.9f, .95f)) }
+            ui.onRoot().performTouchInput { swipe(percentOffset(.2f, .95f), percentOffset(.9f, .95f)) }
             ui.runOnIdle { check(reports.isNotEmpty() && reports.all { it == 0 }) { reports } }
         } finally { manager.close() }
+    }
+
+    @Test @Config(qualifiers = "en-rUS-w800dp-h360dp-land-mdpi")
+    fun scrollRailOwnsItsGestureAndLeavesThePadAlone() {
+        val manager = BluetoothKeyboardManager(app)
+        val reports = mutableListOf<List<Int>>()
+        try {
+            ui.setContent {
+                MyApplicationTheme {
+                    Surface(Modifier.fillMaxSize()) {
+                        TouchGestureLayer(manager, 1f, 1f, TrackpadButtonMode.TWO_BUTTONS, {}, false) { b, x, y, wheel ->
+                            reports.add(listOf(b.toInt(), x.toInt(), y.toInt(), wheel.toInt()))
+                        }
+                    }
+                }
+            }
+            ui.onRoot().performTouchInput {
+                down(androidx.compose.ui.geometry.Offset(18f, 180f))
+                moveTo(androidx.compose.ui.geometry.Offset(250f, 108f))
+            }
+            ui.mainClock.advanceTimeBy(600)
+            capture("scroll-rail-held")
+            ui.onRoot().performTouchInput { up() }
+            ui.mainClock.advanceTimeBy(500)
+            ui.runOnIdle {
+                check(reports == listOf(listOf(0, 0, 0, -8))) { reports }
+                reports.clear()
+            }
+            ui.onRoot().performTouchInput {
+                down(0, androidx.compose.ui.geometry.Offset(18f, 90f))
+                down(1, center)
+                moveTo(0, androidx.compose.ui.geometry.Offset(21f, 126f))
+                up(0)
+                moveTo(1, centerRight)
+                up(1)
+            }
+            ui.runOnIdle {
+                check(reports == listOf(listOf(0, 0, 0, 4))) { reports }
+                reports.clear()
+            }
+            ui.onRoot().performTouchInput {
+                down(center)
+                moveTo(androidx.compose.ui.geometry.Offset(18f, 87f))
+                up()
+            }
+            ui.runOnIdle {
+                check(reports.any { it[1] != 0 } && reports.all { it[3] == 0 && it[0] == 0 })
+                reports.clear()
+            }
+            ui.onRoot().performTouchInput { down(androidx.compose.ui.geometry.Offset(18f, 100f)); cancel() }
+            ui.mainClock.advanceTimeBy(500)
+            ui.runOnIdle { check(reports.all { it[0] == 0 && it[3] == 0 }) }
+        } finally { manager.close() }
+    }
+
+    @Test @Config(qualifiers = "en-rUS-w800dp-h360dp-land-mdpi")
+    fun isoGeometryPreview() {
+        prefs.edit().putBoolean("keyboard_iso", true).apply()
+        try {
+            ui.setContent {
+                MyApplicationTheme {
+                    KeyboardView(KeyboardGeometry.COMPACT_75, KeyboardThemeCatalog.defaultTheme,
+                        KeyboardCharacterLayout.GERMAN_QWERTZ, activePressedKeys = emptyList(),
+                        isConnected = true, isCapsLockActive = false, isNumLockActive = true,
+                        isScrollLockActive = false, onKeyPressChange = { _, _ -> })
+                }
+            }
+            capture("iso-german")
+        } finally { prefs.edit().remove("keyboard_iso").apply() }
+    }
+
+    @Test @Config(qualifiers = "en-rUS-w412dp-h915dp-port-mdpi")
+    fun configureControllerChord() {
+        val store = app.getSharedPreferences("mappingPreview", Context.MODE_PRIVATE)
+        store.edit().clear().apply()
+        ui.setContent { MyApplicationTheme { dev.arnv.bluke.ControllerBindingsPage(store) {} } }
+        ui.onNodeWithText("A / ✕").activate()
+        ui.onNodeWithText("LB / L1").activate()
+        capture("controller-chord")
+        ui.onNodeWithText(app.getString(R.string.ui_save)).activate()
+        ui.onNodeWithText("A + LB").assertExists()
+        ui.runOnIdle { check(GamepadBindings.load(store).report(1) == 17) }
+    }
+
+    @Test fun phonePadSwitchDistinguishesTapAndHold() {
+        var pinned by mutableStateOf(false)
+        var peek by mutableStateOf(false)
+        ui.setContent { MyApplicationTheme { PhonePadSwitch(pinned || peek, { pinned = !pinned }, { peek = it }) } }
+        val button = ui.onNodeWithTag("phone_pad_switch")
+        button.performTouchInput { down(center) }
+        ui.mainClock.advanceTimeBy(720)
+        ui.runOnIdle { check(peek && !pinned) }
+        button.performTouchInput { advanceEventTime(720); up() }
+        ui.runOnIdle { check(!peek && !pinned) }
+        button.performTouchInput { click() }
+        ui.runOnIdle { check(pinned) }
+        button.performClick()
+        ui.runOnIdle { check(!pinned) }
     }
 
     @Test @Config(qualifiers = "en-rUS-w412dp-h915dp-port-mdpi")

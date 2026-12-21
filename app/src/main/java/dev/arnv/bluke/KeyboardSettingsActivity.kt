@@ -380,7 +380,7 @@ internal fun ChoiceScreen(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SettingsPage(title: String, onDismiss: () -> Unit, body: @Composable () -> Unit) {
+internal fun SettingsPage(title: String, onDismiss: () -> Unit, body: @Composable () -> Unit) {
     androidx.activity.compose.BackHandler(onBack = onDismiss)
     val behavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(modifier = Modifier.nestedScroll(behavior.nestedScrollConnection), topBar = {

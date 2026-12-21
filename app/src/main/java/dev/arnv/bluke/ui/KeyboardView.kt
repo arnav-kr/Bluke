@@ -40,7 +40,17 @@ fun KeyboardView(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.Center
         ) {
-            val keyboardRows = KeyboardLayouts.getLayout(geometry, characterLayout)
+            val context = androidx.compose.ui.platform.LocalContext.current
+            val sharedPrefs = remember(context) { context.getSharedPreferences("app_prefs", android.content.Context.MODE_PRIVATE) }
+            var iso by remember { mutableStateOf(sharedPrefs.getBoolean("keyboard_iso", false)) }
+            androidx.lifecycle.compose.LifecycleResumeEffect(sharedPrefs) {
+                iso = sharedPrefs.getBoolean("keyboard_iso", false)
+                onPauseOrDispose {}
+            }
+            val keyboardRows = remember(geometry, characterLayout, iso) {
+                val rows = KeyboardLayouts.getLayout(geometry, characterLayout)
+                if (iso) KeyboardLayouts.isoRows(rows, characterLayout) else rows
+            }
             val allKeys = keyboardRows.flatten()
 
         val totalLayoutWidthInUnits = allKeys.maxOfOrNull { it.x + it.widthRatio } ?: 15.0f
@@ -60,8 +70,6 @@ fun KeyboardView(
         val plateWidth = baseUnitWidth * totalLayoutWidthInUnits
         val plateHeight = baseUnitWidth * totalLayoutHeightInUnits
 
-        val context = androidx.compose.ui.platform.LocalContext.current
-        val sharedPrefs = remember { context.getSharedPreferences("app_prefs", android.content.Context.MODE_PRIVATE) }
 
         // Keyboard Case plate well holding absolutely-positioned keycaps (guarantees perfect grid alignments)
         Box(

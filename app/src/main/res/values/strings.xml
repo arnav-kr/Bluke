@@ -647,4 +647,8 @@
     <string name="key_release">Release to remove</string>
     <string name="pack_rename">Rename sound pack</string>
     <string name="pack_name">Pack name</string>
+    <string name="scroll_rail">Scroll</string>
+    <string name="iso_shape">Extra key beside Shift on compatible layouts</string>
+    <string name="controller_bindings">Button mapping</string>
+    <string name="controller_chord">Choose one or more buttons to send together</string>
 </resources>

@@ -641,4 +641,8 @@
     <string name="key_release">松开以移除</string>
     <string name="pack_rename">重命名音效包</string>
     <string name="pack_name">音效包名称</string>
+    <string name="scroll_rail">滚动</string>
+    <string name="iso_shape">在支持的布局中为 Shift 旁增加一个按键</string>
+    <string name="controller_bindings">按键映射</string>
+    <string name="controller_chord">选择一个或多个同时按下的按键</string>
 </resources>

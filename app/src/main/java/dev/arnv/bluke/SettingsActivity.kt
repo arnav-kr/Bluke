@@ -263,7 +263,7 @@ internal fun SettingsHome(developer: Boolean, back: () -> Unit, open: (SettingLi
                     R.string.ui_extra_keys -> resources.getString(R.string.keys_edit)
                     R.string.ui_phone_keyboard -> resources.getString(R.string.assist_voice)
                     R.string.ui_controller -> resources.getString(R.string.ui_controller_compatibility) +
-                        " " + resources.getString(R.string.help_mixed_gamepad)
+                        " " + resources.getString(R.string.controller_bindings) + " " + resources.getString(R.string.help_mixed_gamepad)
                     R.string.theme_mode_title -> "OLED AMOLED " + listOf(R.string.ui_dark_theme,
                         R.string.ui_high_contrast_dark_mode, R.string.ui_system, R.string.theme_auto,
                         R.string.theme_light, R.string.theme_dark, R.string.ui_black,

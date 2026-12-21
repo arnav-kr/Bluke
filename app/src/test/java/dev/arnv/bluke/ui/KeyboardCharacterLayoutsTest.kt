@@ -65,6 +65,28 @@ class KeyboardCharacterLayoutsTest {
     }
 
     @Test
+    fun isoKeepsSingleEnterAndAddsNonUsPositionWithoutMovingLetters() {
+        for (geometry in KeyboardGeometry.entries) for (layout in KeyboardCharacterLayout.entries) {
+            val rows = KeyboardLayouts.getLayout(geometry, layout)
+            val converted = KeyboardLayouts.isoRows(rows, layout)
+            if (converted === rows) {
+                check(geometry != KeyboardGeometry.COMPACT_75)
+                continue
+            }
+            val iso = converted.flatten()
+            assertEquals(rows.flatten().size + 1, iso.size)
+            assertEquals(2f, iso.single { it.keyCode == KeyboardLayouts.KEY_ENTER }.heightRatio)
+            assertEquals(1, iso.count { it.keyCode == 0x64 })
+            assertEquals(1, iso.count { it.keyCode == 0x32 })
+            assertEquals(rows.flatten().filter { it.keyCode in 4..29 }, iso.filter { it.keyCode in 4..29 })
+            for (key in iso) for (other in iso) if (key !== other) {
+                check(key.x >= other.x + other.widthRatio || other.x >= key.x + key.widthRatio ||
+                    key.y >= other.y + other.heightRatio || other.y >= key.y + key.heightRatio)
+            }
+        }
+    }
+
+    @Test
     fun unknownPreferenceSafelyFallsBackToQwerty() {
         assertEquals(
             KeyboardCharacterLayout.US_QWERTY,

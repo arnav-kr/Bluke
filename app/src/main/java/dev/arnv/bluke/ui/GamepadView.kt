@@ -161,6 +161,7 @@ fun GamepadView(
     var isVibrationEnabled by remember(sharedPrefs) {
         mutableStateOf(sharedPrefs.getBoolean("gamepad_vibration_enabled", true))
     }
+    var bindings by remember(sharedPrefs) { mutableStateOf(GamepadBindings.load(sharedPrefs)) }
     var dpadOutputMode by remember(sharedPrefs) {
         mutableStateOf(
             GamepadDpadOutputMode.fromPreference(
@@ -171,6 +172,9 @@ fun GamepadView(
 
     DisposableEffect(sharedPrefs) {
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { preferences, key ->
+            if (key == null || key.startsWith(GamepadBindings.PREFIX)) {
+                bindings = GamepadBindings.load(preferences)
+            }
             if (key == GAMEPAD_DPAD_MODE_PREFERENCE) {
                 dpadOutputMode = GamepadDpadOutputMode.fromPreference(
                     preferences.getString(GAMEPAD_DPAD_MODE_PREFERENCE, null)
@@ -490,7 +494,7 @@ fun GamepadView(
     var leftStickY by remember { mutableFloatStateOf(0f) }
     var rightStickX by remember { mutableFloatStateOf(0f) }
     var rightStickY by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(modeSwitchBusy, config.id, isEditMode, dpadOutputMode, connectedDevNow) {
+    LaunchedEffect(modeSwitchBusy, config.id, isEditMode, dpadOutputMode, connectedDevNow, bindings) {
         stickPulses.clear()
         if (modeSwitchBusy || buttonMask != 0 || dpadMask != 0 ||
             leftStickX != 0f || leftStickY != 0f || rightStickX != 0f || rightStickY != 0f || isGamepadDirty) {
@@ -508,7 +512,7 @@ fun GamepadView(
     val transmitGamepadState = { force: Boolean ->
         if (force) {
             btManager.sendGamepadReport(
-                buttonMask,
+                bindings.report(buttonMask),
                 dpadMask,
                 leftStickX,
                 leftStickY,
@@ -526,7 +530,7 @@ fun GamepadView(
             delay(GAMEPAD_REPORT_INTERVAL_MILLIS.milliseconds)
             if (isGamepadDirty) {
                 btManager.sendGamepadReport(
-                    buttonMask,
+                    bindings.report(buttonMask),
                     dpadMask,
                     leftStickX,
                     leftStickY,

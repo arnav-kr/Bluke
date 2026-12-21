@@ -257,17 +257,18 @@ fun HomeScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer); clear() }
     }
 
+    fun release() {
+        pendingCharacterLayout = null
+        showLayoutSwitcher = false
+        activePressedKeys.clear()
+        fnConsumedKeys.clear()
+        isFnActive = false
+        activeConsumerKey = null
+        layoutCycleSpaceActive = false
+        btManager.releaseAllInputs()
+    }
+
     DisposableEffect(launchMode, isKeyboardActive, session.host, session.inputEnabled, modifierMode, localShortcut, lifecycleOwner, view) {
-        fun release() {
-            pendingCharacterLayout = null
-            showLayoutSwitcher = false
-            activePressedKeys.clear()
-            fnConsumedKeys.clear()
-            isFnActive = false
-            activeConsumerKey = null
-            layoutCycleSpaceActive = false
-            btManager.releaseAllInputs()
-        }
         val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) release() }
         val focus = android.view.ViewTreeObserver.OnWindowFocusChangeListener { focused ->
             if (!focused) release()
@@ -759,6 +760,10 @@ fun HomeScreen(
                 }
                 }
                 else -> {
+                    var pinnedPad by remember(dualControls, session.host, isKeyboardActive, session.inputEnabled) { mutableStateOf(false) }
+                    var peekingPad by remember(dualControls, session.host, isKeyboardActive, session.inputEnabled) { mutableStateOf(false) }
+                    val temporaryPad = !dualControls && (pinnedPad || peekingPad)
+                    BackHandler(enabled = temporaryPad) { pinnedPad = false; peekingPad = false }
                     ControlPanes(hinge, dualControls && includePad, keyboard = {
                     // Seamless full-screen canvas acting as the aluminum keyboard plate and chassis
                     Column(
@@ -811,6 +816,13 @@ fun HomeScreen(
                                     Spacer(Modifier.width(4.dp))
                                     Text(stringResource(R.string.ui_touchpad), color = Color.White, style = MaterialTheme.typography.labelSmall)
                                 }
+                                else PhonePadSwitch(temporaryPad, toggle = {
+                                    if (!pinnedPad) release()
+                                    pinnedPad = !pinnedPad
+                                }, peek = { held ->
+                                    if (held) release()
+                                    peekingPad = held
+                                })
                                 // Rotating Mode Switcher
                                 ControlHint(uiResources.getString(R.string.ui_next_input_mode), hoverOnly = true) {
                                     Row(
@@ -1187,7 +1199,11 @@ fun HomeScreen(
                                 .padding(horizontal = 6.dp, vertical = 2.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            KeyboardView(
+                            if (temporaryPad) {
+                                CombinedPad(btManager, sharedPrefs) {
+                                    view.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+                                }
+                            } else KeyboardView(
                                 geometry = selectedGeometry,
                                 theme = selectedKeyboardTheme,
                                 characterLayout = characterLayout,
