@@ -16,6 +16,53 @@ class InputModeTest {
     }
 
     @Test
+    fun previousAllModesDefaultGainsDefaultMode() {
+        val normalized = normalizeInputModeKeys(
+            setOf("keyboard", "touchpad", "gamepad", "media_presentation"),
+        )
+
+        assertEquals(defaultInputModeKeys, normalized)
+        assertTrue(normalized.contains(InputMode.DEFAULT.preferenceKey))
+    }
+
+    @Test
+    fun deliberateSubsetDoesNotGainDefaultMode() {
+        assertEquals(
+            setOf("keyboard", "media_presentation"),
+            normalizeInputModeKeys(setOf("keyboard", "media_presentation")),
+        )
+    }
+
+    @Test
+    fun defaultModeHasItsOwnIdAndName() {
+        assertEquals(6, InputMode.DEFAULT.id)
+        assertEquals("Default", InputMode.DEFAULT.displayName)
+        assertEquals(InputMode.DEFAULT, InputMode.fromId(6))
+        // Id 5 belongs to Phone Keyboard and must keep resolving to it.
+        assertEquals(InputMode.PHONE_KEYBOARD, InputMode.fromId(5))
+    }
+
+    @Test
+    fun untouchedPhoneKeyboardDefaultGainsDefaultMode() {
+        assertEquals(
+            defaultInputModeKeys,
+            normalizeInputModeKeys(
+                setOf("keyboard", "touchpad", "gamepad", "media_presentation", "phone_keyboard"),
+            ),
+        )
+    }
+
+    @Test
+    fun phoneKeyboardDefaultIsKeptOnceUpgraded() {
+        // After the one-time upgrade, this set means the user unticked Default.
+        val withoutDefault = setOf("keyboard", "touchpad", "gamepad", "media_presentation", "phone_keyboard")
+        assertEquals(
+            withoutDefault,
+            normalizeInputModeKeys(withoutDefault, upgradeLegacyDefaults = false),
+        )
+    }
+
+    @Test
     fun deliberateSubsetIsPreserved() {
         assertEquals(
             setOf("keyboard", "touchpad"),

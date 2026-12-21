@@ -8,7 +8,7 @@ private const val INPUT_MODE_CYCLE_VERSION_PREFERENCE = "cycle_connection_modes_
 
 // Bumped whenever a mode joins the defaults. An untouched older default is upgraded once per bump,
 // so a mode the user unticks afterwards stays unticked even though the set now looks like an old default.
-private const val INPUT_MODE_CYCLE_VERSION = 1
+private const val INPUT_MODE_CYCLE_VERSION = 2
 
 enum class InputMode(
     val id: Int,
@@ -21,6 +21,9 @@ enum class InputMode(
     MEDIA_PRESENTATION(4, "media_presentation", "Multimedia"),
     // Id 3 belonged to a removed mode and is migrated away, so it is not reused.
     PHONE_KEYBOARD(5, "phone_keyboard", "Phone Keyboard"),
+    // Portrait screen: multimedia row, large trackpad, then a built-in PC-style keyboard
+    // (the phone's own keyboard stays available as an alternative for voice typing and emoji).
+    DEFAULT(6, "default", "Default"),
     ;
 
     companion object {
@@ -32,6 +35,7 @@ enum class InputMode(
 private val legacyDefaultModeKeySets = setOf(
     setOf("keyboard", "touchpad", "gamepad"),
     setOf("keyboard", "touchpad", "gamepad", "media_presentation"),
+    setOf("keyboard", "touchpad", "gamepad", "media_presentation", "phone_keyboard"),
 )
 private const val REMOVED_MOUSE_MODE_KEY = "mouse"
 private const val REMOVED_KEYBOARD_TOUCHPAD_MODE_KEY = "keyboard_touchpad"

@@ -89,6 +89,7 @@
     <string name="ui_keep_audio_on_this_phone">Keep audio on this phone</string>
     <string name="ui_best_effort_workaround_when_a_host_takes_over_phone_audio">Best-effort workaround when a host takes over phone audio</string>
     <string name="ui_volume_buttons_control_host_volume">Volume buttons control host volume</string>
+    <string name="ui_volume_buttons_host_volume_subtitle">While Multimedia is open. Default mode always does this.</string>
     <string name="ui_only_while_multimedia_is_open">Only while Multimedia is open</string>
     <string name="ui_controller_compatibility">Controller compatibility</string>
     <string name="ui_use_native_for_windows_linux_games_android_for_games_on_android_or_web_w">Use Native for Windows/Linux games, Android for games on Android, or Web when a browser game ignores directions. All modes switch live without reconnecting. After updating to the shared controller descriptor, forget both devices and pair again once. Games may not support Share or touchpad-click.</string>
@@ -296,6 +297,8 @@
     <string name="ui_launch_touchpad">Launch Touchpad</string>
     <string name="ui_launch_gamepad">Launch Gamepad</string>
     <string name="ui_launch_multimedia">Launch Multimedia</string>
+    <string name="ui_launch_default">Launch Default</string>
+    <string name="ui_default_mode">Default</string>
     <string name="ui_launch_keyboard">Launch Keyboard</string>
     <string name="ui_launch_icon">Launch Icon</string>
     <string name="ui_having_trouble_connecting">Having trouble connecting?</string>

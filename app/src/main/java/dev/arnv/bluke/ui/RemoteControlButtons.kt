@@ -96,6 +96,8 @@ internal fun RemoteHoldButton(
     containerColor: Color? = null,
     contentColor: Color? = null,
     onPressFeedback: () -> Unit = {},
+    /** What screen readers say, when the visible [label] alone is not enough (for example "1.5x"). */
+    description: String = label,
     onPressedChange: (Boolean) -> Unit,
 ) {
     val currentPressHandler by rememberUpdatedState(onPressedChange)
@@ -129,7 +131,7 @@ internal fun RemoteHoldButton(
                 },
             )
             .semantics {
-                contentDescription = label
+                contentDescription = description
                 role = Role.Button
                 onClick {
                     currentPressFeedback()

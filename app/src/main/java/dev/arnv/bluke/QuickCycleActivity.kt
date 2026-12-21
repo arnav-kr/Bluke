@@ -69,6 +69,7 @@ class QuickCycleActivity : BlukeActivity() {
                                         InputMode.GAMEPAD -> R.string.ui_gamepad
                                         InputMode.MEDIA_PRESENTATION -> R.string.ui_multimedia
                                         InputMode.PHONE_KEYBOARD -> R.string.ui_phone_keyboard
+                                        InputMode.DEFAULT -> R.string.ui_default_mode
                                     }),
                                     icon = { Icon(Icons.Default.SportsEsports, null, tint = MaterialTheme.colorScheme.primary) },
                                     action = {

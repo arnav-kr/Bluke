@@ -428,9 +428,11 @@ fun HomeScreen(
         }
     }
 
-    // Phone Keyboard mode needs the soft keyboard, which cannot share the screen with the
-    // forced-landscape immersive plate - so it stays portrait with system bars, like the home screen.
-    val immersiveKeyboard = isKeyboardActive && launchMode != InputMode.PHONE_KEYBOARD.id
+    // Phone Keyboard and Default modes need the soft keyboard, which cannot share the screen with the
+    // forced-landscape immersive plate - so they stay portrait with system bars, like the home screen.
+    val immersiveKeyboard = isKeyboardActive &&
+        launchMode != InputMode.PHONE_KEYBOARD.id &&
+        launchMode != InputMode.DEFAULT.id
 
     // Toggle orientation and full-screen layout helper automatically
     LaunchedEffect(immersiveKeyboard) {
@@ -626,7 +628,7 @@ fun HomeScreen(
             }
 
             when (launchMode) {
-                1, 2, 4, InputMode.PHONE_KEYBOARD.id -> {
+                1, 2, 4, InputMode.PHONE_KEYBOARD.id, InputMode.DEFAULT.id -> {
                     val darkScheme = darkColorScheme(
                         primary = MaterialTheme.colorScheme.primary,
                         background = Color(0xFF141218),
@@ -684,6 +686,12 @@ fun HomeScreen(
                                     onClose = { isKeyboardActive = false },
                                     sendKey = btManager::sendKey,
                                     releaseAll = btManager::releaseAllInputs,
+                                )
+                            }
+                            InputMode.DEFAULT.id -> {
+                                DefaultInputView(
+                                    btManager = btManager,
+                                    sharedPrefs = sharedPrefs,
                                 )
                             }
                         }
@@ -1296,6 +1304,7 @@ fun HomeScreen(
                                     2 -> Icons.Default.SportsEsports
                                     4 -> Icons.Filled.SmartDisplay
                                     InputMode.PHONE_KEYBOARD.id -> Icons.Default.PhoneAndroid
+                                    InputMode.DEFAULT.id -> Icons.Default.ViewAgenda
                                     else -> Icons.Default.Keyboard
                                 }
                                 Icon(
@@ -1329,6 +1338,7 @@ fun HomeScreen(
                                     2 -> resourceContext.getString(R.string.ui_launch_gamepad)
                                     4 -> resourceContext.getString(R.string.ui_launch_multimedia)
                                     InputMode.PHONE_KEYBOARD.id -> resourceContext.getString(R.string.ui_phone_keyboard)
+                                    InputMode.DEFAULT.id -> resourceContext.getString(R.string.ui_launch_default)
                                     else -> resourceContext.getString(R.string.ui_launch_keyboard)
                                 }
                                 Icon(
