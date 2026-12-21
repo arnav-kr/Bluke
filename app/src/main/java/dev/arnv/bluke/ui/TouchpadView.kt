@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.SharedPreferences
 import android.content.Intent
+import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import androidx.compose.animation.*
@@ -48,6 +49,9 @@ import androidx.core.content.edit
 import dev.arnv.bluke.R
 import dev.arnv.bluke.QuickCycleActivity
 import dev.arnv.bluke.data.KeyboardThemeRepository
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -803,6 +807,43 @@ fun TouchGestureLayer(
             .fillMaxSize()
             .pointerInput(sensitivity, scrollSensitivity, buttonMode, showNumpadLed) {
                 val tapSlopPx = TouchpadGesturePolicy.TAP_SLOP_DP.dp.toPx()
+
+                // Edge motion, as on laptop touchpads: a finger held pushed against the edge of the
+                // pad keeps the pointer gliding that way (see TouchpadEdgeMotion). A finger at rest
+                // sends no touch events, so a short-lived timer drives the glide while it is armed.
+                val edgeMotion = TouchpadEdgeMotion(
+                    zonePx = TouchpadEdgeMotion.ZONE_DP.dp.toPx(),
+                    armTravelPx = TouchpadEdgeMotion.ARM_TRAVEL_DP.dp.toPx(),
+                    speedPxPerSecond = TouchpadEdgeMotion.SPEED_DP_PER_SECOND.dp.toPx(),
+                )
+                // The glide follows the pointer speed, but never slower than 1x so that a low
+                // sensitivity does not make it crawl.
+                val edgeGain = sensitivity.coerceAtLeast(1f)
+                var edgeTicker: Job? = null
+                fun startEdgeTicker() {
+                    if (edgeTicker?.isActive == true) return
+                    edgeTicker = gestureScope.launch {
+                        while (isActive && edgeMotion.isArmed) {
+                            delay(TouchpadEdgeMotion.TICK_MILLIS)
+                            val glide = edgeMotion.step(SystemClock.uptimeMillis())
+                            accumulatedX += glide.dx * edgeGain
+                            accumulatedY += glide.dy * edgeGain
+                            val sendX = accumulatedX.roundToInt().coerceIn(-127, 127)
+                            val sendY = accumulatedY.roundToInt().coerceIn(-127, 127)
+                            if (sendX != 0 || sendY != 0) {
+                                // Same path as a finger move, so it also drags when a tap-drag is held.
+                                if (tapDrag.move()) {
+                                    btManager.sendMouseReport(1, sendX.toByte(), sendY.toByte(), 0)
+                                } else {
+                                    btManager.sendMouseReport(activeMouseButton, sendX.toByte(), sendY.toByte(), 0)
+                                }
+                                accumulatedX -= sendX
+                                accumulatedY -= sendY
+                                lastReportTime = System.currentTimeMillis()
+                            }
+                        }
+                    }
+                }
                 try {
                 awaitPointerEventScope {
                     while (true) {
@@ -812,6 +853,7 @@ fun TouchGestureLayer(
                         if (showNumpadLed) {
                             isTouchActive = false
                             touchCount = 0
+                            edgeMotion.reset()
                             continue
                         }
 
@@ -849,6 +891,11 @@ fun TouchGestureLayer(
                                 accumulatedY = 0f
                                 lastPointX = pointer.position.x
                                 lastPointY = pointer.position.y
+                                edgeMotion.reset()
+                                edgeMotion.onPointer(
+                                    pointer.position.x, pointer.position.y,
+                                    size.width.toFloat(), size.height.toFloat(), pointer.uptimeMillis,
+                                )
                             } else {
                                 accumulatedX += (pointer.position.x - lastPointX) * sensitivity
                                 accumulatedY += (pointer.position.y - lastPointY) * sensitivity
@@ -872,6 +919,12 @@ fun TouchGestureLayer(
 
                                 lastPointX = pointer.position.x
                                 lastPointY = pointer.position.y
+
+                                edgeMotion.onPointer(
+                                    pointer.position.x, pointer.position.y,
+                                    size.width.toFloat(), size.height.toFloat(), pointer.uptimeMillis,
+                                )
+                                if (edgeMotion.isArmed) startEdgeTicker()
                             }
 
                             if (!pointer.previousPressed) {
@@ -901,6 +954,7 @@ fun TouchGestureLayer(
                             }
 
                         } else if (downCount == 2) {
+                            edgeMotion.reset()
                             val pressedList = changes.filter { it.pressed }
                             if (pressedList.size == 2) {
                                 val currentYAverage = (pressedList[0].position.y + pressedList[1].position.y) / 2f
@@ -923,6 +977,7 @@ fun TouchGestureLayer(
                                 }
                             }
                         } else {
+                            edgeMotion.reset()
                             isTwoFingerActive = false
                             lastActivePointerId = null
                             
@@ -998,6 +1053,8 @@ fun TouchGestureLayer(
                 } finally {
                     // A cancelled pointer handler may remain composed (for example after
                     // changing sensitivity). Never leave a delayed click or held button behind.
+                    edgeTicker?.cancel()
+                    edgeMotion.reset()
                     tapDrag.cancel()
                     btManager.sendMouseReport(0, 0, 0, 0)
                     activeMouseButton = 0
