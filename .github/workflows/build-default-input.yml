@@ -1,0 +1,102 @@
+name: Build Default input debug APK
+
+# Builds this branch. Named differently from upstream's build.yml on purpose, so merging
+# upstream never conflicts with it.
+on:
+  push:
+    branches:
+      - default-input
+    paths-ignore:
+      # README and other docs edits must not publish a release.
+      - '**.md'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Accept Android SDK licenses
+        run: |
+          set +o pipefail
+          SDKM=$(command -v sdkmanager || echo "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager")
+          yes | "$SDKM" --licenses > /dev/null || true
+          echo "SDK: $ANDROID_HOME"
+          ls "$ANDROID_HOME/platforms"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Run unit tests
+        run: |
+          set -o pipefail
+          chmod +x gradlew
+          ./gradlew testDebugUnitTest --console=plain --stacktrace 2>&1 | tee test.log
+
+      # Runs even when a test failed, so a failing test turns the run red without also taking the
+      # APK away. It is skipped only if the run was cancelled.
+      - name: Build debug APK
+        id: build
+        if: ${{ !cancelled() }}
+        run: |
+          set -o pipefail
+          chmod +x gradlew
+          ./gradlew assembleDebug --console=plain --stacktrace 2>&1 | tee build.log
+
+      - name: Show errors
+        if: failure()
+        run: |
+          for f in test.log build.log; do
+            if [ -f "$f" ]; then
+              echo "=== $f ==="
+              grep -nE '^e: |error:|What went wrong|Execution failed|FAILED' -A4 "$f" | head -150 || true
+            fi
+          done
+          if [ ! -f build.log ] && [ ! -f test.log ]; then
+            echo "The Gradle step never ran. Scroll up and open the first step with a red X."
+          fi
+
+      - name: Upload logs and test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs
+          path: |
+            build.log
+            test.log
+            app/build/reports/tests/
+          if-no-files-found: ignore
+
+      - name: Rename APK
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: cp app/build/outputs/apk/debug/app-debug.apk bluke-default-input-debug.apk
+
+      - name: Upload APK artifact
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: bluke-default-input-debug
+          path: bluke-default-input-debug.apk
+
+      - name: Publish APK as a release
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: bluke-debug-${{ github.run_number }}
+          # Tag the commit that was built. Without this a fork tags its default branch (upstream's code).
+          target_commitish: ${{ github.sha }}
+          name: Bluke debug build ${{ github.run_number }}
+          prerelease: true
+          files: bluke-default-input-debug.apk
