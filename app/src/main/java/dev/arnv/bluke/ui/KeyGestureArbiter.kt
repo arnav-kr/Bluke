@@ -2,6 +2,15 @@ package dev.arnv.bluke.ui
 
 import kotlin.math.hypot
 
+/**
+ * Decides whether a touch on the key area is a key press, a quick tap, or the start of a slide
+ * that summons the touchpad layer.
+ *
+ * Key presses are withheld for [commitDelayMillis] so a fast slide across the keys leaves no stray
+ * characters behind: a tap commits press and release together, a hold commits once the delay
+ * expires, and a slide never commits at all. A delay of 0 reproduces plain press-on-touch
+ * behaviour, which keeps the existing keyboard latency untouched when no summon callback is used.
+ */
 internal class KeyGestureArbiter(
     private val commitDelayMillis: Long = KeyboardTouchpadLayerPolicy.SWIPE_KEY_COMMIT_DELAY_MILLIS,
     private val swipeSlopDp: Float = KeyboardTouchpadLayerPolicy.SWIPE_SLOP_DP,
@@ -73,6 +82,7 @@ internal class KeyGestureArbiter(
         pointer.keys = keys
     }
 
+    /** Commits holds whose decision window has expired. Call often (every frame or so). */
     fun tick(now: Long) {
         pointers.values.forEach { pointer ->
             if (!pointer.committed && !pointer.cancelled && !pointer.consumed &&

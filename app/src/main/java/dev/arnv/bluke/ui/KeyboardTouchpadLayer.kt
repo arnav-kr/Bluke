@@ -44,6 +44,16 @@ import dev.arnv.bluke.R
 import dev.arnv.bluke.bluetooth.BluetoothKeyboardManager
 import kotlin.math.roundToInt
 
+/**
+ * Temporary touchpad layer drawn over the key area: a phone-sized take on the "unified keyboard"
+ * idea where sliding on the keys summons a touchpad that shares the same surface.
+ *
+ * The gesture engine is the dedicated touchpad's [TouchGestureLayer], so cursor motion, taps,
+ * two-finger scrolling and tap-and-drag behave exactly as in touchpad mode. As in Huawei's unified
+ * keyboard, the close affordance sits exactly on the space bar: tapping the space-bar area closes
+ * the layer. Its colours follow the active keyboard theme's keycap style so the legend stays
+ * legible on light themes (dark text on light keys) and dark themes (light text on dark keys).
+ */
 @Composable
 fun KeyboardTouchpadLayer(
     btManager: BluetoothKeyboardManager,
