@@ -89,6 +89,9 @@
     <string name="ui_keep_audio_on_this_phone">Keep audio on this phone</string>
     <string name="ui_best_effort_workaround_when_a_host_takes_over_phone_audio">Best-effort workaround when a host takes over phone audio</string>
     <string name="ui_volume_buttons_control_host_volume">Volume buttons control host volume</string>
+    <string name="ui_apple_host_compatibility">Apple host compatibility (iOS/iPadOS)</string>
+    <string name="ui_removes_the_gamepad_collection_so_ios_binds_the_keyboard_gamepad_is_unavailable_and_re_pairing_is_required">Removes the gamepad report collection so iOS binds the keyboard. Gamepad input is not advertised while on; forget the host and pair again after changing.</string>
+    <string name="ui_descriptor_changed_forget_the_host_and_pair_again">Descriptor changed. Forget this device on the host, then pair again.</string>
     <string name="ui_only_while_multimedia_is_open">Only while Multimedia is open</string>
     <string name="ui_controller_compatibility">Controller compatibility</string>
     <string name="ui_use_native_for_windows_linux_games_android_for_games_on_android_or_web_w">Use Native for Windows/Linux games, Android for games on Android, or Web when a browser game ignores directions. All modes switch live without reconnecting. After updating to the shared controller descriptor, forget both devices and pair again once. Games may not support Share or touchpad-click.</string>
@@ -229,7 +232,7 @@
     <string name="ui_bluke_is_a_generic_hid_gamepad_not_an_xbox_xinput_device_some_newer_wind">Bluke is a generic HID gamepad, not an Xbox XInput device. Some newer Windows games accept only XInput without a compatibility layer.</string>
     <string name="ui_platform_limitations">Platform limitations</string>
     <string name="ui_support_depends_on_the_phone_firmware_exposing_android_s_bluetooth_hid_d">Support depends on the phone firmware exposing Android\'s Bluetooth HID Device role.</string>
-    <string name="ui_apple_hosts_may_pair_but_can_restrict_composite_keyboard_pointer_or_game">Apple hosts may pair but can restrict composite keyboard, pointer, or gamepad functions; behavior varies by iOS/iPadOS release.</string>
+    <string name="ui_apple_hosts_may_pair_but_can_restrict_composite_keyboard_pointer_or_game">Apple hosts (iOS/iPadOS) can ignore the keyboard while the gamepad collection is present: turn on Apple host compatibility in Behaviour, then forget and re-pair the host. Pointer input on iPhone also needs AssistiveTouch.</string>
     <string name="ui_host_audio_routing_prevention_is_a_best_effort_workaround_for_linux_and_">Host audio routing prevention is a best-effort workaround for Linux and may be undone by the host or phone firmware.</string>
     <string name="ui_if_android_repeatedly_rejects_hid_registration_use_retry_once_the_incomp">If Android repeatedly rejects HID registration, use Retry once. The incompatible-device screen appears only after the registration attempt ceiling.</string>
     <string name="ui_let_s_start">Let\'s Start</string>

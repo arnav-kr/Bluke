@@ -90,6 +90,9 @@
     <string name="ui_keep_audio_on_this_phone">保持音频在本机播放</string>
     <string name="ui_best_effort_workaround_when_a_host_takes_over_phone_audio">主机抢占手机音频时的尽力修复方案</string>
     <string name="ui_volume_buttons_control_host_volume">音量键控制主机音量</string>
+    <string name="ui_apple_host_compatibility">Apple 主机兼容模式（iOS/iPadOS）</string>
+    <string name="ui_removes_the_gamepad_collection_so_ios_binds_the_keyboard_gamepad_is_unavailable_and_re_pairing_is_required">去掉手柄报告集合，让 iOS 把设备识别为键盘；开启时手柄输入不再声明，切换后需在主机上忽略设备并重新配对。</string>
+    <string name="ui_descriptor_changed_forget_the_host_and_pair_again">描述符已变更：请在主机上忽略此设备后重新配对。</string>
     <string name="ui_only_while_multimedia_is_open">仅在多媒体界面打开时</string>
     <string name="ui_controller_compatibility">手柄兼容模式</string>
     <string name="ui_use_native_for_windows_linux_games_android_for_games_on_android_or_web_w">Windows/Linux 游戏请使用原生模式，Android 游戏使用 Android 模式；浏览器游戏无法识别方向键时使用 Web 模式。所有模式均可实时切换，无需重新连接。更新为共享手柄描述符后，需要在两台设备上取消配对并重新配对一次。部分游戏可能不支持分享键或触控板点击。</string>
@@ -230,7 +233,7 @@
     <string name="ui_bluke_is_a_generic_hid_gamepad_not_an_xbox_xinput_device_some_newer_wind">Bluke 是通用 HID 手柄，并非 Xbox XInput 设备。部分较新的 Windows 游戏在没有兼容层时只接受 XInput。</string>
     <string name="ui_platform_limitations">平台限制</string>
     <string name="ui_support_depends_on_the_phone_firmware_exposing_android_s_bluetooth_hid_d">能否使用取决于手机固件是否提供 Android 蓝牙 HID Device 角色。</string>
-    <string name="ui_apple_hosts_may_pair_but_can_restrict_composite_keyboard_pointer_or_game">Apple 设备可能可以配对，但会限制复合键盘、指针或手柄功能；具体表现因 iOS/iPadOS 版本而异。</string>
+    <string name="ui_apple_hosts_may_pair_but_can_restrict_composite_keyboard_pointer_or_game">Apple 主机（iOS/iPadOS）在描述符含手柄集合时可能忽略键盘：请在「行为」里开启「Apple 主机兼容模式」，然后在主机上忽略此设备并重新配对。iPhone 上的指针还需开启「辅助触控」。</string>
     <string name="ui_host_audio_routing_prevention_is_a_best_effort_workaround_for_linux_and_">阻止主机接管音频是面向 Linux 的尽力修复方案，可能被主机或手机固件撤销。</string>
     <string name="ui_if_android_repeatedly_rejects_hid_registration_use_retry_once_the_incomp">如果 Android 反复拒绝 HID 注册，请重试一次。只有在达到注册尝试上限后才会显示设备不兼容界面。</string>
     <string name="ui_let_s_start">开始使用</string>
