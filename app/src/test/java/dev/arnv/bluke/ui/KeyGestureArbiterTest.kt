@@ -5,11 +5,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
-/**
- * Covers the key-area gesture rules behind the touchpad layer: quick taps still type, holds
- * commit after the decision window, and a fast slide summons the touchpad without leaving a
- * stray character behind.
- */
 class KeyGestureArbiterTest {
     private val events = mutableListOf<String>()
     private var summons = 0

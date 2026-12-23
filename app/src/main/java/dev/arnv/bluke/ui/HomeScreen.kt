@@ -39,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -133,6 +134,11 @@ fun HomeScreen(
     var isMuted by rememberSaveable { mutableStateOf(!sharedPrefs.getBoolean("key_sound_enabled", true)) }
 
     var devModeRefreshTrigger by remember { mutableIntStateOf(0) }
+    var swipeSummonEnabled by remember {
+        mutableStateOf(
+            sharedPrefs.getBoolean(KeyboardTouchpadLayerPolicy.SWIPE_SUMMON_ENABLED_PREFERENCE, false)
+        )
+    }
 
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner, sharedPrefs, soundSynth) {
@@ -147,6 +153,10 @@ fun HomeScreen(
                 currentSwitch = soundSynth.getCurrentSwitch()
                 currentSoundProfileName = soundSynth.getSelectedSoundProfileName()
                 isHapticsEnabled = sharedPrefs.getBoolean("haptics_enabled", true)
+                swipeSummonEnabled = sharedPrefs.getBoolean(
+                    KeyboardTouchpadLayerPolicy.SWIPE_SUMMON_ENABLED_PREFERENCE,
+                    false,
+                )
                 keySensitivity = sharedPrefs.getFloat("key_sensitivity", 6f)
                 lockSyncMode = sharedPrefs.getString("lock_sync_mode", "host") ?: "host"
                 characterLayout = KeyboardCharacterLayout.fromPreference(
@@ -191,9 +201,10 @@ fun HomeScreen(
     // Active pressed keys set for visually pressing keycaps
     val activePressedKeys = remember { mutableStateListOf<Int>() }
     var isFnActive by remember { mutableStateOf(false) }
-    // Unified keyboard: the key area can temporarily become a touchpad layer.
     var keypadTouchpadLayerActive by remember { mutableStateOf(false) }
     var keypadTouchpadLayerActivity by remember { mutableLongStateOf(0L) }
+    var keypadSpaceBarBounds by remember { mutableStateOf<Rect?>(null) }
+    var keypadPlateBounds by remember { mutableStateOf<Rect?>(null) }
     var activeConsumerKey by remember { mutableStateOf<Int?>(null) }
     val fnConsumedKeys = remember { mutableSetOf<Int>() }
     var layoutCycleSpaceActive by remember { mutableStateOf(false) }
@@ -236,8 +247,6 @@ fun HomeScreen(
         }
     }
 
-    // Touchpad layer over the keys: closes itself after a quiet period (each touch restarts the
-    // timer through keypadTouchpadLayerActivity) and whenever the app leaves keyboard mode.
     LaunchedEffect(keypadTouchpadLayerActive, keypadTouchpadLayerActivity) {
         if (keypadTouchpadLayerActive) {
             delay(KeyboardTouchpadLayerPolicy.IDLE_DISMISS_MILLIS)
@@ -1146,10 +1155,7 @@ fun HomeScreen(
                                 isFnActive = isFnActive,
                                 keySensitivity = keySensitivity,
                                 touchpadLayerActive = keypadTouchpadLayerActive,
-                                // Default on: slide across the keys to summon the touchpad layer (Huawei-style
-                                // unified keyboard). Turning the preference off keeps strict press-on-touch
-                                // latency (no 60 ms slide-decision window) and disables the gesture.
-                                onSummonTouchpadLayer = if (sharedPrefs.getBoolean("keyboard_swipe_summon_enabled", true)) {
+                                onSummonTouchpadLayer = if (swipeSummonEnabled) {
                                     {
                                         if (!keypadTouchpadLayerActive) {
                                             keypadTouchpadLayerActive = true
@@ -1164,7 +1170,9 @@ fun HomeScreen(
                                 } else {
                                     null
                                 },
-                                onKeyPressChange = { code, press -> handleLocalKeyPress(code, press) }
+                                onKeyPressChange = { code, press -> handleLocalKeyPress(code, press) },
+                                onSpaceBarBoundsChanged = { keypadSpaceBarBounds = it },
+                                onPlateBoundsChanged = { keypadPlateBounds = it }
                             )
                             KeyboardLayoutSwitcherOverlay(
                                 visible = showLayoutSwitcher,
@@ -1175,6 +1183,9 @@ fun HomeScreen(
                                 KeyboardTouchpadLayer(
                                     btManager = btManager,
                                     sharedPrefs = sharedPrefs,
+                                    theme = selectedKeyboardTheme,
+                                    spaceBarBounds = keypadSpaceBarBounds,
+                                    plateBounds = keypadPlateBounds,
                                     onActivity = { keypadTouchpadLayerActivity = SystemClock.uptimeMillis() },
                                     onClose = { keypadTouchpadLayerActive = false },
                                     modifier = Modifier.fillMaxSize(),

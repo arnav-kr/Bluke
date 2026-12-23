@@ -8,10 +8,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -37,10 +41,13 @@ fun KeyboardView(
     onKeySelected: ((KeyLayoutInfo) -> Unit)? = null,
     touchpadLayerActive: Boolean = false,
     onSummonTouchpadLayer: (() -> Unit)? = null,
+    onSpaceBarBoundsChanged: ((Rect?) -> Unit)? = null,
+    onPlateBoundsChanged: ((Rect?) -> Unit)? = null,
     onKeyPressChange: (Int, Boolean) -> Unit
 ) {
-    // Keep the latest lambda without restarting the pointer loop on every recomposition.
     val currentOnSummon by rememberUpdatedState(onSummonTouchpadLayer)
+    val currentOnSpaceBarBoundsChanged by rememberUpdatedState(onSpaceBarBoundsChanged)
+    val currentOnPlateBoundsChanged by rememberUpdatedState(onPlateBoundsChanged)
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         BoxWithConstraints(
@@ -75,6 +82,12 @@ fun KeyboardView(
             modifier = Modifier
                 .width(plateWidth + (platePadding * 2))
                 .height(plateHeight + (platePadding * 2))
+                .onGloballyPositioned { coordinates ->
+                    currentOnPlateBoundsChanged?.invoke(coordinates.boundsInRoot())
+                }
+                .then(
+                    if (touchpadLayerActive) Modifier.blur(4.dp) else Modifier
+                )
                 .shadow(
                     elevation = 4.dp,
                     shape = RoundedCornerShape(10.dp),
@@ -84,8 +97,7 @@ fun KeyboardView(
                 .background(Color(theme.plateArgb), RoundedCornerShape(10.dp))
                 .border(1.5.dp, Color.White.copy(alpha = 0.15f), RoundedCornerShape(10.dp))
                 .padding(platePadding)
-                .pointerInput(baseUnitWidth, allKeys, onKeySelected, touchpadLayerActive) {
-                    // While the touchpad layer covers the keys, gestures belong to that layer.
+                .pointerInput(baseUnitWidth, allKeys, onKeySelected, touchpadLayerActive, onSummonTouchpadLayer != null) {
                     if (touchpadLayerActive) return@pointerInput
                     coroutineScope {
                         val pressedKeys = mutableSetOf<Int>()
@@ -93,7 +105,6 @@ fun KeyboardView(
                             commitDelayMillis = if (currentOnSummon != null) {
                                 KeyboardTouchpadLayerPolicy.SWIPE_KEY_COMMIT_DELAY_MILLIS
                             } else {
-                                // No summon gesture in use: keep press-on-touch latency untouched.
                                 0L
                             }
                         )
@@ -117,7 +128,6 @@ fun KeyboardView(
                                 val keyTop = baseUnitWidth.toPx() * key.y
                                 val keyBottom = keyTop + baseUnitWidth.toPx() * key.heightRatio
 
-                                // Closest point on the rectangle to the touch center
                                 val closestX = pos.x.coerceIn(keyLeft, keyRight)
                                 val closestY = pos.y.coerceIn(keyTop, keyBottom)
 
@@ -128,7 +138,6 @@ fun KeyboardView(
                             }.map { it.keyCode }
                         }
 
-                        // Commits held keys once the slide-or-tap decision window has passed.
                         val ticker = if (currentOnSummon != null) {
                             launch {
                                 while (isActive) {
@@ -242,6 +251,15 @@ fun KeyboardView(
                             .offset(
                                 x = baseUnitWidth * keyX,
                                 y = baseUnitWidth * keyY
+                            )
+                            .then(
+                                if (key.keyCode == KeyboardLayouts.KEY_SPACE) {
+                                    Modifier.onGloballyPositioned { coordinates ->
+                                        currentOnSpaceBarBoundsChanged?.invoke(coordinates.boundsInRoot())
+                                    }
+                                } else {
+                                    Modifier
+                                }
                             ),
                         glowColor = finalGlowColor
                     )

@@ -2,15 +2,6 @@ package dev.arnv.bluke.ui
 
 import kotlin.math.hypot
 
-/**
- * Decides whether a touch on the key area is a key press, a quick tap, or the start of a slide
- * that summons the touchpad layer.
- *
- * Key presses are withheld for [commitDelayMillis] so a fast slide across the keys leaves no stray
- * characters behind: a tap commits press and release together, a hold commits once the delay
- * expires, and a slide never commits at all. A delay of 0 reproduces plain press-on-touch
- * behaviour, which keeps the existing keyboard latency untouched when no summon callback is used.
- */
 internal class KeyGestureArbiter(
     private val commitDelayMillis: Long = KeyboardTouchpadLayerPolicy.SWIPE_KEY_COMMIT_DELAY_MILLIS,
     private val swipeSlopDp: Float = KeyboardTouchpadLayerPolicy.SWIPE_SLOP_DP,
@@ -51,7 +42,6 @@ internal class KeyGestureArbiter(
 
         if (!pointer.committed) {
             if (!pointer.cancelled && pointer.travelDp >= swipeSlopDp) {
-                // The finger is sliding: drop the pending keys before the host ever sees them.
                 pointer.cancelled = true
                 pointer.keys = emptyList()
             }
@@ -67,12 +57,10 @@ internal class KeyGestureArbiter(
                     return
                 }
                 if (elapsed > summonMaxDurationMillis) {
-                    // Slow drag: not a summon gesture, the keys under the finger count as typed.
                     commit(pointer, keys)
                     return
                 }
             } else {
-                // Still within tap slop: keys may roll under the finger, keep the pending set fresh.
                 pointer.keys = keys
             }
             return
@@ -85,7 +73,6 @@ internal class KeyGestureArbiter(
         pointer.keys = keys
     }
 
-    /** Commits holds whose decision window has expired. Call often (every frame or so). */
     fun tick(now: Long) {
         pointers.values.forEach { pointer ->
             if (!pointer.committed && !pointer.cancelled && !pointer.consumed &&
@@ -100,7 +87,6 @@ internal class KeyGestureArbiter(
         val pointer = pointers.remove(id) ?: return
         if (pointer.consumed) return
         if (!pointer.committed) {
-            // Quick tap: press and release together so nothing stays held on the host.
             if (!pointer.cancelled) {
                 pointer.keys.forEach { onKeyPress(it) }
                 pointer.keys.forEach { onKeyRelease(it) }
