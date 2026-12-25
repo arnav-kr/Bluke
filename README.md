@@ -10,9 +10,10 @@ Bluke turns your Android phone into a Bluetooth keyboard, touchpad, gamepad, and
 [![Kotlin](https://img.shields.io/badge/kotlin-%237F52FF.svg?style=for-the-badge&logo=kotlin&logoColor=white)](https://kotlinlang.org)
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg?style=for-the-badge)](LICENSE)
 
-[![Get Bluke on Google Play](https://img.shields.io/badge/Google_Play-202124?style=for-the-badge&logo=googleplay&logoColor=white)](https://play.google.com/store/apps/details?id=dev.arnv.bluke)
-[![Get Bluke on F-Droid](https://img.shields.io/badge/F--Droid-17644A?style=for-the-badge&logo=fdroid&logoColor=white)](https://f-droid.org/packages/dev.arnv.bluke/)
-[![Download Bluke from GitHub Releases](https://img.shields.io/badge/GitHub_Releases-24292F?style=for-the-badge&logo=github&logoColor=white)](https://github.com/arnav-kr/Bluke/releases/latest)
+<!-- F-Droid and GitHub badges by @flocke (CC BY-SA 3.0): https://f-droid.org/en/docs/Badges/ and https://github.com/Kunzisoft/Github-badge -->
+<a href="https://play.google.com/store/apps/details?id=dev.arnv.bluke"><img src="https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png" alt="Get Bluke on Google Play" height="80"></a>
+<a href="https://f-droid.org/packages/dev.arnv.bluke/"><img src="https://f-droid.org/badge/get-it-on.png" alt="Get Bluke on F-Droid" height="80"></a>
+<a href="https://github.com/arnav-kr/Bluke/releases/latest"><img src="https://raw.githubusercontent.com/Kunzisoft/Github-badge/ac55e316561afb28013dc4e4711011a523828514/get-it-on-github.png" alt="Download Bluke from GitHub Releases" height="80"></a>
 
 </div>
 
