@@ -9,7 +9,10 @@ Bluke turns your Android phone into a Bluetooth keyboard, touchpad, gamepad, and
 [![Android](https://img.shields.io/badge/Android-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://developer.android.com)
 [![Kotlin](https://img.shields.io/badge/kotlin-%237F52FF.svg?style=for-the-badge&logo=kotlin&logoColor=white)](https://kotlinlang.org)
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg?style=for-the-badge)](LICENSE)
-[![Latest Release](https://img.shields.io/github/v/release/arnav-kr/Bluke?style=for-the-badge&color=orange)](https://github.com/arnav-kr/Bluke/releases)
+
+[![Get Bluke on Google Play](https://img.shields.io/badge/Google_Play-202124?style=for-the-badge&logo=googleplay&logoColor=white)](https://play.google.com/store/apps/details?id=dev.arnv.bluke)
+[![Get Bluke on F-Droid](https://img.shields.io/badge/F--Droid-17644A?style=for-the-badge&logo=fdroid&logoColor=white)](https://f-droid.org/packages/dev.arnv.bluke/)
+[![Download Bluke from GitHub Releases](https://img.shields.io/badge/GitHub_Releases-24292F?style=for-the-badge&logo=github&logoColor=white)](https://github.com/arnav-kr/Bluke/releases/latest)
 
 </div>
 
