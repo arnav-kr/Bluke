@@ -39,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -133,6 +134,11 @@ fun HomeScreen(
     var isMuted by rememberSaveable { mutableStateOf(!sharedPrefs.getBoolean("key_sound_enabled", true)) }
 
     var devModeRefreshTrigger by remember { mutableIntStateOf(0) }
+    var swipeSummonEnabled by remember {
+        mutableStateOf(
+            sharedPrefs.getBoolean(KeyboardTouchpadLayerPolicy.SWIPE_SUMMON_ENABLED_PREFERENCE, false)
+        )
+    }
 
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner, sharedPrefs, soundSynth) {
@@ -147,6 +153,10 @@ fun HomeScreen(
                 currentSwitch = soundSynth.getCurrentSwitch()
                 currentSoundProfileName = soundSynth.getSelectedSoundProfileName()
                 isHapticsEnabled = sharedPrefs.getBoolean("haptics_enabled", true)
+                swipeSummonEnabled = sharedPrefs.getBoolean(
+                    KeyboardTouchpadLayerPolicy.SWIPE_SUMMON_ENABLED_PREFERENCE,
+                    false,
+                )
                 keySensitivity = sharedPrefs.getFloat("key_sensitivity", 6f)
                 lockSyncMode = sharedPrefs.getString("lock_sync_mode", "host") ?: "host"
                 characterLayout = KeyboardCharacterLayout.fromPreference(
@@ -191,6 +201,10 @@ fun HomeScreen(
     // Active pressed keys set for visually pressing keycaps
     val activePressedKeys = remember { mutableStateListOf<Int>() }
     var isFnActive by remember { mutableStateOf(false) }
+    var keypadTouchpadLayerActive by remember { mutableStateOf(false) }
+    var keypadTouchpadLayerActivity by remember { mutableLongStateOf(0L) }
+    var keypadSpaceBarBounds by remember { mutableStateOf<Rect?>(null) }
+    var keypadPlateBounds by remember { mutableStateOf<Rect?>(null) }
     var activeConsumerKey by remember { mutableStateOf<Int?>(null) }
     val fnConsumedKeys = remember { mutableSetOf<Int>() }
     var layoutCycleSpaceActive by remember { mutableStateOf(false) }
@@ -231,6 +245,20 @@ fun HomeScreen(
             delay(1_400L)
             showLayoutSwitcher = false
         }
+    }
+
+    LaunchedEffect(keypadTouchpadLayerActive, keypadTouchpadLayerActivity) {
+        if (keypadTouchpadLayerActive) {
+            delay(KeyboardTouchpadLayerPolicy.IDLE_DISMISS_MILLIS)
+            if (keypadTouchpadLayerActive) {
+                keypadTouchpadLayerActive = false
+                keypadTouchpadLayerActivity = 0L
+            }
+        }
+    }
+
+    LaunchedEffect(launchMode, isKeyboardActive) {
+        keypadTouchpadLayerActive = false
     }
 
     LaunchedEffect(sharedPrefs) {
@@ -1126,13 +1154,43 @@ fun HomeScreen(
                                 isScrollLockActive = isScrollLockActive,
                                 isFnActive = isFnActive,
                                 keySensitivity = keySensitivity,
-                                onKeyPressChange = { code, press -> handleLocalKeyPress(code, press) }
+                                touchpadLayerActive = keypadTouchpadLayerActive,
+                                onSummonTouchpadLayer = if (swipeSummonEnabled) {
+                                    {
+                                        if (!keypadTouchpadLayerActive) {
+                                            keypadTouchpadLayerActive = true
+                                            keypadTouchpadLayerActivity = SystemClock.uptimeMillis()
+                                            btManager.releaseAllInputs()
+                                            activePressedKeys.clear()
+                                            if (isHapticsEnabled) {
+                                                view.performHapticFeedback(android.view.HapticFeedbackConstants.CONTEXT_CLICK)
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    null
+                                },
+                                onKeyPressChange = { code, press -> handleLocalKeyPress(code, press) },
+                                onSpaceBarBoundsChanged = { keypadSpaceBarBounds = it },
+                                onPlateBoundsChanged = { keypadPlateBounds = it }
                             )
                             KeyboardLayoutSwitcherOverlay(
                                 visible = showLayoutSwitcher,
                                 selectedLayout = pendingCharacterLayout ?: characterLayout,
                                 modifier = Modifier.align(Alignment.Center),
                             )
+                            if (keypadTouchpadLayerActive) {
+                                KeyboardTouchpadLayer(
+                                    btManager = btManager,
+                                    sharedPrefs = sharedPrefs,
+                                    theme = selectedKeyboardTheme,
+                                    spaceBarBounds = keypadSpaceBarBounds,
+                                    plateBounds = keypadPlateBounds,
+                                    onActivity = { keypadTouchpadLayerActivity = SystemClock.uptimeMillis() },
+                                    onClose = { keypadTouchpadLayerActive = false },
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
                         }
                     }
                 }

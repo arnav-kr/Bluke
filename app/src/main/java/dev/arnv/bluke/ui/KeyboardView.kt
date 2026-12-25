@@ -1,5 +1,6 @@
 package dev.arnv.bluke.ui
 
+import android.os.SystemClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -7,12 +8,21 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.LayoutDirection
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 
 @Suppress("UnusedBoxWithConstraintsScope")
 @Composable
@@ -29,8 +39,16 @@ fun KeyboardView(
     keySensitivity: Float = 6f,
     selectedStyleId: String? = null,
     onKeySelected: ((KeyLayoutInfo) -> Unit)? = null,
+    touchpadLayerActive: Boolean = false,
+    onSummonTouchpadLayer: (() -> Unit)? = null,
+    onSpaceBarBoundsChanged: ((Rect?) -> Unit)? = null,
+    onPlateBoundsChanged: ((Rect?) -> Unit)? = null,
     onKeyPressChange: (Int, Boolean) -> Unit
 ) {
+    val currentOnSummon by rememberUpdatedState(onSummonTouchpadLayer)
+    val currentOnSpaceBarBoundsChanged by rememberUpdatedState(onSpaceBarBoundsChanged)
+    val currentOnPlateBoundsChanged by rememberUpdatedState(onPlateBoundsChanged)
+
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         BoxWithConstraints(
             modifier = Modifier.fillMaxSize(),
@@ -64,6 +82,12 @@ fun KeyboardView(
             modifier = Modifier
                 .width(plateWidth + (platePadding * 2))
                 .height(plateHeight + (platePadding * 2))
+                .onGloballyPositioned { coordinates ->
+                    currentOnPlateBoundsChanged?.invoke(coordinates.boundsInRoot())
+                }
+                .then(
+                    if (touchpadLayerActive) Modifier.blur(4.dp) else Modifier
+                )
                 .shadow(
                     elevation = 4.dp,
                     shape = RoundedCornerShape(10.dp),
@@ -73,83 +97,106 @@ fun KeyboardView(
                 .background(Color(theme.plateArgb), RoundedCornerShape(10.dp))
                 .border(1.5.dp, Color.White.copy(alpha = 0.15f), RoundedCornerShape(10.dp))
                 .padding(platePadding)
-                .pointerInput(baseUnitWidth, allKeys, onKeySelected) {
-                        awaitPointerEventScope {
-                            if (onKeySelected != null) {
-                                var pointerWasDown = false
+                .pointerInput(baseUnitWidth, allKeys, onKeySelected, touchpadLayerActive, onSummonTouchpadLayer != null) {
+                    if (touchpadLayerActive) return@pointerInput
+                    coroutineScope {
+                        val pressedKeys = mutableSetOf<Int>()
+                        val arbiter = KeyGestureArbiter(
+                            commitDelayMillis = if (currentOnSummon != null) {
+                                KeyboardTouchpadLayerPolicy.SWIPE_KEY_COMMIT_DELAY_MILLIS
+                            } else {
+                                0L
+                            }
+                        )
+                        arbiter.onKeyPress = { code ->
+                            if (pressedKeys.add(code)) onKeyPressChange(code, true)
+                        }
+                        arbiter.onKeyRelease = { code ->
+                            if (pressedKeys.remove(code)) onKeyPressChange(code, false)
+                        }
+                        arbiter.onSummon = {
+                            pressedKeys.toList().forEach { code -> onKeyPressChange(code, false) }
+                            pressedKeys.clear()
+                            currentOnSummon?.invoke()
+                        }
+
+                        fun keysIntersecting(pos: Offset): List<Int> {
+                            val touchRadius = keySensitivity.dp.toPx()
+                            return allKeys.filter { key ->
+                                val keyLeft = baseUnitWidth.toPx() * key.x
+                                val keyRight = keyLeft + baseUnitWidth.toPx() * key.widthRatio
+                                val keyTop = baseUnitWidth.toPx() * key.y
+                                val keyBottom = keyTop + baseUnitWidth.toPx() * key.heightRatio
+
+                                val closestX = pos.x.coerceIn(keyLeft, keyRight)
+                                val closestY = pos.y.coerceIn(keyTop, keyBottom)
+
+                                val dx = pos.x - closestX
+                                val dy = pos.y - closestY
+
+                                (dx * dx + dy * dy) <= (touchRadius * touchRadius)
+                            }.map { it.keyCode }
+                        }
+
+                        val ticker = if (currentOnSummon != null) {
+                            launch {
+                                while (isActive) {
+                                    delay(8L)
+                                    arbiter.tick(SystemClock.uptimeMillis())
+                                }
+                            }
+                        } else {
+                            null
+                        }
+
+                        try {
+                            awaitPointerEventScope {
+                                if (onKeySelected != null) {
+                                    var pointerWasDown = false
+                                    while (true) {
+                                        val event = awaitPointerEvent()
+                                        val pressedChange = event.changes.firstOrNull { it.pressed }
+                                        if (pressedChange != null && !pointerWasDown) {
+                                            val pos = pressedChange.position
+                                            allKeys.lastOrNull { key ->
+                                                val keyLeft = baseUnitWidth.toPx() * key.x
+                                                val keyRight = keyLeft + baseUnitWidth.toPx() * key.widthRatio
+                                                val keyTop = baseUnitWidth.toPx() * key.y
+                                                val keyBottom = keyTop + baseUnitWidth.toPx() * key.heightRatio
+                                                pos.x in keyLeft..keyRight && pos.y in keyTop..keyBottom
+                                            }?.let(onKeySelected)
+                                        }
+                                        pointerWasDown = pressedChange != null
+                                        event.changes.forEach { it.consume() }
+                                    }
+                                }
+
                                 while (true) {
                                     val event = awaitPointerEvent()
-                                    val pressedChange = event.changes.firstOrNull { it.pressed }
-                                    if (pressedChange != null && !pointerWasDown) {
-                                        val pos = pressedChange.position
-                                        allKeys.lastOrNull { key ->
-                                            val keyLeft = baseUnitWidth.toPx() * key.x
-                                            val keyRight = keyLeft + baseUnitWidth.toPx() * key.widthRatio
-                                            val keyTop = baseUnitWidth.toPx() * key.y
-                                            val keyBottom = keyTop + baseUnitWidth.toPx() * key.heightRatio
-                                            pos.x in keyLeft..keyRight && pos.y in keyTop..keyBottom
-                                        }?.let(onKeySelected)
-                                    }
-                                    pointerWasDown = pressedChange != null
-                                    event.changes.forEach { it.consume() }
-                                }
-                            }
-
-                            // Map of PointerId to List of KeyCodes currently being pressed by that pointer
-                            val currentPointers = mutableMapOf<Long, List<Int>>()
-                            
-                            while (true) {
-                                val event = awaitPointerEvent()
-                                val eventChanges = event.changes
-                                
-                                val newPointerStates = mutableMapOf<Long, List<Int>>()
-                                
-                                eventChanges.forEach { change ->
-                                    if (change.pressed) {
-                                        val pos = change.position
-                                        val touchRadius = keySensitivity.dp.toPx()
-                                        
-                                        // Find all keys that intersect the touch radius
-                                        val intersectedKeys = allKeys.filter { key ->
-                                            val keyLeft = baseUnitWidth.toPx() * key.x
-                                            val keyRight = keyLeft + baseUnitWidth.toPx() * key.widthRatio
-                                            val keyTop = baseUnitWidth.toPx() * key.y
-                                            val keyBottom = keyTop + baseUnitWidth.toPx() * key.heightRatio
-                                            
-                                            // Closest point on the rectangle to the touch center
-                                            val closestX = pos.x.coerceIn(keyLeft, keyRight)
-                                            val closestY = pos.y.coerceIn(keyTop, keyBottom)
-                                            
-                                            val dx = pos.x - closestX
-                                            val dy = pos.y - closestY
-                                            
-                                            (dx * dx + dy * dy) <= (touchRadius * touchRadius)
-                                        }.map { it.keyCode }
-                                        
-                                        newPointerStates[change.id.value] = intersectedKeys
-                                        change.consume()
+                                    event.changes.forEach { change ->
+                                        val id = change.id.value
+                                        val now = change.uptimeMillis
+                                        if (change.pressed) {
+                                            val keys = keysIntersecting(change.position)
+                                            if (arbiter.isTracking(id)) {
+                                                arbiter.move(id, change.position.x, change.position.y, keys, now)
+                                            } else {
+                                                arbiter.down(id, change.position.x, change.position.y, keys, now)
+                                            }
+                                            arbiter.tick(now)
+                                            change.consume()
+                                        } else {
+                                            arbiter.up(id, now)
+                                            arbiter.tick(now)
+                                        }
                                     }
                                 }
-                                
-                                // Synthesize differences to send onKeyPressChange
-                                val oldAllPressed = currentPointers.values.flatten().toSet()
-                                val newAllPressed = newPointerStates.values.flatten().toSet()
-                                
-                                val newlyPressed = newAllPressed - oldAllPressed
-                                val newlyReleased = oldAllPressed - newAllPressed
-                                
-                                newlyReleased.forEach { keyCode ->
-                                    onKeyPressChange(keyCode, false)
-                                }
-                                newlyPressed.forEach { keyCode ->
-                                    onKeyPressChange(keyCode, true)
-                                }
-                                
-                                currentPointers.clear()
-                                currentPointers.putAll(newPointerStates)
                             }
+                        } finally {
+                            ticker?.cancel()
                         }
                     }
+                }
             ) {
                 allKeys.forEach { key ->
                     val keyX = key.x
@@ -204,6 +251,15 @@ fun KeyboardView(
                             .offset(
                                 x = baseUnitWidth * keyX,
                                 y = baseUnitWidth * keyY
+                            )
+                            .then(
+                                if (key.keyCode == KeyboardLayouts.KEY_SPACE) {
+                                    Modifier.onGloballyPositioned { coordinates ->
+                                        currentOnSpaceBarBoundsChanged?.invoke(coordinates.boundsInRoot())
+                                    }
+                                } else {
+                                    Modifier
+                                }
                             ),
                         glowColor = finalGlowColor
                     )

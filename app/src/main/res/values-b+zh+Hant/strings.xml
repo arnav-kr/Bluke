@@ -12,6 +12,9 @@
     <string name="ui_delete">刪除</string>
     <string name="ui_done">完成</string>
     <string name="ui_close">關閉</string>
+    <string name="ui_keypad_touchpad_close">輕觸此處關閉觸控板</string>
+    <string name="ui_swipe_to_summon_touchpad">滑動鍵區喚出觸控板</string>
+    <string name="ui_slide_a_finger_across_the_keys_to_open_the_touchpad_layer_keys_wait_briefly_so_a_slide_leaves_no_stray_characters">在鍵區輕滑即可喚出觸控板層。按鍵會短暫等待判定，避免滑動時誤觸字元。</string>
     <string name="ui_exit">結束</string>
     <string name="ui_retry">重試</string>
     <string name="ui_copy">複製</string>

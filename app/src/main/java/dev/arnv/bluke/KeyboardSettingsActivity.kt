@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Swipe
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -31,6 +32,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
@@ -50,6 +52,7 @@ import dev.arnv.bluke.ui.ImeKeyBar
 import dev.arnv.bluke.ui.ImeKeyBarEditorDialog
 import dev.arnv.bluke.ui.KEYBOARD_CHARACTER_LAYOUT_PREFERENCE
 import dev.arnv.bluke.ui.KeyboardCharacterLayout
+import dev.arnv.bluke.ui.KeyboardTouchpadLayerPolicy
 import dev.arnv.bluke.ui.SettingsCardGroup
 import dev.arnv.bluke.ui.SettingsGroup
 import dev.arnv.bluke.ui.SettingsItemData
@@ -66,6 +69,11 @@ class KeyboardSettingsActivity : BlukeActivity() {
             val resourceContext = androidx.compose.ui.platform.LocalContext.current
             MyApplicationTheme {
                 var keySensitivity by remember { mutableFloatStateOf(preferences.getFloat("key_sensitivity", 6f)) }
+                var swipeSummon by remember {
+                    mutableStateOf(
+                        preferences.getBoolean(KeyboardTouchpadLayerPolicy.SWIPE_SUMMON_ENABLED_PREFERENCE, false),
+                    )
+                }
                 var lockSyncMode by remember { mutableStateOf(preferences.getString("lock_sync_mode", "host") ?: "host") }
                 var characterLayout by remember {
                     mutableStateOf(KeyboardCharacterLayout.fromPreference(preferences.getString(KEYBOARD_CHARACTER_LAYOUT_PREFERENCE, null)))
@@ -123,6 +131,26 @@ class KeyboardSettingsActivity : BlukeActivity() {
                                 )
                             }
                         }
+                        SettingsCardGroup(
+                            items = listOf(
+                                SettingsItemData(
+                                    title = resourceContext.getString(R.string.ui_swipe_to_summon_touchpad),
+                                    subtitle = resourceContext.getString(R.string.ui_slide_a_finger_across_the_keys_to_open_the_touchpad_layer_keys_wait_briefly_so_a_slide_leaves_no_stray_characters),
+                                    icon = { Icon(Icons.Default.Swipe, null, tint = MaterialTheme.colorScheme.primary) },
+                                    action = {
+                                        Switch(
+                                            swipeSummon,
+                                            onCheckedChange = { checked ->
+                                                swipeSummon = checked
+                                                preferences.edit {
+                                                    putBoolean(KeyboardTouchpadLayerPolicy.SWIPE_SUMMON_ENABLED_PREFERENCE, checked)
+                                                }
+                                            },
+                                        )
+                                    },
+                                ),
+                            ),
+                        )
                         SettingsCardGroup(
                             items = listOf(
                                 SettingsItemData(
