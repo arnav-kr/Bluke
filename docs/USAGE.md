@@ -25,6 +25,10 @@ Bluke communicates directly with your host device (PC, laptop, tablet, or phone)
 
 ---
 
+### Quick Settings keyboard shortcut
+
+Edit Android's Quick Settings panel and add the **Bluke keyboard** tile. Tap it to open Bluke directly in Keyboard mode, including when another mode is active. The first launch still goes through onboarding and permissions. A locked device asks you to unlock first. Bluetooth reconnection uses Bluke's existing connection settings.
+
 ## 2. Core Interface: The Unified App Bar
 
 Every control surface in Bluke shares a consistent, unified top toolbar built around two simple actions:
@@ -65,8 +69,18 @@ A smooth pointer surface with multi-touch gestures and optional modifier keys.
 
 ---
 
+### Numpad overlay
+
+Tap **Numpad** in the touchpad toolbar to show the numeric keypad. Digits, decimal, arithmetic operators and Enter use keypad input. If digits move the cursor instead, tap **Num** to change the host's Num Lock state. The host can use its own decimal separator.
+
+The percent and equals keys use **Settings > Keyboard > Host keyboard layout**. Hold the **Numpad** toolbar button to open keyboard settings. Existing French AZERTY or German QWERTZ selections are used until an explicit host layout is chosen.
+
+---
+
 ### Gamepad Controller
 A dual-stick controller with D-pad, face buttons (A/B/X/Y), shoulder bumpers, triggers, and Start/Select buttons.
+
+Tap the console name in the toolbar to cycle **Xbox Series**, **PlayStation 5**, and **Nintendo Switch Pro** arrangements. The Nintendo arrangement puts X at the top, A on the right, B at the bottom, and Y on the left. Each letter keeps its corresponding logical button as it moves.
 
 Bluke includes **three controller profiles** that switch instantly without disconnecting:
 

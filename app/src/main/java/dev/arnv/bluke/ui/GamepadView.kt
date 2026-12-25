@@ -66,13 +66,13 @@ import kotlin.time.Duration.Companion.milliseconds
 
 // ── Console configuration ──
 
-private data class ButtonDef(
+internal data class ButtonDef(
     val label: String,
     val mappingId: Int,
     val color: Color = Color(0xFF3A3D42)
 )
 
-private data class ConsoleConfig(
+internal data class ConsoleConfig(
     val id: String,
     val name: String,
     val faceTop: ButtonDef,
@@ -94,7 +94,7 @@ private data class ConsoleConfig(
 
 private const val GAMEPAD_REPORT_INTERVAL_MILLIS = 8L
 
-private val CONSOLES = listOf(
+internal val CONSOLES = listOf(
     ConsoleConfig(
         id = "xbox_series",
         name = "Xbox Series",
@@ -130,6 +130,23 @@ private val CONSOLES = listOf(
         leftStickAboveDpad = false,
         hasTouchpad = true,
         touchpadMappingId = GAMEPAD_TOUCHPAD_BUTTON_INDEX
+    ),
+    ConsoleConfig(
+        id = "nintendo_switch_pro",
+        name = "Nintendo Switch Pro",
+        faceTop = ButtonDef("X", 2, Color(0xFF42A5F5)),
+        faceRight = ButtonDef("A", 0, Color(0xFF66BB6A)),
+        faceBottom = ButtonDef("B", 1, Color(0xFFEF5350)),
+        faceLeft = ButtonDef("Y", 3, Color(0xFFFFCA28)),
+        leftBumper = ButtonDef("L", 4),
+        rightBumper = ButtonDef("R", 5),
+        leftTrigger = ButtonDef("ZL", 6),
+        rightTrigger = ButtonDef("ZR", 7),
+        selectButton = ButtonDef("−", 8),
+        startButton = ButtonDef("+", 9),
+        guideButton = ButtonDef("HOME", GAMEPAD_GUIDE_BUTTON_INDEX),
+        shareButton = ButtonDef("CAPTURE", GAMEPAD_SHARE_BUTTON_INDEX),
+        leftStickAboveDpad = true
     )
 )
 
@@ -1439,13 +1456,9 @@ private fun Color.gpLighter(factor: Float = 0.25f): Color {
 private fun GamepadFaceButton(
     button: ButtonDef,
     isXboxStyle: Boolean,
-    onPress: (Int) -> Unit,
-    onRelease: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    externalIsPressed: Boolean = false
+    isPressed: Boolean = false
 ) {
-    var internalIsPressed by remember { mutableStateOf(false) }
-    val isPressed = internalIsPressed || externalIsPressed
 
     val pressOffsetY by animateDpAsState(
         targetValue = if (isPressed) 0.6.dp else 0.dp,
@@ -1488,12 +1501,7 @@ private fun GamepadFaceButton(
                     scaleX = pressScale
                     scaleY = pressScale
                 }
-                .clip(CircleShape)
-                .gamepadButtonTouch(
-                    onPress = { onPress(button.mappingId) },
-                    onRelease = { onRelease(button.mappingId) },
-                    onPressedStateChange = { internalIsPressed = it }
-                ),
+                .clip(CircleShape),
             contentAlignment = Alignment.Center
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
@@ -1602,7 +1610,7 @@ private fun GamepadFaceButton(
 }
 
 @Composable
-private fun FaceButtonsDiamond(
+internal fun FaceButtonsDiamond(
     config: ConsoleConfig,
     @Suppress("UNUSED_PARAMETER") isXboxStyle: Boolean,
     onPress: (Int) -> Unit,
@@ -1666,39 +1674,38 @@ private fun FaceButtonsDiamond(
     Box(
         modifier = modifier
             .size(134.dp)
-            .pointerInput(Unit) {
+            .pointerInput(config.id) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     val activePositions = mutableMapOf<PointerId, Offset>()
                     activePositions[down.id] = down.position
-                    updateProximityPresses(activePositions.values.toList(), size.width.toFloat())
-
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        for (change in event.changes) {
-                            if (change.pressed) {
-                                activePositions[change.id] = change.position
-                            } else {
-                                activePositions.remove(change.id)
-                            }
-                        }
-                        if (activePositions.isEmpty()) {
-                            for (id in activePressedButtons.toList()) {
-                                onRelease(id)
-                            }
-                            activePressedButtons.clear()
-                            break
-                        }
+                    try {
                         updateProximityPresses(activePositions.values.toList(), size.width.toFloat())
+                        down.consume()
+                        while (activePositions.isNotEmpty()) {
+                            val event = awaitPointerEvent()
+                            for (change in event.changes) {
+                                if (change.pressed) {
+                                    activePositions[change.id] = change.position
+                                } else {
+                                    activePositions.remove(change.id)
+                                }
+                                change.consume()
+                            }
+                            updateProximityPresses(activePositions.values.toList(), size.width.toFloat())
+                        }
+                    } finally {
+                        activePressedButtons.toList().forEach(onRelease)
+                        activePressedButtons.clear()
                     }
                 }
             },
         contentAlignment = Alignment.Center
     ) {
-        GamepadFaceButton(config.faceTop, isXboxStyle, onPress, onRelease, Modifier.offset(y = -spacing), externalIsPressed = activePressedButtons.contains(config.faceTop.mappingId))
-        GamepadFaceButton(config.faceRight, isXboxStyle, onPress, onRelease, Modifier.offset(x = spacing), externalIsPressed = activePressedButtons.contains(config.faceRight.mappingId))
-        GamepadFaceButton(config.faceBottom, isXboxStyle, onPress, onRelease, Modifier.offset(y = spacing), externalIsPressed = activePressedButtons.contains(config.faceBottom.mappingId))
-        GamepadFaceButton(config.faceLeft, isXboxStyle, onPress, onRelease, Modifier.offset(x = -spacing), externalIsPressed = activePressedButtons.contains(config.faceLeft.mappingId))
+        GamepadFaceButton(config.faceTop, isXboxStyle, Modifier.offset(y = -spacing), isPressed = activePressedButtons.contains(config.faceTop.mappingId))
+        GamepadFaceButton(config.faceRight, isXboxStyle, Modifier.offset(x = spacing), isPressed = activePressedButtons.contains(config.faceRight.mappingId))
+        GamepadFaceButton(config.faceBottom, isXboxStyle, Modifier.offset(y = spacing), isPressed = activePressedButtons.contains(config.faceBottom.mappingId))
+        GamepadFaceButton(config.faceLeft, isXboxStyle, Modifier.offset(x = -spacing), isPressed = activePressedButtons.contains(config.faceLeft.mappingId))
     }
 }
 
@@ -1825,6 +1832,12 @@ private fun GamepadCenterButton(
                             style = Stroke(strokeW)
                         )
                     }
+                } else if (button.label == "−" || button.label == "+") {
+                    Text(button.label, color = Color.White.copy(alpha = 0.75f),
+                        fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                } else if (button.label == "CAPTURE") {
+                    Icon(Icons.Default.CameraAlt, contentDescription = resourceContext.getString(R.string.ui_controller_capture),
+                        tint = Color.White.copy(alpha = 0.75f), modifier = Modifier.size(12.dp))
                 } else if (button.label == "SHARE") {
                     Icon(
                         imageVector = Icons.Default.IosShare,
@@ -2063,12 +2076,17 @@ private fun XboxLogoGuideButton(
                     .offset(y = -faceOffset),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    painter = painterResource(id = R.drawable.ic_launcher_foreground),
-                    contentDescription = resourceContext.getString(R.string.ui_logo),
-                    tint = Color.White.copy(alpha = 0.85f),
-                    modifier = Modifier.size(32.dp)
-                )
+                if (button.label == "HOME") {
+                    Icon(Icons.Default.Home, contentDescription = resourceContext.getString(R.string.ui_controller_home),
+                        tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(28.dp))
+                } else {
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_launcher_foreground),
+                        contentDescription = resourceContext.getString(R.string.ui_logo),
+                        tint = Color.White.copy(alpha = 0.85f),
+                        modifier = Modifier.size(32.dp)
+                    )
+                }
             }
         }
     }

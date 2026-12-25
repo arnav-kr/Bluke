@@ -511,4 +511,8 @@
     <string name="ui_typing_straight_into_the_host_as_1_s">正以 %1$s 布局直接输入主机</string>
     <string name="ui_composing_1_s">正在组合：%1$s</string>
     <string name="ui_sending_1_d_keystrokes_to_go">正在发送，剩余 %1$d 次按键</string>
+    <string name="qs_keyboard_label">Bluke 键盘</string>
+    <string name="ui_host_keyboard_layout_help">选择主机当前使用的键盘布局。手机键盘及数字键盘的百分号和等号键使用此设置。</string>
+    <string name="ui_controller_home">主页</string>
+    <string name="ui_controller_capture">截图</string>
 </resources>
