@@ -5,6 +5,15 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class GamepadReportTest {
+    @Test fun invalidStickSamplesStayCenteredInEveryMapping() {
+        for (mode in GamepadDpadOutputMode.entries) {
+            val neutral = buildGamepadReport(0, 0, 0f, 0f, 0f, 0f, mode)
+            for (bad in listOf(Float.NaN, Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY)) {
+                org.junit.Assert.assertArrayEquals(neutral, buildGamepadReport(0, 0, bad, bad, bad, bad, mode))
+            }
+        }
+    }
+
     @Test fun androidDirectionsStayIndependentOfEveryButtonCombination() {
         // Generic.kl key codes for A/B/X/Y, shoulders, triggers, Select/Start, L3/R3.
         val codes = listOf(304, 305, 307, 308, 310, 311, 312, 313, 314, 315, 317, 318)

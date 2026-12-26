@@ -103,8 +103,9 @@ internal fun buildGamepadReport(
     // Z/Rz; Chromium on Android can prefer Rx over Z, so mirror right X to Rx.
     // The extra Rz field stays centered on desktop to avoid unintended input.
     val android = dpadOutputMode == GamepadDpadOutputMode.ANDROID
-    listOf(leftX, leftY, rightX, if (android) rightX else rightY,
-        if (android) rightY else 0f).forEachIndexed { index, value ->
+    // Avoid boxing five floats per input frame. Invalid samples must not peg a stick.
+    fun writeAxis(index: Int, sample: Float) {
+        val value = if (sample.isFinite()) sample else 0f
         val axis = ((value.coerceIn(-1f, 1f) + 1f) * 32767.5f)
             .toInt()
             .coerceIn(0, 65535)
@@ -112,6 +113,11 @@ internal fun buildGamepadReport(
         report[offset] = (axis and 0xFF).toByte()
         report[offset + 1] = ((axis ushr 8) and 0xFF).toByte()
     }
+    writeAxis(0, leftX)
+    writeAxis(1, leftY)
+    writeAxis(2, rightX)
+    writeAxis(3, if (android) rightX else rightY)
+    writeAxis(4, if (android) rightY else 0f)
     fun pressure(value: Float?, bit: Int): Byte {
         val level = value ?: if ((buttonMask and (1 shl bit)) != 0) 1f else 0f
         return (level.coerceIn(0f, 1f) * 255f + .5f).toInt().toByte()

@@ -696,6 +696,7 @@
     <string name="sustain_hint">Keep Bluetooth active while controls are open, even after a minute without input. Uses more battery.</string>
     <string name="qs_keyboard_label">Bluke keyboard</string>
     <string name="apple_profile">Apple compatibility</string>
+    <string name="apple_exit_relay">Turn off wireless relay in Passthrough before changing Apple compatibility. Your current connection is unchanged.</string>
     <string name="apple_hint">Use if an iPhone or iPad pairs but typing fails. Restarts Bluetooth controls and disables the gamepad for all hosts.</string>
     <string name="apple_repair">Forget this phone on the other device, remove the pairing here, then pair again in Bluke.</string>
     <string name="apple_try">If typing fails, try Apple compatibility in Behavior settings.</string>

@@ -171,6 +171,11 @@ class BluetoothManagerSessionTest {
         event(BluetoothDevice.ACTION_ACL_DISCONNECTED)
         assertFalse(app.prepareAccessory(manager, classic, true, first))
         event(BluetoothDevice.ACTION_ACL_CONNECTED)
+        val prefs = app.getSharedPreferences("app_prefs", 0)
+        prefs.edit().putBoolean(APPLE_PROFILE, true).apply()
+        assertFalse(app.prepareAccessory(manager, classic, true, manager.recentAccessory.value))
+        assertEquals(classic, manager.forwardingTarget())
+        prefs.edit().remove(APPLE_PROFILE).apply()
         if (!automatic) assertFalse(app.prepareAccessory(manager, classic, true, manager.recentAccessory.value))
         assertTrue(app.prepareAccessory(manager, classic, automatic, manager.recentAccessory.value))
         assertNull(manager.inputEpoch())
@@ -178,6 +183,8 @@ class BluetoothManagerSessionTest {
         try {
             assertNotSame(manager, next)
             val le = checkNotNull(next.relay)
+            assertFalse(next.selectAppleProfile(true))
+            assertFalse(next.pairingHistory.apple)
             assertTrue(next.isAppVisible())
             le.resume()
             val callback = checkNotNull(ReflectionHelpers.getField<android.bluetooth.BluetoothGattServerCallback?>(le, "session"))
@@ -384,6 +391,28 @@ class BluetoothManagerSessionTest {
         ), HidShadow.events.toList())
     }
 
+    @Test fun controllerModesReachTheTransportWithDistinctButtonsAndIndependentAxes() {
+        for (mode in GamepadDpadOutputMode.entries) {
+            assertTrue(manager.changeGamepadMode(mode))
+            shadowOf(android.os.Looper.getMainLooper()).idle()
+            drainReports()
+            HidShadow.events.clear()
+            manager.sendGamepadReport(4, 2, -1f, 1f, 1f, -1f)
+            drainReports()
+            val bytes = HidShadow.events.single().removePrefix("3=").split(", ").map { it.toInt() and 255 }
+            assertEquals(16, bytes.size)
+            val expected = when (mode) {
+                GamepadDpadOutputMode.NATIVE_HAT -> listOf(4, 0, 0, 4)
+                GamepadDpadOutputMode.ANDROID -> listOf(8, 0, 0, 4)
+                GamepadDpadOutputMode.WEB_BUTTONS -> listOf(4, 32, 0, 15)
+            }
+            assertEquals(expected, bytes.take(4))
+            assertEquals(listOf(0, 0, 255, 255, 255, 255), bytes.subList(4, 10))
+            assertEquals(if (mode == GamepadDpadOutputMode.ANDROID) listOf(255, 255, 0, 0)
+                else listOf(0, 0, 255, 127), bytes.subList(10, 14))
+        }
+    }
+
     @Test fun motionFramesAndOutputRequestsStayWithTheirSession() {
         val cb = checkNotNull(HidShadow.callback)
         val epoch = checkNotNull(manager.inputEpoch())
@@ -545,6 +574,7 @@ class BluetoothManagerSessionTest {
         HidShadow.events.clear()
         cb.onSetProtocol(device, BluetoothHidDevice.PROTOCOL_BOOT_MODE)
         cb.onSetProtocol(device, BluetoothHidDevice.PROTOCOL_BOOT_MODE)
+        assertEquals(setOf(1, 2), manager.forwardingTarget()?.reports)
         manager.sendMouseReport(1, 2, 3, 4)
         drainReports()
         assertFalse(manager.sendQueuedKey(epoch, 4, true))
@@ -552,6 +582,7 @@ class BluetoothManagerSessionTest {
         cb.onGetReport(device, BluetoothHidDevice.REPORT_TYPE_INPUT, 3, 0)
         assertEquals("status:2", HidShadow.events.last())
         cb.onSetProtocol(device, BluetoothHidDevice.PROTOCOL_REPORT_MODE)
+        assertEquals(setOf(1, 2, 3, 4), manager.forwardingTarget()?.reports)
         manager.sendMouseReport(1, 2, 3, 4)
         drainReports()
         assertEquals("2=1, 2, 3, 4, 0", HidShadow.events.last())
@@ -578,7 +609,7 @@ class BluetoothManagerSessionTest {
         drainReports()
         assertNull(manager.inputEpoch())
         assertNull(manager.connectedDevice.value)
-        assertEquals(HidLifecycleState.Error(HidFailure.LINK_DROPPED), manager.lifecycleState.value)
+        assertEquals(HidLifecycleState.Error(HidFailure.LINK_DROPPED, device.address), manager.lifecycleState.value)
         assertFalse(manager.sendQueuedKey(before, 5, true))
     }
 

@@ -76,6 +76,38 @@ assert any(n.get('package')=='dev.arnv.bluke' for n in ET.parse('reopened.xml').
 print('In-place update kept layout, theme and mute. Notes dismissed once. Experiments off.')
 PY
 
+# Exercise the public settings path on the upgraded, optimized build (#64).
+adb shell am start -W -n "$pkg/.SettingsActivity"
+python3 - <<'PY'
+import re, subprocess, time, xml.etree.ElementTree as ET
+
+def shell(*args):
+    return subprocess.check_output(["adb", "shell", *args])
+
+def find(label):
+    path = "/data/local/tmp/bluke-settings.xml"
+    for _ in range(4):
+        time.sleep(1)
+        shell("rm", "-f", path)
+        shell("uiautomator", "dump", path)
+        try:
+            root = ET.fromstring(shell("cat", path))
+        except (subprocess.CalledProcessError, ET.ParseError):
+            continue
+        for node in root.iter("node"):
+            if label in node.get("text", "").splitlines() and node.get("package") == "dev.arnv.bluke":
+                l, t, r, b = map(int, re.findall(r"-?\d+", node.get("bounds")))
+                if l < r and t < b:
+                    return str((l+r)//2), str((t+b)//2)
+    raise AssertionError(f"Missing visible settings row after upgrade: {label}")
+
+for label in ("Keyboard", "Phone Keyboard"):
+    shell("input", "tap", *find(label))
+find("Extra keys")
+PY
+adb exec-out screencap -p > phone-keyboard-upgrade.png
+adb shell am force-stop "$pkg"
+
 # Save unedited QA captures separately from approved store images.
 for size in phone tablet; do
   if [[ "$size" == tablet ]]; then

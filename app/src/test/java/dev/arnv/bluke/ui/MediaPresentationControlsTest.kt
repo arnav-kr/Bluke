@@ -23,6 +23,12 @@ class MediaPresentationControlsTest {
 
     @Test
     fun orientationPolicyAndManualTurns() {
+        for (locked in listOf(true, false)) {
+            assertEquals(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE,
+                controlOrientation(InputMode.KEYBOARD.id, false, locked))
+            assertEquals(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_USER,
+                controlOrientation(InputMode.PHONE_KEYBOARD.id, false, locked))
+        }
         for (start in MultimediaPosture.entries) {
             assertEquals(start, start.turned(1).turned(-1))
             assertEquals(start, start.turned(2).turned(2))

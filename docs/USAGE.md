@@ -76,6 +76,8 @@ For quick pointer access while typing, enable **Touchpad key beside Space** in K
 
 ### Touchpad
 
+The number pad sends physical keypad digits, arithmetic operators, decimal and Enter. If digits move the cursor, turn on Num Lock on the receiving device. Its regional settings determine the decimal separator. For **%** and **=**, match **Settings → Keyboard → Phone Keyboard → Host keyboard layout** to the receiver, including French AZERTY.
+
 Bluke sends relative Bluetooth mouse movement. Pinching sends Ctrl + mouse wheel. Apps that support this shortcut zoom in steps. The app on your computer decides how large each step is. Windows sees a mouse, so Windows Precision Touchpad gestures, settings and host-driven haptics are unavailable.
 
 - **Tap-and-Drag:** Position your cursor over an item, **tap once, immediately touch down again nearby (within 180 ms), and move without lifting**. Lift your finger to drop.
@@ -150,6 +152,8 @@ When Android reports a separating fold, Bluke puts the keyboard and pad on oppos
 Open **Help & Guide** to check permissions, Bluetooth, the input service and the device link. Pick the other device’s system for pairing instructions. Use **Still not working** to see the next step. The checks update as the connection changes.
 
 ### Phone Keyboard
+
+Available from **1.2.0** under **Settings → Keyboard → Phone Keyboard**. The 1.1.0 release does not have this page.
 
 Open the phone icon and choose how to type.
 
@@ -305,6 +309,8 @@ Choose **Make phone visible** from the Bluetooth card’s three-dot menu in Bluk
 #### Mac, iPhone and iPad
 
 Apple host support is experimental.
+
+If an iPhone or iPad pairs but typing fails, turn off wireless relay, then enable **Settings → Behavior → Apple compatibility**. This changes the keyboard profile for all receivers and removes gamepad support. Follow the pairing refresh instructions once for the changed profile. Automatic relay switching stays off while this option is enabled. Test typing in Notes before trying pointer input.
 
 - **Mac** — If [Keyboard Setup Assistant](https://support.apple.com/guide/mac-help/specify-a-keyboard-type-mchlp2886/mac) appears, open the full keyboard in Bluke. On Compact 75%, press the key immediately beside the Shift key indicated on the Mac. On a US ANSI layout that is Z beside left Shift or / beside right Shift. ISO adds a key between left Shift and the Z position. Follow the key position even if the label differs. Select the matching physical type if asked. Bluke cannot read the setup prompt or automatically select the Mac’s input source.
 - **iPad** — Match the [hardware keyboard layout](https://support.apple.com/guide/ipad/ipad191d26a9/ipados) and test the pointer separately.

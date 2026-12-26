@@ -49,8 +49,8 @@ class BlukeApplication : Application() {
 
     @android.annotation.SuppressLint("MissingPermission")
     internal fun fallback(manager: BluetoothKeyboardManager, address: String): Boolean {
-        if (!preferences.experimentsEnabled() || manual || manager !== bluetoothKeyboardManager || !manager.idleForHandoff() ||
-            !preferences.getBoolean("auto_connect", true) || !hasBluetoothPermissions()) return false
+        if (!automaticAccessories || manager !== bluetoothKeyboardManager || !manager.idleForHandoff() ||
+            !hasBluetoothPermissions()) return false
         val adapter = getSystemService(BluetoothManager::class.java).adapter ?: return false
         if (!runCatching { adapter.isEnabled && adapter.bondedDevices.any { it.address == address } &&
                 (wirelessRelay || adapter.bluetoothLeAdvertiser != null) }.getOrDefault(false)) return false
@@ -61,7 +61,9 @@ class BlukeApplication : Application() {
         return true
     }
 
-    internal val automaticAccessories get() = preferences.experimentsEnabled() && !manual && preferences.getBoolean("auto_connect", true)
+    // The Apple descriptor is available on Classic only. Never replace it silently.
+    internal val automaticAccessories get() = preferences.experimentsEnabled() && !manual &&
+        preferences.getBoolean("auto_connect", true) && !preferences.getBoolean(dev.arnv.bluke.bluetooth.APPLE_PROFILE, false)
 
     @android.annotation.SuppressLint("MissingPermission")
     internal fun prepareAccessory(
@@ -108,7 +110,7 @@ class BlukeApplication : Application() {
         wirelessRelay = preferences.experimentsEnabled() && preferences.getBoolean("ble_transport", false)
         val history = PairingHistory(preferences)
         val saved = history.lastInputHost()
-        if (preferences.experimentsEnabled() && saved != null && preferences.getBoolean("auto_connect", true) && !wirelessRelay &&
+        if (automaticAccessories && saved != null && !wirelessRelay &&
             history.usedRelay(saved) && hasBluetoothPermissions() && hasAccessory()) {
             val adapter = getSystemService(BluetoothManager::class.java).adapter
             @android.annotation.SuppressLint("MissingPermission")

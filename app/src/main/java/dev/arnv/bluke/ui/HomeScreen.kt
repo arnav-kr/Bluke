@@ -528,12 +528,15 @@ fun HomeScreen(
 
     // Toggle orientation and full-screen layout helper automatically
     var mediaLocked by remember(isKeyboardActive, launchMode) { mutableStateOf(false) }
-    LaunchedEffect(immersiveKeyboard, dualControls, launchMode, mediaLocked) {
+    // A compact split window can still be narrower than 600 dp. Restore the
+    // sensor policy on exit even when the layout breakpoint never changed.
+    val adaptiveOrientation = dualControls || (context as? Activity)?.isInMultiWindowMode == true
+    LaunchedEffect(immersiveKeyboard, adaptiveOrientation, launchMode, mediaLocked) {
         val activity = context as? Activity ?: return@LaunchedEffect
         val window = activity.window ?: return@LaunchedEffect
         if (immersiveKeyboard) {
             try {
-                val request = controlOrientation(launchMode, activity.isInMultiWindowMode || dualControls, mediaLocked)
+                val request = controlOrientation(launchMode, adaptiveOrientation, mediaLocked)
                 if (activity.requestedOrientation != request) activity.requestedOrientation = request
             } catch (e: Exception) {
                 Log.e("HomeScreen", "Error setting orientation to landscape: ${e.message}")

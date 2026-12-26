@@ -475,12 +475,12 @@ class BluetoothKeyboardManager(
     @Volatile private var selectedApple = pairingHistory.apple
 
     internal fun selectAppleProfile(enabled: Boolean): Boolean = synchronized(connectionSelectionLock) {
-        if (closed || switchingGamepadDescriptor || sessionOperationJob?.isActive == true ||
+        if (useBle || closed || switchingGamepadDescriptor || sessionOperationJob?.isActive == true ||
             gamepadDescriptorSwitchJob?.isActive == true || _hasPendingConnection.value ||
             registrationMutex.isLocked) return false
         selectedApple = enabled
         appPreferences.edit { putBoolean(APPLE_PROFILE, enabled) }
-        if (!useBle && appRegistrationState.value && registeredApple != enabled) switchGamepadDescriptor()
+        if (appRegistrationState.value && registeredApple != enabled) switchGamepadDescriptor()
         true
     }
 
@@ -2147,6 +2147,7 @@ class BluetoothKeyboardManager(
         val host = _connectedDevice.value ?: return null
         val reports = when {
             useBle -> bleRoute.reports
+            hostReports.boot -> setOf(1, 2)
             registeredApple -> setOf(1, 2, 4)
             else -> setOf(1, 2, 3, 4)
         }
@@ -2431,7 +2432,10 @@ class BluetoothKeyboardManager(
             _connectedDevice.value = null
             audioSweep = Any()
             resetKeyboardState()
-            _lifecycleState.value = HidLifecycleState.Error(HidFailure.LINK_DROPPED)
+            _lifecycleState.value = pairingHistory.failedLink(
+                device.address, HidFailure.LINK_DROPPED, ConnectionResult.LINK_DROPPED,
+                bonded = runCatching { device.bondState == BluetoothDevice.BOND_BONDED }.getOrDefault(false),
+            )
             publishServiceState(BluetoothState.ReadyDisconnected)
         }
     }

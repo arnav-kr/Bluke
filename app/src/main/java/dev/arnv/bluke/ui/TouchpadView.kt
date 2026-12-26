@@ -545,9 +545,13 @@ internal fun TouchGestureLayer(
     sendMouse: (Byte, Byte, Byte, Byte) -> Unit = btManager::sendMouseReport,
 ) {
     val prefs = androidx.compose.ui.platform.LocalContext.current.getSharedPreferences("app_prefs", 0)
+    var layout by remember(prefs) { mutableStateOf(NumpadInput.hostLayout(prefs)) }
     var accelerate by remember(prefs) { mutableStateOf(prefs.getBoolean("touchpad_acceleration", false)) }
     DisposableEffect(prefs) {
         val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { source, key ->
+            if (key == null || key == HOST_LAYOUT_PREFERENCE || key == KEYBOARD_CHARACTER_LAYOUT_PREFERENCE) {
+                layout = NumpadInput.hostLayout(source)
+            }
             if (key == null || key == "touchpad_acceleration") {
                 accelerate = source.getBoolean("touchpad_acceleration", false)
             }
@@ -573,7 +577,6 @@ internal fun TouchGestureLayer(
     val keypad = if (toolbarNumbers || showNumpadLed) showNumpadLed else localKeypad
     val topRailOffset = if (returnButton && appearance.top) 48.dp else 0.dp
     val cells = remember { mutableMapOf<String, androidx.compose.ui.layout.LayoutCoordinates>() }
-    val layout = remember(keypad) { NumpadInput.hostLayout(prefs) }
     val keyAction by rememberUpdatedState(sendPadKey)
     val lit = remember(keypad) { mutableStateOf<String?>(null) }
     val pulse = remember(keypad, gestureScope) {
@@ -869,6 +872,13 @@ internal fun TouchGestureLayer(
                             accumulatedY = 0f
                         }
 
+                        // A quick loop can end at its starting point. Once any finger
+                        // leaves tap slop, the whole gesture stays a movement until lift.
+                        if (!suppressTap) suppressTap = changes.any { change ->
+                            val start = pointerDownInfo[change.id]?.second ?: return@any false
+                            (change.position - start).getDistanceSquared() > tapSlopPx * tapSlopPx
+                        }
+
                         // 3. Process Up Events for Taps (Clicks)
                         changes.forEach { change ->
                             if (change.changedToUp()) {
@@ -887,6 +897,7 @@ internal fun TouchGestureLayer(
                                         tapSlopPx = tapSlopPx,
                                     )) {
                                         if (downCount == 0 && !buttonGesture && !suppressTap && (!keypad || maxPointersInTap > 1)) {
+                                            suppressTap = true // One click even on simultaneous releases.
                                             triggerVibration(20)
 
                                             val clickButton = if (maxPointersInTap >= 3) 4 else if (maxPointersInTap == 2) 2 else 1

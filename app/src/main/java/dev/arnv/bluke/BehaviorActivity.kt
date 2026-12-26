@@ -75,7 +75,9 @@ class BehaviorActivity : BlukeActivity() {
                                 SettingsItemData(uiResources.getString(R.string.ui_keep_audio_on_this_phone), uiResources.getString(R.string.ui_best_effort_workaround_when_a_host_takes_over_phone_audio), checked = keepAudio, onCheckedChange = { keepAudio = it; preferences.edit { putBoolean("disconnect_audio_profiles", it) } }),
                                 SettingsItemData(stringResource(R.string.apple_profile), stringResource(R.string.apple_hint),
                                     checked = apple, onCheckedChange = { value ->
-                                        if (manager.selectAppleProfile(value)) {
+                                        if (manager.relay != null) {
+                                            showNotice(uiResources.getString(R.string.apple_exit_relay))
+                                        } else if (manager.selectAppleProfile(value)) {
                                             apple = value
                                             showNotice(uiResources.getString(R.string.apple_repair))
                                         } else android.widget.Toast.makeText(this@BehaviorActivity, R.string.ui_still_checking, android.widget.Toast.LENGTH_SHORT).show()

@@ -2,6 +2,18 @@
 
 [Release tracker](Release.md) · Snapshot 2026-12-26 · 50 issues and 14 PRs returned by GitHub, including 6 merged PRs. Source state is independent of release acceptance. Refresh with `node tools/release-check.mjs --github` using authenticated gh. Reconcile changed rows manually to preserve evidence.
 
+## Candidate retest · 1.2.0 (11)
+
+| Report | Automated evidence | Remaining check |
+| --- | --- | --- |
+| #40 | NumpadGestureTest taps the mounted pad across US → French layout changes. NumpadInputTest checks keypad usages. | French Windows or Linux with Num Lock on, including decimal and symbols. |
+| #42 | BluetoothManagerSessionTest inspects outgoing reports after each live mode change. GamepadReportTest checks invalid samples, buttons, hats and axes. | Arch Linux browser and native game. Reporter tried every mode and paired again. Record raw axes separately from game mappings. |
+| #45 | NumpadGestureTest traces a short return stroke without an unintended click. This does not establish receiver timing. | PERF stays blocked. Record uninterrupted circles on direct touchpad first, then compare USB and wireless forwarding separately. |
+| #57 | A rejected key after link loss now preserves the failed receiver for recovery. Boot sessions offer keyboard and mouse only. | Paired PC with no active HID, reconnect, type after idle and check a cancelled retry. |
+| #60 | MediaPresentationControlsTest checks both landscape directions are allowed. Re-evaluate orientation policy on entry and exit from compact split windows. | Rotate a handset 180° and leave split screen with controls open. |
+| #62 | Descriptor and manager tests cover Apple report gating, automatic handoff suppression and profile changes during relay. | Confirm keyboard binding on iPhone and iPad, pointer separately. |
+| #64 | upgrade-smoke.sh follows Settings → Keyboard → Phone Keyboard → Extra keys on the optimized update. | Verify the Play-signed upgrade separately. |
+
 These are release decisions, not GitHub closures. Verified covers only the stated code or test outcome in the [passing build](https://github.com/arnav-kr/Bluke/actions/runs/51933974200). Included retains a check in the named gate and does not establish a hardware fix. The maintainer owns each deferred item under its linked issue for the next planning review. Change Included to Verified only after recording the remaining proof. For a PR, check the actual diff and credit, note what shipped or was superseded and check for duplicate changes. For a closed report, check its closing reason and record regression coverage where applicable. Template-only reports need a reproducible case before being counted as defects.
 
 | Link | Type | GitHub | Gate | Subject | Release decision and evidence |
