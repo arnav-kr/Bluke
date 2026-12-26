@@ -292,12 +292,16 @@ class BluetoothKeyboardManager(private val context: Context) {
 
     private fun sdpSettings(mode: GamepadDpadOutputMode): BluetoothHidDeviceAppSdpSettings? {
         return try {
+            val appleHostCompatible = appPreferences.getString(
+                HID_DESCRIPTOR_VARIANT_PREFERENCE,
+                DEFAULT_HID_DESCRIPTOR_VARIANT,
+            ) == HID_DESCRIPTOR_VARIANT_APPLE
             BluetoothHidDeviceAppSdpSettings(
                 "Bluke",                         // Name
                 "Wireless Controller Combo",    // Description
                 "Bluke",                         // Provider
                 BluetoothHidDevice.SUBCLASS1_COMBO, // Subclass
-                hidDescriptorForMode(mode)       // One descriptor for every report mapping
+                hidDescriptorForMode(mode, appleHostCompatible) // One descriptor for every report mapping
             )
         } catch (e: Throwable) {
             Log.e("BlukeBT", "Failed to create BluetoothHidDeviceAppSdpSettings", e)
@@ -1384,7 +1388,7 @@ class BluetoothKeyboardManager(private val context: Context) {
                     val attempt = HidRegistrationAttempt(registrationMode)
                     activeRegistrationAttempt = attempt
                     if (DeveloperLogManager.isEnabled) {
-                        val descriptor = hidDescriptorForMode(registrationMode)
+                        val descriptor = settings.descriptors
                         val hash = java.security.MessageDigest.getInstance("SHA-256").digest(descriptor)
                             .joinToString("") { "%02x".format(it) }
                         logHidEvent("command register requestedMode=$registrationMode descriptorLength=${descriptor.size} descriptorSha256=$hash descriptor=[${descriptor.joinToString(" ") { "%02X".format(it) }}]")

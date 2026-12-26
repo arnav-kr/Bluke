@@ -42,7 +42,7 @@ class GamepadDescriptorTest {
     @Test fun allProfilesShareDescriptorAndPreserveOriginalFields() {
         for (mode in GamepadDpadOutputMode.entries) {
             val descriptor = hidDescriptorForMode(mode)
-            assertEquals(239, descriptor.size)
+            assertEquals(241, descriptor.size)
             assertArrayEquals(hidDescriptorForMode(GamepadDpadOutputMode.NATIVE_HAT), descriptor)
             val axes = byteArrayOf(0x09, 0x30, 0x09, 0x31, 0x09, 0x32, 0x09, 0x33, 0x09, 0x35)
             val offset = (0..descriptor.size - axes.size).single { start ->
@@ -56,7 +56,7 @@ class GamepadDescriptorTest {
             original[offset + 18] = 4
             val hash = MessageDigest.getInstance("SHA-256").digest(original.toByteArray())
                 .joinToString("") { "%02X".format(it.toInt() and 0xff) }
-            assertEquals("6A99D5607B74B803329498B709761B898616A6F7905527456FDCD5A3BBD2DB62", hash)
+            assertEquals("FBE0E7B87967DEE39D978F94BDA05673F05F8E77B3ADDF72720036EC5488BE8B", hash)
         }
     }
 
@@ -74,6 +74,21 @@ class GamepadDescriptorTest {
                 assertFalse(requiresGamepadDescriptorRestart(previous, next))
             }
         }
+    }
+
+    @Test fun appleHostDescriptorDropsGamepadCollectionOnly() {
+        val full = hidDescriptorForMode(GamepadDpadOutputMode.NATIVE_HAT)
+        val apple = hidDescriptorForMode(GamepadDpadOutputMode.NATIVE_HAT, appleHostCompatible = true)
+        assertEquals(156, apple.size)
+        assertEquals(full.size - GAMEPAD_HID_COLLECTION.size, apple.size)
+        assertArrayEquals(
+            KEYBOARD_HID_COLLECTION + MOUSE_HID_COLLECTION + CONSUMER_HID_COLLECTION,
+            apple,
+        )
+        val gamepadHeader = byteArrayOf(0x09, 0x05, 0xa1.toByte(), 0x01, 0x85.toByte(), 0x03)
+        assertTrue((0..apple.size - gamepadHeader.size).none { start ->
+            gamepadHeader.indices.all { apple[start + it] == gamepadHeader[it] }
+        })
     }
 
     @Test fun descriptorsAreIndependentCopies() {

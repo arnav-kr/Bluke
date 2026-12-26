@@ -1,6 +1,11 @@
 package dev.arnv.bluke.bluetooth
 
-internal val SHARED_HID_DESCRIPTOR = byteArrayOf(
+internal const val HID_DESCRIPTOR_VARIANT_PREFERENCE = "hid_descriptor_variant"
+internal const val HID_DESCRIPTOR_VARIANT_FULL = "full"
+internal const val HID_DESCRIPTOR_VARIANT_APPLE = "apple"
+internal const val DEFAULT_HID_DESCRIPTOR_VARIANT = HID_DESCRIPTOR_VARIANT_FULL
+
+internal val KEYBOARD_HID_COLLECTION = byteArrayOf(
     0x05.toByte(), 0x01.toByte(),         // USAGE_PAGE (Generic Desktop)
     0x09.toByte(), 0x06.toByte(),         // USAGE (Keyboard)
     0xa1.toByte(), 0x01.toByte(),         // COLLECTION (Application)
@@ -28,14 +33,15 @@ internal val SHARED_HID_DESCRIPTOR = byteArrayOf(
     0x95.toByte(), 0x06.toByte(),         //   REPORT_COUNT (6)
     0x75.toByte(), 0x08.toByte(),         //   REPORT_SIZE (8)
     0x15.toByte(), 0x00.toByte(),         //   LOGICAL_MINIMUM (0)
-    0x25.toByte(), 0x65.toByte(),         //   LOGICAL_MAXIMUM (101)
+    0x26.toByte(), 0xFF.toByte(), 0x00.toByte(), // LOGICAL_MAXIMUM (255)
     0x05.toByte(), 0x07.toByte(),         //   USAGE_PAGE (Keyboard)
     0x19.toByte(), 0x00.toByte(),         //   USAGE_MINIMUM (Reserved)
-    0x29.toByte(), 0x65.toByte(),         //   USAGE_MAXIMUM (Keyboard Application)
+    0x2A.toByte(), 0xFF.toByte(), 0x00.toByte(), // USAGE_MAXIMUM (255)
     0x81.toByte(), 0x00.toByte(),         //   INPUT (Data,Ary,Abs) - Keycodes (6 bytes)
     0xc0.toByte(),                        // END_COLLECTION
+)
 
-    // Mouse/Trackpad (Report ID 2)
+internal val MOUSE_HID_COLLECTION = byteArrayOf(
     0x05.toByte(), 0x01.toByte(),         // USAGE_PAGE (Generic Desktop)
     0x09.toByte(), 0x02.toByte(),         // USAGE (Mouse)
     0xa1.toByte(), 0x01.toByte(),         // COLLECTION (Application)
@@ -69,8 +75,9 @@ internal val SHARED_HID_DESCRIPTOR = byteArrayOf(
     0x81.toByte(), 0x06.toByte(),         //     INPUT (Data,Var,Rel) - scroll wheel
     0xc0.toByte(),                        //   END_COLLECTION
     0xc0.toByte(),                        // END_COLLECTION
+)
 
-    // Gamepad (Report ID 3)
+internal val GAMEPAD_HID_COLLECTION = byteArrayOf(
     0x05.toByte(), 0x01.toByte(),         // USAGE_PAGE (Generic Desktop)
     0x09.toByte(), 0x05.toByte(),         // USAGE (Gamepad)
     0xa1.toByte(), 0x01.toByte(),         // COLLECTION (Application)
@@ -112,8 +119,9 @@ internal val SHARED_HID_DESCRIPTOR = byteArrayOf(
     0x95.toByte(), 0x05.toByte(),         //     REPORT_COUNT (5)
     0x81.toByte(), 0x02.toByte(),         //     INPUT (Data,Var,Abs) - X, Y, Z, Rx, Rz
     0xc0.toByte(),                        // END_COLLECTION (Application)
+)
 
-    // Consumer controls (Report ID 4)
+internal val CONSUMER_HID_COLLECTION = byteArrayOf(
     0x05.toByte(), 0x0c.toByte(),         // USAGE_PAGE (Consumer)
     0x09.toByte(), 0x01.toByte(),         // USAGE (Consumer Control)
     0xa1.toByte(), 0x01.toByte(),         // COLLECTION (Application)
@@ -124,15 +132,24 @@ internal val SHARED_HID_DESCRIPTOR = byteArrayOf(
     0x2a.toByte(), 0xff.toByte(), 0x03.toByte(), // USAGE_MAXIMUM (1023)
     0x75.toByte(), 0x10.toByte(),         //   REPORT_SIZE (16)
     0x95.toByte(), 0x01.toByte(),         //   REPORT_COUNT (1)
-    0x81.toByte(), 0x00.toByte(),         //   INPUT (Data,Ary,Abs)
+    0x81.toByte(), 0x00.toByte(),         //   INPUT (Data,Array,Abs)
     0xc0.toByte()                         // END_COLLECTION (Application)
 )
+
+internal val SHARED_HID_DESCRIPTOR: ByteArray =
+    KEYBOARD_HID_COLLECTION + MOUSE_HID_COLLECTION + GAMEPAD_HID_COLLECTION + CONSUMER_HID_COLLECTION
+
+internal val APPLE_HOST_HID_DESCRIPTOR: ByteArray =
+    KEYBOARD_HID_COLLECTION + MOUSE_HID_COLLECTION + CONSUMER_HID_COLLECTION
 
 // All modes advertise the same fields, even on cold launch. Receivers may cache SDP
 // across reconnects, so mode changes must only change the values inside these fields.
 @Suppress("UNUSED_PARAMETER")
-internal fun hidDescriptorForMode(mode: GamepadDpadOutputMode): ByteArray {
-    return SHARED_HID_DESCRIPTOR.copyOf()
+internal fun hidDescriptorForMode(
+    mode: GamepadDpadOutputMode,
+    appleHostCompatible: Boolean = false,
+): ByteArray {
+    return if (appleHostCompatible) APPLE_HOST_HID_DESCRIPTOR.copyOf() else SHARED_HID_DESCRIPTOR.copyOf()
 }
 
 @Suppress("UNUSED_PARAMETER")
@@ -154,4 +171,3 @@ internal suspend fun registerLatestGamepadDescriptor(
     } != false)
     return true
 }
-
