@@ -1,6 +1,7 @@
 package dev.arnv.bluke.ui
 
 import android.bluetooth.BluetoothDevice
+import dev.arnv.bluke.bluetooth.ScanProgress
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -18,7 +19,7 @@ data class HomeUiState(
     val statusMessage: String = "Initializing Bluetooth Controller...",
     val bondedDevices: List<BluetoothDevice> = emptyList(),
     val scannedDevices: List<BluetoothDevice> = emptyList(),
-    val isScanning: Boolean = false,
+    val scan: ScanProgress = ScanProgress.IDLE,
     val connectedDevice: BluetoothDevice? = null,
     val connectionTargetAddress: String? = null,
     val capsLock: Boolean = false,
@@ -28,6 +29,7 @@ data class HomeUiState(
     val pending: Boolean = false,
     val registered: Boolean = false,
     val checkingLink: Boolean = false,
+    val pairingTarget: String? = null,
 )
 
 class HomeViewModel(manager: BluetoothKeyboardManager) : ViewModel() {
@@ -37,12 +39,13 @@ class HomeViewModel(manager: BluetoothKeyboardManager) : ViewModel() {
             statusMessage = manager.statusMessage.value,
             bondedDevices = manager.bondedDevices.value,
             scannedDevices = manager.scannedDevices.value,
-            isScanning = manager.isScanning.value,
+            scan = manager.scan.value,
             connectedDevice = manager.connectedDevice.value,
             connectionTargetAddress = manager.connectionTargetAddress.value,
             pending = manager.hasPendingConnection.value,
             registered = manager.isRegistered.value,
             checkingLink = manager.isCheckingLink.value,
+            pairingTarget = manager.pairingTarget,
             capsLock = manager.capsLockState.value,
             numLock = manager.numLockState.value,
             scrollLock = manager.scrollLockState.value,
@@ -53,7 +56,7 @@ class HomeViewModel(manager: BluetoothKeyboardManager) : ViewModel() {
     // Emissions invalidate the snapshot. Their payloads can already be out of date.
     val uiState: StateFlow<HomeUiState> = merge(
         manager.serviceState, manager.statusMessage, manager.bondedDevices, manager.scannedDevices,
-        manager.isScanning, manager.connectedDevice, manager.capsLockState, manager.numLockState,
+        manager.scan, manager.connectedDevice, manager.capsLockState, manager.numLockState,
         manager.scrollLockState, manager.lifecycleState, manager.connectionTargetAddress,
         manager.hasPendingConnection, manager.isRegistered, manager.isCheckingLink,
     ).map { snapshot(manager) }.stateIn(

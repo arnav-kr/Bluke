@@ -1,15 +1,16 @@
-Bluke lets you use your Android phone as a wireless keyboard, mouse trackpad, game controller, and media remote.
+Type on a computer from the sofa, control a presentation or use your phone as a gamepad. Bluke connects over Bluetooth. You don’t need a companion app on the receiving device.
 
-It utilizes your phone's built-in Bluetooth HID profile and acts like how a typical input device would work.
+• Type with a full keyboard or your phone’s keyboard. Send text as you type or review a draft first.
+• Move the pointer, drag, scroll and use the number pad. Add shortcuts for the keys you use most.
+• Switch controller layouts and choose how games receive button presses.
+• Control volume, playback and slides.
+• Choose themes, adjust vibration and preview key sounds. Key sounds use media volume, including in silent mode.
 
-No installing server apps or background clients, just pair, connect and it works.
+To get started, turn on Bluetooth, allow nearby device access and choose your device. If it isn’t listed, open Bluetooth settings on the other device and try scanning again.
 
-Features:
-* Keyboard mode with real mechanical typing sounds (12 built-in switches, custom Mechvibes pack import, Fn media shortcuts, and international layouts).
-* Trackpad mode with smooth cursor control, natural two-finger scrolling, tap-and-drag, and an LED numpad overlay.
-* Gamepad mode with dual analog sticks, Xbox/PS5 button styles, stick inversion, and Native/Web/Android controller profiles.
-* Multimedia remote mode for media playback and slideshow presentations, with optional phone volume rocker control.
-* Stays connected in the background and with the screen locked while in use.
-* Material You dynamic themes, custom color palettes, adjustable haptic feedback, and auto-reconnect on launch.
+Bluke requires an Android device with Bluetooth HID Device support and a receiver that accepts Bluetooth input. Support depends on the phone, operating system and game. Match your keyboard layout to the receiving device. Some characters may be unavailable.
 
-Bluke is 100% offline, everything stays local, no tracking, and it is fully open source. Source code can be accessed at: https://github.com/arnav-kr/Bluke
+Experimental controls are off by default. Turn them on in Settings to try forwarding a physical keyboard, mouse or controller, an alternate Bluetooth connection and custom controller layouts. Wireless input can stutter. Check the destination before forwarding and stop before entering sensitive information.
+
+Bluke is open source, works offline and has no ads or analytics.
+https://github.com/arnav-kr/Bluke

@@ -77,12 +77,13 @@ internal class HidConnectionCoordinator(
         return facade.busyAddresses().isEmpty()
     }
 
-    suspend fun connect(address: String, requireFreshConnection: Boolean = false, allowHostSwitch: Boolean = true, onAttempt: (Int) -> Unit = {}): ConnectionResult = transactionMutex.withLock {
+    suspend fun connect(address: String, requireFreshConnection: Boolean = false, allowHostSwitch: Boolean = true, singleAttempt: Boolean = false, onAttempt: (Int) -> Unit = {}): ConnectionResult = transactionMutex.withLock {
         // A host can auto-reconnect while registration is being replaced. Mode switches
         // require a new physical connect command after the new registration is confirmed.
         if (requireFreshConnection && !disconnectAllLocked()) return@withLock ConnectionResult.DISCONNECT_TIMED_OUT
         var result = ConnectionResult.COMMAND_REJECTED
-        for (attempt in 1..maxAttempts) {
+        val attempts = if (singleAttempt) 1 else maxAttempts
+        for (attempt in 1..attempts) {
             if (facade.state(address) == HostLinkState.CONNECTED &&
                 facade.busyAddresses().none { it != address }) return@withLock ConnectionResult.CONNECTED
             onAttempt(attempt)
@@ -131,7 +132,7 @@ internal class HidConnectionCoordinator(
             } else {
                 result = ConnectionResult.COMMAND_REJECTED
             }
-            if (attempt < maxAttempts) delay(retryDelayMillis * attempt)
+            if (attempt < attempts) delay(retryDelayMillis * attempt)
         }
         result
     }

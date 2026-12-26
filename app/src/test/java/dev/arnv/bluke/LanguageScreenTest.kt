@@ -36,6 +36,6 @@ class LanguageScreenTest {
         }
         compose.onNodeWithText("繁體中文").assertExists()
         compose.onNodeWithText("English").assertExists()
-        compose.onRoot().captureRoboImage("build/review/language-traditional.png")
+        compose.onRoot().captureRoboImage("src/test/screenshots/language-traditional.png")
     }
 }

@@ -4,6 +4,23 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class KeyboardCharacterLayoutsTest {
+    @Test fun macIdentificationUsesPhysicalKeysRegardlessOfLegends() {
+        for (layout in KeyboardCharacterLayout.entries) {
+            val ansi = KeyboardLayouts.getLayout(KeyboardGeometry.COMPACT_75, layout)
+            val iso = KeyboardLayouts.isoRows(ansi, layout)
+            for (rows in listOf(ansi, iso)) {
+                val row = rows.single { keys -> keys.any { it.keyCode == KeyboardLayouts.MOD_LSHIFT } }
+                    .sortedBy { it.x }.map { it.keyCode }
+                assertEquals(1, row.count { it == KeyboardLayouts.MOD_RSHIFT })
+                assertEquals(1, row.count { it == KeyboardLayouts.MOD_LSHIFT })
+                assertEquals("225:1", rows.flatten().single { it.keyCode == KeyboardLayouts.MOD_RSHIFT }.styleId)
+                val left = row[row.indexOf(KeyboardLayouts.MOD_LSHIFT) + 1]
+                assertEquals(if (rows === iso) KeyboardLayouts.KEY_NONUS_BACKSLASH else KeyboardLayouts.KEY_Z, left)
+                assertEquals(KeyboardLayouts.KEY_SLASH, row[row.indexOf(KeyboardLayouts.MOD_RSHIFT) - 1])
+            }
+        }
+    }
+
     @Test
     fun azertyChangesLegendsWithoutChangingPhysicalHidUsages() {
         val keys = KeyboardLayouts.getLayout(
@@ -75,12 +92,19 @@ class KeyboardCharacterLayoutsTest {
             }
             val iso = converted.flatten()
             assertEquals(rows.flatten().size + 1, iso.size)
-            assertEquals(2f, iso.single { it.keyCode == KeyboardLayouts.KEY_ENTER }.heightRatio)
+            val enter = iso.single { it.keyCode == KeyboardLayouts.KEY_ENTER }
+            assertEquals(2f, enter.heightRatio)
+            if (geometry == KeyboardGeometry.COMPACT_75) {
+                assertEquals(.25f, enter.lowerInset)
+                assertEquals(enter.x, enter.leftAt(enter.y + .5f))
+                assertEquals(enter.x + .25f, enter.leftAt(enter.y + 1.5f))
+            }
             assertEquals(1, iso.count { it.keyCode == 0x64 })
             assertEquals(1, iso.count { it.keyCode == 0x32 })
             assertEquals(rows.flatten().filter { it.keyCode in 4..29 }, iso.filter { it.keyCode in 4..29 })
             for (key in iso) for (other in iso) if (key !== other) {
-                check(key.x >= other.x + other.widthRatio || other.x >= key.x + key.widthRatio ||
+                val row = maxOf(key.y, other.y)
+                check(key.leftAt(row) >= other.x + other.widthRatio || other.leftAt(row) >= key.x + key.widthRatio ||
                     key.y >= other.y + other.heightRatio || other.y >= key.y + key.heightRatio)
             }
         }
@@ -114,6 +138,22 @@ class KeyboardCharacterLayoutsTest {
     }
 
     @Test
+    fun internationalLegendsRetainHidPositions() {
+        for ((layout, usage, expected) in listOf(
+            Triple(KeyboardCharacterLayout.INSCRIPT, KeyboardLayouts.KEY_K, "क"),
+            Triple(KeyboardCharacterLayout.PORTUGUESE, KeyboardLayouts.KEY_SEMICOLON, "Ç"),
+            Triple(KeyboardCharacterLayout.JAPANESE, KeyboardLayouts.KEY_LBRACKET, "@"),
+            Triple(KeyboardCharacterLayout.ITALIAN, KeyboardLayouts.KEY_LBRACKET, "è"),
+            Triple(KeyboardCharacterLayout.SPANISH, KeyboardLayouts.KEY_SEMICOLON, "Ñ"),
+        )) {
+            val key = KeyboardLayouts.getLayout(KeyboardLayoutType.OBLIVION_75, layout)
+                .flatten().single { it.physicalKeyCode == usage }
+            assertEquals(expected, key.legend)
+            assertEquals(usage, key.keyCode)
+        }
+    }
+
+    @Test
     fun nextCyclesThroughEveryTypingLayout() {
         assertEquals(
             KeyboardCharacterLayout.FRENCH_AZERTY,
@@ -121,7 +161,7 @@ class KeyboardCharacterLayoutsTest {
         )
         assertEquals(
             KeyboardCharacterLayout.US_QWERTY,
-            KeyboardCharacterLayout.RUSSIAN_JCUKEN.next(),
+            KeyboardCharacterLayout.entries.last().next(),
         )
     }
 }

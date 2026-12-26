@@ -67,20 +67,20 @@ private fun <T> List<T>.move(index: Int, direction: Int): List<T> =
 
 internal data class KeySlot(val row: Int, val index: Int)
 
-internal fun removeShortcut(rows: List<List<String>>, from: KeySlot): List<List<String>> {
+internal fun removeShortcut(rows: List<List<String>>, from: KeySlot, fixed: Boolean = false): List<List<String>> {
     val row = rows.getOrNull(from.row) ?: return rows
     val key = row.getOrNull(from.index) ?: return rows
     if (key == ImeKeyBar.GAP) return rows
     val replacement = row.flatMapIndexed { i, value ->
         if (i == from.index) List(ImeKeyBar.span(value)) { ImeKeyBar.GAP } else listOf(value)
     }
-    if (replacement.all { it == ImeKeyBar.GAP }) {
+    if (!fixed && replacement.all { it == ImeKeyBar.GAP }) {
         return if (rows.size == 1) rows else rows.filterIndexed { i, _ -> i != from.row }
     }
     return rows.mapIndexed { i, old -> if (i == from.row) replacement else old }
 }
 
-internal fun moveShortcut(rows: List<List<String>>, from: KeySlot, to: KeySlot): List<List<String>> {
+internal fun moveShortcut(rows: List<List<String>>, from: KeySlot, to: KeySlot, fixed: Boolean = false): List<List<String>> {
     val source = rows.getOrNull(from.row) ?: return rows
     val target = rows.getOrNull(to.row) ?: return rows
     val key = source.getOrNull(from.index) ?: return rows
@@ -104,15 +104,16 @@ internal fun moveShortcut(rows: List<List<String>>, from: KeySlot, to: KeySlot):
         result[to.row] = place(target, to.index, key)
         result[from.row] = place(result[from.row], from.index, other)
     }
+    if (fixed) return result
     return result.filter { row -> row.any { it != ImeKeyBar.GAP } }
 }
 
 @Composable
-private fun VacantSlot(modifier: Modifier, label: String, selected: Boolean, onClick: () -> Unit) {
+private fun VacantSlot(modifier: Modifier, label: String, selected: Boolean, pad: Boolean = false, onClick: () -> Unit) {
     val color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
-    Box(modifier.height(48.dp).semantics { contentDescription = label }
+    Box(modifier.then(if (pad) Modifier else Modifier.height(48.dp)).semantics { contentDescription = label }
         .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)) {
-        androidx.compose.foundation.Canvas(Modifier.matchParentSize().padding(5.dp)) {
+        androidx.compose.foundation.Canvas(Modifier.matchParentSize().padding(if (pad) 1.dp else 5.dp)) {
             drawRoundRect(color, cornerRadius = CornerRadius(10.dp.toPx()),
                 style = Stroke(if (selected) 2.dp.toPx() else 1.5.dp.toPx(),
                     pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx()))))
@@ -127,7 +128,9 @@ private fun EditableRail(
     selectedKey: Int,
     select: (Int, Int) -> Unit,
     onMove: (List<List<String>>) -> Unit,
+    padLayout: TrackpadButtonMode?,
 ) {
+    val pad = padLayout != null
     val keys = remember(rows) { ImeKeyBar.resolve(rows) }
     val bounds = remember(rows) { mutableMapOf<KeySlot, Rect>() }
     val scroll = rememberScrollState()
@@ -187,8 +190,8 @@ private fun EditableRail(
                         pointer = change.position
                         change.consume()
                         if (!change.pressed) {
-                            if (outside()) onMove(removeShortcut(rows, start))
-                            else target()?.let { onMove(moveShortcut(rows, start, it)) }
+                            if (outside()) onMove(removeShortcut(rows, start, pad))
+                            else target()?.let { onMove(moveShortcut(rows, start, it, pad)) }
                             break
                         }
                     }
@@ -197,7 +200,58 @@ private fun EditableRail(
                 }
             }
         }) {
-        ShortcutGrid(rows.maxOf(ImeKeyBar::columns), Modifier.fillMaxWidth().drawWithContent {
+        if (pad) {
+            CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
+                val bottom = 48.dp
+                // Round each slot and gap independently, just as PadColumn measures them.
+                val gridHeight = with(LocalDensity.current) {
+                    (bottom.roundToPx() * PadSlots.count + GroupGap.roundToPx() * (PadSlots.count - 1)).toDp()
+                }
+                Row(Modifier.fillMaxWidth().padding(PadInset).height(gridHeight), horizontalArrangement = Arrangement.spacedBy(GroupGap)) {
+                    keys.forEachIndexed { side, column ->
+                        PadColumn(bottom, width = bottom) {
+                            column.forEachIndexed { index, def ->
+                                val position = KeySlot(side, index)
+                                val selected = position == over || (side == selectedRow && index == selectedKey)
+                                val edge = stringResource(if (side == 0) R.string.ui_left else R.string.ui_right)
+                                val slot = stringResource(R.string.pad_slot, edge, index + 1)
+                                val cell = Modifier.fillMaxSize().onGloballyPositioned { bounds[position] = it.boundsInRoot() }
+                                if (def.action == ImeKeyBar.Action.Empty) {
+                                    VacantSlot(cell.testTag("gap_${side}_$index"), slot, selected, pad = true) { select(side, index) }
+                                } else {
+                                    val name = def.pickerName()
+                                    Surface({ select(side, index) }, modifier = cell.testTag("side_${side}_$index").semantics {
+                                        contentDescription = "$slot · $name"
+                                        customActions = listOf(CustomAccessibilityAction(remove) {
+                                            onMove(removeShortcut(rows, position, true)); true
+                                        })
+                                    }, shape = padSlotShape(side, index, rows[side]),
+                                        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest) {
+                                        Box(contentAlignment = Alignment.Center) { PadLegend(def, LocalContentColor.current) }
+                                    }
+                                }
+                            }
+                        }
+                        if (side == 0) Column(Modifier.weight(1f).fillMaxHeight()) {
+                            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                Icon(Icons.Default.TouchApp, null, Modifier.size(30.dp), MaterialTheme.colorScheme.outline)
+                            }
+                            val buttons = padLayout?.buttonMasks.orEmpty()
+                            if (buttons.isNotEmpty()) {
+                                Row(Modifier.height(bottom).testTag("pad_preview_buttons"),
+                                    horizontalArrangement = Arrangement.spacedBy(GroupGap)) {
+                                    buttons.forEach { mask ->
+                                        Surface(Modifier.weight(1f).fillMaxHeight().testTag("preview_mouse_$mask"),
+                                            shape = androidx.compose.foundation.shape.RoundedCornerShape(PadSeam),
+                                            color = MaterialTheme.colorScheme.surfaceContainerHighest) {}
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } else ShortcutGrid(rows.maxOf(ImeKeyBar::columns), Modifier.fillMaxWidth().drawWithContent {
             drawContent()
             if (scroll.maxValue > 0 && scroll.maxValue < Int.MAX_VALUE) {
                 val height = size.height * size.height / (size.height + scroll.maxValue)
@@ -263,11 +317,14 @@ private fun EditableRail(
 fun ShortcutScreen(
     initialRows: List<List<String>>,
     onDismiss: () -> Unit,
+    padLayout: TrackpadButtonMode? = null,
     onSave: (List<List<String>>) -> Unit,
 ) {
-    val original = remember(initialRows) { ImeKeyBar.serialize(ImeKeyBar.grid(initialRows)) }
+    val pad = padLayout != null
+    val original = remember(initialRows) { ImeKeyBar.serialize(if (pad) initialRows else ImeKeyBar.grid(initialRows)) }
     var staged by rememberSaveable { mutableStateOf(original) }
-    val rows = remember(staged) { ImeKeyBar.deserialize(staged) }
+    val rows = remember(staged) { if (pad) PadSlots.decode(staged) else ImeKeyBar.deserialize(staged) }
+    val defaults = if (pad) PadSlots.defaults else ImeKeyBar.DEFAULT_ROWS
     val capacity = ImeKeyBar.columns(rows.first())
     // Subcompositions can still draw the previous frame while the picker closes.
     // Capture the selection once, alongside its rows, so a frame never mixes two revisions.
@@ -316,7 +373,7 @@ fun ShortcutScreen(
     val scroll = rememberScrollState()
     LaunchedEffect(managing, adding, replacing, row, slot) { scroll.scrollTo(0) }
     Scaffold(topBar = {
-        TopAppBar(title = { Text(stringResource(if (managing) R.string.manage_rows else R.string.ui_extra_keys)) },
+        TopAppBar(title = { Text(stringResource(if (pad) R.string.pad_keys else if (managing) R.string.manage_rows else R.string.ui_extra_keys)) },
             actions = {
                 if (!adding && !replacing && undo != null) IconButton(onClick = {
                     undo?.let { staged = it }
@@ -330,9 +387,9 @@ fun ShortcutScreen(
     }, bottomBar = {
         if (!adding && !replacing && !managing) BottomAppBar {
             TextButton(
-                enabled = rows != ImeKeyBar.DEFAULT_ROWS,
+                enabled = rows != defaults,
                 onClick = {
-                    stage(ImeKeyBar.DEFAULT_ROWS)
+                    stage(defaults)
                     clearSelection()
                 }, modifier = Modifier.testTag("reset_key_rows_btn")
             ) {
@@ -345,17 +402,17 @@ fun ShortcutScreen(
         }
     }) { padding ->
         BoxWithConstraints(Modifier.fillMaxSize().padding(padding).imePadding(), contentAlignment = Alignment.TopCenter) {
-            val limit = maxHeight * 0.48f
+            val limit = if (pad) 320.dp else maxHeight * 0.48f
             val small = maxHeight < 360.dp
             val preview: @Composable () -> Unit = {
                 Surface(Modifier.fillMaxWidth().padding(horizontal = if (small) 0.dp else 12.dp, vertical = 12.dp)
                     .heightIn(max = limit).testTag("shortcut_preview"), color = MaterialTheme.colorScheme.surfaceContainer,
                     shape = MaterialTheme.shapes.large) {
-                    EditableRail(rows, row, slot, ::select, ::stage)
+                    EditableRail(rows, row, slot, ::select, ::stage, padLayout)
                 }
             }
             Column(Modifier.widthIn(max = 720.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                if (!small && !managing) preview()
+                if (!small && !managing && (!pad || (!adding && !replacing))) preview()
                 Column(Modifier.fillMaxWidth().verticalScroll(scroll).padding(horizontal = 16.dp, vertical = 4.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)) editor@{
                     if (small && !adding && !replacing && !managing) preview()
@@ -410,11 +467,16 @@ fun ShortcutScreen(
                         return@editor
                     }
                     if (adding || replacing) {
-                        val label = if (selectedId != null) stringResource(R.string.keys_replace,
+                        val label = if (pad) stringResource(R.string.pad_slot, stringResource(if (row == 0) R.string.ui_left else R.string.ui_right), slot + 1)
+                            else if (selectedId != null) stringResource(R.string.keys_replace,
                             ImeKeyBar.byId(selectedId)?.pickerName().orEmpty()) else if (row == rows.size) stringResource(R.string.keys_add) else stringResource(R.string.add_to_row, row + 1)
                         if (!small || query.isBlank()) Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                            if (replacing) {
+                            if (replacing && pad) {
+                                IconButton(onClick = { stage(removeShortcut(rows, KeySlot(row, slot), true)); clearSelection() }) {
+                                    Icon(Icons.Default.Delete, stringResource(R.string.keys_remove))
+                                }
+                            } else if (replacing) {
                                 IconButton(enabled = slot > 0, onClick = { update(current.move(slot, -1)); setSelection(row to (slot - 1)) }) {
                                     Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.keys_prev))
                                 }
@@ -425,7 +487,7 @@ fun ShortcutScreen(
                             }
                             TextButton(onClick = ::back) { Text(stringResource(R.string.keys_done)) }
                         }
-                        if (replacing && query.isBlank()) {
+                        if (!pad && replacing && query.isBlank()) {
                             val width = ImeKeyBar.span(current[slot])
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 val wider = ImeKeyBar.resize(current, slot, 1)
@@ -453,12 +515,15 @@ fun ShortcutScreen(
                             label = { Text(stringResource(R.string.keys_search)) }, leadingIcon = { Icon(Icons.Default.Search, null) })
                         val filter = query.trim()
                         val matches = ImeKeyBar.CATALOG.filter { def ->
-                            (replacing || current.none { ImeKeyBar.id(it) == def.id }) &&
+                            (!pad || PadSlots.supports(def)) && (replacing || current.none { ImeKeyBar.id(it) == def.id }) &&
                                 (filter.isEmpty() || def.pickerName().contains(filter, true) ||
                                     def.label.contains(filter, true) || def.id.contains(filter, true))
                         }
                         if (matches.isEmpty()) Text(stringResource(R.string.keys_empty))
-                        for ((category, options) in matches.groupBy { it.category }.entries.sortedBy { it.key == "Symbols" }) {
+                        for ((category, options) in matches.groupBy { it.category }.entries.sortedBy {
+                            if (pad) when (it.key) { "Modifiers" -> 0; "Function" -> 1; "Shortcuts" -> 2; else -> 3 }
+                            else if (it.key == "Symbols") 1 else 0
+                        }) {
                             val section = when (category) {
                                     "Modifiers" -> stringResource(R.string.keys_modifiers)
                                     "Navigation" -> stringResource(R.string.keys_navigation)
@@ -501,6 +566,9 @@ fun ShortcutScreen(
                                 }
                             }
                         }
+                    } else if (pad) {
+                        Text(stringResource(R.string.pad_keys_hint), style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
                     } else {
                         Text(stringResource(R.string.keys_hint), style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)

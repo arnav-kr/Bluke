@@ -1,5 +1,7 @@
 package dev.arnv.bluke
 
+import dev.arnv.bluke.ui.PairingHint
+
 import dev.arnv.bluke.ui.MenuChevron
 import kotlinx.coroutines.launch
 
@@ -64,7 +66,7 @@ class HelpActivity : BlukeActivity() {
                 onPauseOrDispose {}
             }
             MyApplicationTheme {
-                HelpContent(state, access, onBack = { finish() }, origin = intent.getStringExtra("guide"),
+                HelpContent(state, access, pairingHistory = manager.pairingHistory, onBack = { finish() }, origin = intent.getStringExtra("guide"),
                     checkLink = {
                         access = hasBluetoothPermissions()
                         manager.checkCurrentLink()
@@ -108,6 +110,8 @@ private val topics = listOf(
     R.string.ui_controller_and_browser_games to listOf(
         R.string.ui_choose_native_for_windows_linux_games_android_for_android_games_or_web_w,
         R.string.ui_tap_the_controller_mode_button_to_cycle_native_android_web_hold_it_to_op,
+        R.string.help_gamepad_delay,
+        R.string.pad_compact_help,
         R.string.help_mixed_gamepad,
         R.string.help_stick_click,
         R.string.ui_for_steam_enable_the_controller_in_steam_input_and_verify_it_in_steam_s_,
@@ -116,7 +120,7 @@ private val topics = listOf(
         R.string.ui_support_depends_on_the_phone_firmware_exposing_android_s_bluetooth_hid_d,
         R.string.ui_apple_hosts_may_pair_but_can_restrict_composite_keyboard_pointer_or_game,
         R.string.ui_host_audio_routing_prevention_is_a_best_effort_workaround_for_linux_and_,
-        R.string.ui_if_android_repeatedly_rejects_hid_registration_use_retry_once_the_incomp),
+        R.string.remote_busy),
     R.string.ui_phone_keyboard to listOf(R.string.assist_live, R.string.assist_voice, R.string.assist_key_mode, R.string.assist_layout)
 )
 
@@ -188,20 +192,39 @@ fun StepSection(icon: ImageVector, title: String, steps: List<String>, isWarning
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
-internal fun HelpContent(state: HomeUiState, access: Boolean, onBack: () -> Unit, origin: String? = null, checkLink: (suspend () -> LinkCheck)? = null, act: (Fix) -> Unit) {
+internal fun HelpContent(state: HomeUiState, access: Boolean, onBack: () -> Unit, origin: String? = null, checkLink: (suspend () -> LinkCheck)? = null, pairingHistory: dev.arnv.bluke.bluetooth.PairingHistory? = null, act: (Fix) -> Unit) {
     var host by rememberSaveable { mutableStateOf(HostSystem.OTHER) }
     var picking by rememberSaveable { mutableStateOf(false) }
-    val initialTopic = when (origin) {
-        ConnectionGuide.REJECTED.name -> R.string.ui_pairing_was_refused
-        ConnectionGuide.DROPPED.name, ConnectionGuide.WAITING.name -> R.string.ui_connect_a_new_host
-        ConnectionGuide.SERVICE.name, ConnectionGuide.STARTING.name -> R.string.ui_platform_limitations
+    val initialHint = PairingHint.entries.firstOrNull { it.name == origin }
+    val helpContext = androidx.compose.ui.platform.LocalContext.current
+    val searchHint by produceState(initialHint, initialHint, access) {
+        if (access && initialHint == PairingHint.VISIBLE) {
+            val adapter = helpContext.getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter
+            while (dev.arnv.bluke.ui.isPhoneVisible(adapter)) kotlinx.coroutines.delay(1000)
+            value = PairingHint.EXPIRED
+        }
+    }
+    val session = state.session()
+    val receiver = session.target ?: session.failedHost
+    val savedReceiver = receiver != null && !session.awaitingBond &&
+        state.bondedDevices.any { it.address == receiver }
+    val reconnect = savedReceiver && (session.busy || session.phase == SessionPhase.FAILED)
+    val initialTopic = when {
+        session.phase == SessionPhase.FAILED && session.recovery in
+            listOf(LinkRecovery.REPEATED, LinkRecovery.REPORTS_CHANGED) -> R.string.ui_repair_a_stale_pairing
+        reconnect -> R.string.ui_reconnect
+        session.awaitingBond -> R.string.ui_connect_a_new_host
+        session.phase == SessionPhase.RECOVER && origin == ConnectionGuide.SERVICE.name -> R.string.ui_platform_limitations
         else -> 0
     }
-    var expanded by rememberSaveable { mutableIntStateOf(initialTopic) }
-    val session = state.session()
-    val plan = diagnose(state.bluetoothState, session, access, host)
+    var expanded by rememberSaveable(initialTopic, receiver) { mutableIntStateOf(initialTopic) }
+    val address = session.host ?: session.target ?: session.failedHost
+    val fresh = address != null && pairingHistory?.recentlyPaired(address) == true
+    val plan = diagnose(state.bluetoothState, session, access, host, fresh, pairingHistory?.apple == true,
+        address != null && pairingHistory?.profileChanged(address) == true, searchHint,
+        address != null && pairingHistory?.layoutChanged(address) == true)
     val progress = rememberSaveable { mutableStateOf<Map<String, Int>>(emptyMap()) }
-    val key = "${host.name}:${plan.message}"
+    val key = "${session.awaitingBond}:${host.name}:${plan.message}:${session.failure}:${session.recovery}:${address?.hashCode()}:$fresh"
     val index = (progress.value[key] ?: 0).coerceIn(plan.steps.indices)
     fun advance(next: Int) { progress.value = HashMap(progress.value).apply { put(key, next.coerceIn(plan.steps.indices)) } }
     val connected = session.inputEnabled && access
@@ -210,7 +233,7 @@ internal fun HelpContent(state: HomeUiState, access: Boolean, onBack: () -> Unit
     if (picking) {
         ChoiceScreen(stringResource(R.string.assist_other), stringResource(R.string.assist_pick),
             HostSystem.entries.map { it.label.ifEmpty { stringResource(R.string.assist_other) } }, host.ordinal,
-            { host = HostSystem.entries[it]; picking = false }, { picking = false })
+            { host = HostSystem.entries[it] }, { picking = false })
         return
     }
     Scaffold(topBar = {
@@ -253,6 +276,12 @@ internal fun HelpContent(state: HomeUiState, access: Boolean, onBack: () -> Unit
                             Spacer(Modifier.width(8.dp))
                             Text(host.label.ifEmpty { stringResource(R.string.assist_pick) })
                             MenuChevron(picking)
+                        }
+                    }
+                    if (plan.steps[index] == R.string.apple_try) {
+                        val context = androidx.compose.ui.platform.LocalContext.current
+                        TextButton(onClick = { context.startActivity(android.content.Intent(context, BehaviorActivity::class.java)) }) {
+                            Text(stringResource(R.string.ui_behavior))
                         }
                     }
                     Text(stringResource(plan.steps[index]), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
@@ -312,7 +341,7 @@ internal fun HelpContent(state: HomeUiState, access: Boolean, onBack: () -> Unit
                             }
                         }
                     }
-                    if (checkLink != null) androidx.compose.runtime.key(state.bluetoothState, state.connectedDevice, state.registered, session.phase, access) {
+                    if (checkLink != null) androidx.compose.runtime.key(state.bluetoothState, state.connectedDevice, state.registered, session.phase, session.failure, receiver, session.awaitingBond, session.recovery, access) {
                         val scope = rememberCoroutineScope()
                         var running by remember { mutableStateOf(false) }
                         var result by remember { mutableStateOf<LinkCheck?>(null) }
@@ -334,9 +363,9 @@ internal fun HelpContent(state: HomeUiState, access: Boolean, onBack: () -> Unit
                                 LinkCheck.ACCESS -> R.string.assist_permission
                                 LinkCheck.OFF -> R.string.assist_off
                                 LinkCheck.UNSUPPORTED -> R.string.assist_unavailable
-                                LinkCheck.SERVICE -> R.string.ui_start_detail
-                                LinkCheck.PAIR -> host.tip
-                                LinkCheck.WAIT -> R.string.ui_waiting_pair_detail
+                                LinkCheck.SERVICE -> if (plan.action == Fix.RESTART) plan.steps.first() else R.string.ui_start_detail
+                                LinkCheck.PAIR -> if (receiver != null || session.recovery != null) plan.steps.first() else host.tip
+                                LinkCheck.WAIT -> session.waitDetail
                                 LinkCheck.DISCONNECTED -> R.string.ui_connection_lost
                                 LinkCheck.READY -> R.string.assist_focus
                                 LinkCheck.UNKNOWN -> R.string.ui_check_detail
@@ -349,9 +378,16 @@ internal fun HelpContent(state: HomeUiState, access: Boolean, onBack: () -> Unit
             Text(stringResource(R.string.assist_topics), style = MaterialTheme.typography.titleSmall,
                 color = palette.primary, modifier = Modifier.padding(start = 16.dp, top = 8.dp))
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                topics.sortedByDescending { it.first == initialTopic }.forEach { (title, steps) ->
+                val relevant = if (reconnect) listOf(R.string.ui_reconnect to listOfNotNull(
+                    R.string.relay_reconnect.takeIf { session.recovery == LinkRecovery.AFTER_RELAY },
+                    R.string.ble_phone_retry.takeIf { session.recovery == LinkRecovery.AFTER_RELAY },
+                    R.string.assist_existing, R.string.ui_link_dropped, R.string.assist_restore.takeIf { session.phase == SessionPhase.FAILED },
+                    R.string.assist_repair.takeIf { session.phase == SessionPhase.FAILED }
+                )) + topics else topics
+                relevant.sortedByDescending { it.first == initialTopic }.forEach { (title, steps) ->
                     val open = expanded == title
                     val icon = when (title) {
+                        R.string.ui_reconnect -> Icons.Default.BluetoothConnected
                         R.string.ui_connect_a_new_host -> Icons.Default.AddLink
                         R.string.ui_repair_a_stale_pairing -> Icons.Default.Sync
                         R.string.ui_pairing_was_refused -> Icons.Default.LinkOff
@@ -363,7 +399,9 @@ internal fun HelpContent(state: HomeUiState, access: Boolean, onBack: () -> Unit
                         steps.forEachIndexed { i, step ->
                             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 Text((i + 1).toString(), color = palette.primary, style = MaterialTheme.typography.labelLarge)
-                                Text(stringResource(step), style = MaterialTheme.typography.bodyMedium)
+                                if (step == R.string.help_mixed_gamepad || step == R.string.help_stick_click)
+                                    dev.arnv.bluke.ui.GamepadHint(step)
+                                else Text(stringResource(step), style = MaterialTheme.typography.bodyMedium)
                             }
                         }
                     }

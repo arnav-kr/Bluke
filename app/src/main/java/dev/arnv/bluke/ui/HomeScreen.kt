@@ -7,10 +7,12 @@ import android.content.Intent
 import android.bluetooth.BluetoothAdapter
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.BackHandler
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.activity.compose.rememberLauncherForActivityResult
 import android.content.pm.ActivityInfo
 import android.os.Build
 import dev.arnv.bluke.bluetooth.SessionPhase
+import dev.arnv.bluke.bluetooth.SessionSnapshot
 import android.view.View
 import androidx.compose.animation.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -30,6 +32,8 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.lifecycle.Lifecycle
+import dev.arnv.bluke.experimentsEnabled
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -44,7 +48,10 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import android.content.Context
@@ -62,9 +69,6 @@ import androidx.core.net.toUri
 import dev.arnv.bluke.bluetooth.BluetoothKeyboardManager
 import dev.arnv.bluke.bluetooth.BluetoothState
 import dev.arnv.bluke.bluetooth.ConsumerControl
-import dev.arnv.bluke.bluetooth.CURRENT_HID_DESCRIPTOR_REVISION
-import dev.arnv.bluke.bluetooth.HID_DESCRIPTOR_REVISION_PREFERENCE
-import dev.arnv.bluke.bluetooth.requiresHidDescriptorRefresh
 import dev.arnv.bluke.sound.KeyboardSoundSynthesizer
 import dev.arnv.bluke.sound.SwitchType
 import dev.arnv.bluke.sound.soundCycleSelection
@@ -83,11 +87,19 @@ import kotlinx.coroutines.sync.withLock
 @Composable
 fun HomeScreen(
     btManager: BluetoothKeyboardManager,
-    soundSynth: KeyboardSoundSynthesizer
+    soundSynth: KeyboardSoundSynthesizer,
+    openKeyboard: Boolean = false,
+    consumeKeyboardRequest: () -> Unit = {},
+    pickingHost: Boolean = false,
+    previousHost: String? = null,
+    returnToDashboard: () -> Unit = {},
+    switchConnection: ((Boolean) -> Unit)? = null,
+    recoverConnection: ((String) -> Unit)? = null,
 ) {
     val uiResources = androidx.compose.ui.platform.LocalResources.current
     val context = LocalContext.current
     val btLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {}
+    val layoutNotice = rememberReadNotice(R.string.ui_layout)
     val homeViewModel: HomeViewModel = viewModel(factory = HomeViewModel.factory(btManager))
     val homeUiState by homeViewModel.uiState.collectAsStateWithLifecycle()
     
@@ -115,10 +127,31 @@ fun HomeScreen(
         )
     }
     val phoneDraft = remember { PhoneDraft() }
+    var fromTile by rememberSaveable { mutableStateOf(false) }
     var isKeyboardActive by rememberSaveable { mutableStateOf(false) }
-    BackHandler(enabled = isKeyboardActive) {
-        isKeyboardActive = false
+    val ble = btManager.relay
+    var changeTransport by remember { mutableStateOf(false) }
+    if (changeTransport && switchConnection != null) {
+        AlertDialog(onDismissRequest = { changeTransport = false },
+            title = { if (ble == null) dev.arnv.bluke.RelayTitle() else Text(stringResource(R.string.pass_ble)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(stringResource(if (ble == null) R.string.pass_ble_confirm else R.string.ble_exit))
+                    Text(if (ble == null) "Bluetooth LE" else "Bluetooth Classic",
+                        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            },
+            confirmButton = { TextButton({
+                changeTransport = false
+                switchConnection(ble == null)
+            }) { Text(stringResource(R.string.ui_continue)) } },
+            dismissButton = { TextButton({ changeTransport = false }) { Text(stringResource(R.string.ui_cancel)) } })
     }
+    fun closeControls() { isKeyboardActive = false }
+    BackHandler(enabled = isKeyboardActive) {
+        closeControls()
+    }
+    var experiments by remember { mutableStateOf(sharedPrefs.experimentsEnabled()) }
     var hideUnknownDevices by remember { mutableStateOf(sharedPrefs.getBoolean("hide_unknown", false)) }
     var hideUnsupportedDevices by remember { mutableStateOf(sharedPrefs.getBoolean("hide_unsupported", true)) }
     var showMacAddress by remember { mutableStateOf(sharedPrefs.getBoolean("show_mac", false)) }
@@ -129,7 +162,7 @@ fun HomeScreen(
     var isHapticsEnabled by remember { mutableStateOf(sharedPrefs.getBoolean("haptics_enabled", true)) }
     var keySensitivity by remember { mutableFloatStateOf(sharedPrefs.getFloat("key_sensitivity", 6f)) }
     var modifierMode by remember { mutableStateOf(ModifierMode.read(sharedPrefs)) }
-    var localShortcut by remember { mutableStateOf(sharedPrefs.getInt("space_mode", 0) == 0) }
+    var localShortcut by remember { mutableStateOf(sharedPrefs.getInt("space_mode", 1) == 0) }
     var lockSyncMode by remember { mutableStateOf(sharedPrefs.getString("lock_sync_mode", "host") ?: "host") }
     var launchMode by rememberSaveable {
         val enabledModes = sharedPrefs.enabledInputModes().map(InputMode::id)
@@ -138,7 +171,9 @@ fun HomeScreen(
     }
 
     // Sound synth switch state
-    var currentSwitch by remember { mutableStateOf(soundSynth.getCurrentSwitch()) }
+    var touchpadKey by remember { mutableStateOf(sharedPrefs.getBoolean(TOUCHPAD_KEY, false)) }
+    var soundPage by remember { mutableStateOf<CyclePage?>(null) }
+    var themePage by remember { mutableStateOf<CyclePage?>(null) }
     var currentSoundProfileName by remember { mutableStateOf(soundSynth.getCurrentSoundProfileName()) }
 
     // Mute state
@@ -150,6 +185,7 @@ fun HomeScreen(
     DisposableEffect(lifecycleOwner, sharedPrefs, soundSynth) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
+                experiments = sharedPrefs.experimentsEnabled()
                 sideVolume = SideVolume.read(sharedPrefs)
                 hideUnknownDevices = sharedPrefs.getBoolean("hide_unknown", false)
                 hideUnsupportedDevices = sharedPrefs.getBoolean("hide_unsupported", true)
@@ -157,11 +193,11 @@ fun HomeScreen(
                 val soundEnabled = sharedPrefs.getBoolean("key_sound_enabled", true)
                 isMuted = !soundEnabled
                 soundSynth.setMute(!soundEnabled)
-                currentSwitch = soundSynth.getCurrentSwitch()
+                touchpadKey = sharedPrefs.getBoolean(TOUCHPAD_KEY, false)
                 isHapticsEnabled = sharedPrefs.getBoolean("haptics_enabled", true)
                 keySensitivity = sharedPrefs.getFloat("key_sensitivity", 6f)
                 modifierMode = ModifierMode.read(sharedPrefs)
-                localShortcut = sharedPrefs.getInt("space_mode", 0) == 0
+                localShortcut = sharedPrefs.getInt("space_mode", 1) == 0
                 lockSyncMode = sharedPrefs.getString("lock_sync_mode", "host") ?: "host"
                 characterLayout = KeyboardCharacterLayout.fromPreference(
                     sharedPrefs.getString(KEYBOARD_CHARACTER_LAYOUT_PREFERENCE, null)
@@ -170,12 +206,15 @@ fun HomeScreen(
                     sharedPrefs.getString(KEYBOARD_GEOMETRY_PREFERENCE, null)
                 )
                 updateProfile {
+                    soundPage = null
+                    themePage = null
                     selectedKeyboardTheme = withContext(Dispatchers.IO) { keyboardThemeRepository.selectedTheme() }
                     currentSoundProfileName = withContext(Dispatchers.IO) { soundSynth.getSelectedSoundProfileName() }
                 }
                 val enabledModes = sharedPrefs.enabledInputModes().map(InputMode::id)
                 val savedLaunchMode = sharedPrefs.getInt("launch_mode", 0)
-                launchMode = if (enabledModes.contains(savedLaunchMode)) savedLaunchMode else enabledModes.first()
+                launchMode = if (fromTile && isKeyboardActive) InputMode.KEYBOARD.id
+                    else savedLaunchMode.takeIf(enabledModes::contains) ?: enabledModes.first()
                 devModeRefreshTrigger++
             }
         }
@@ -197,13 +236,75 @@ fun HomeScreen(
         }
         realBtState
     }
-    val session = homeUiState.session(btState)
+    val session = homeUiState.session(btState).let { state ->
+        if (ble != null && state.phase == dev.arnv.bluke.bluetooth.SessionPhase.STARTING &&
+            btState == dev.arnv.bluke.bluetooth.BluetoothState.ReadyDisconnected) {
+            // Discovery can run before the receiver enables input. The report gate stays closed.
+            val error = homeUiState.hidLifecycleState as? dev.arnv.bluke.bluetooth.HidLifecycleState.Error
+            if (error == null) state.copy(phase = dev.arnv.bluke.bluetooth.SessionPhase.READY)
+            else state.copy(phase = dev.arnv.bluke.bluetooth.SessionPhase.FAILED, failure = error.failure,
+                failedHost = error.failedHost, recovery = error.recovery)
+        } else state
+    }
     val pendingConnection = session.busy
-    val canLaunch = session.canOpenControls
+    val outgoingSequence by btManager.outgoingSequence.collectAsStateWithLifecycle(initialValue = null)
+    LaunchedEffect(ble?.attempt, ble?.status) { btManager.refreshRelayDevices() }
+    val cancelAttempt = remember(btManager, homeUiState.connectionTargetAddress, pendingConnection, outgoingSequence, session, ble?.attempt) {
+        homeUiState.connectionTargetAddress?.let(btManager::cancelAction)
+    }
+    val canLaunch = session.canOpenControls && !pickingHost
+    LaunchedEffect(ble?.status) {
+        if (ble != null && ble.status != dev.arnv.bluke.bluetooth.RelayStatus.Ready) closeControls()
+    }
+    if (pickingHost) {
+        LaunchedEffect(session, previousHost) {
+            if (session.shouldReturnToDashboard(previousHost)) returnToDashboard()
+        }
+    }
 
     val bondedDevices = homeUiState.bondedDevices
     val scannedDevices = homeUiState.scannedDevices
-    val isScanning = homeUiState.isScanning
+    val isScanning = homeUiState.scan == dev.arnv.bluke.bluetooth.ScanProgress.SEARCHING
+    val visibility = rememberPhoneVisibility(homeUiState, btManager::stopScanning)
+    val foreground = androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused
+    val failure = homeUiState.hidLifecycleState as? dev.arnv.bluke.bluetooth.HidLifecycleState.Error
+    val blocked = !foreground || isKeyboardActive || changeTransport || pickingHost || isScanning ||
+        visibility.visible || visibility.requesting || pendingConnection || session.inputEnabled
+    val latestRecovery by rememberUpdatedState(recoverConnection)
+    LaunchedEffect(session.inputEnabled, session.host) {
+        if (session.inputEnabled) {
+            kotlinx.coroutines.delay(10_000)
+            (context.applicationContext as? dev.arnv.bluke.BlukeApplication)?.connected(btManager)
+        }
+    }
+    LaunchedEffect(blocked, failure, ble?.attempt, ble?.status, ble?.requestedHost, ble?.looping) {
+        if (blocked || latestRecovery == null) return@LaunchedEffect
+        val receiver = if (ble == null) {
+            if (failure?.failure != dev.arnv.bluke.bluetooth.HidFailure.CONNECTION_REJECTED &&
+                failure?.failure != dev.arnv.bluke.bluetooth.HidFailure.LINK_DROPPED) return@LaunchedEffect
+            val address = failure.failedHost ?: return@LaunchedEffect
+            if (!btManager.pairingHistory.usedRelay(address)) return@LaunchedEffect
+            kotlinx.coroutines.delay(750)
+            address
+        } else {
+            if (ble.status == dev.arnv.bluke.bluetooth.RelayStatus.Failed && !ble.paused &&
+                (ble.issue == dev.arnv.bluke.bluetooth.RelayIssue.UNSUPPORTED ||
+                    ble.issue == dev.arnv.bluke.bluetooth.RelayIssue.SETUP)) {
+                val address = btManager.pairingHistory.lastInputHost() ?: return@LaunchedEffect
+                kotlinx.coroutines.delay(1000)
+                if (!ble.paused && ble.status == dev.arnv.bluke.bluetooth.RelayStatus.Failed)
+                    latestRecovery?.invoke(address)
+                return@LaunchedEffect
+            }
+            if (ble.status != dev.arnv.bluke.bluetooth.RelayStatus.Advertising || ble.looping) return@LaunchedEffect
+            val address = ble.requestedHost ?: return@LaunchedEffect
+            kotlinx.coroutines.delay(18000)
+            if (ble.status != dev.arnv.bluke.bluetooth.RelayStatus.Advertising || address != ble.requestedHost)
+                return@LaunchedEffect
+            address
+        }
+        latestRecovery?.invoke(receiver)
+    }
     
     // Active pressed keys set for visually pressing keycaps
     val activePressedKeys = remember { mutableStateListOf<Int>() }
@@ -216,7 +317,6 @@ fun HomeScreen(
     var showLayoutSwitcher by remember { mutableStateOf(false) }
 
     var showUpdateDialog by rememberSaveable { mutableStateOf(false) }
-    var descriptorRefreshRequired by rememberSaveable { mutableStateOf(false) }
     var showGamepadGuide by rememberSaveable { mutableStateOf(false) }
     var pendingGamepadMode by rememberSaveable { mutableStateOf<Int?>(null) }
 
@@ -282,7 +382,28 @@ fun HomeScreen(
         }
     }
 
+    LaunchedEffect(openKeyboard, canLaunch) {
+        if (openKeyboard && canLaunch) {
+            release()
+            showGamepadGuide = false
+            pendingGamepadMode = null
+            launchMode = InputMode.KEYBOARD.id
+            isKeyboardActive = true
+            fromTile = true
+            consumeKeyboardRequest()
+        }
+    }
+
+    LaunchedEffect(isKeyboardActive) {
+        if (!isKeyboardActive && fromTile) {
+            fromTile = false
+            val modes = sharedPrefs.enabledInputModes().map(InputMode::id)
+            launchMode = sharedPrefs.getInt("launch_mode", 0).takeIf(modes::contains) ?: modes.first()
+        }
+    }
+
     fun switchInputMode(newMode: Int) {
+        fromTile = false
         if (shouldShowGamepadGuide(newMode, sharedPrefs.getBoolean("has_seen_gamepad_guide", false))) {
             pendingGamepadMode = newMode
             showGamepadGuide = true
@@ -304,86 +425,29 @@ fun HomeScreen(
 
     LaunchedEffect(layoutSwitcherRevision) {
         if (layoutSwitcherRevision > 0) {
-            delay(3_000L)
+            delay(950L)
             showLayoutSwitcher = false
         }
     }
 
-    LaunchedEffect(sharedPrefs) {
-        val currentVersionCode = dev.arnv.bluke.BuildConfig.VERSION_CODE
-        val savedVersionCode = sharedPrefs.getInt("last_run_version_code", 0)
-        val hasSeenOnboarding = sharedPrefs.getBoolean("has_seen_onboarding", false)
-        descriptorRefreshRequired = requiresHidDescriptorRefresh(
-            savedRevision = sharedPrefs.getInt(HID_DESCRIPTOR_REVISION_PREFERENCE, 1),
-            isExistingInstallation = savedVersionCode > 0 || hasSeenOnboarding,
-        )
-        
-        // If they have seen onboarding, they are an existing user.
-        // If savedVersionCode < currentVersionCode, it's an update.
-        if ((savedVersionCode > 0 && savedVersionCode < currentVersionCode) || 
-            (savedVersionCode == 0 && hasSeenOnboarding) || descriptorRefreshRequired) {
+    LaunchedEffect(sharedPrefs, pickingHost, devModeRefreshTrigger) {
+        if (pickingHost) return@LaunchedEffect
+        val code = dev.arnv.bluke.BuildConfig.VERSION_CODE
+        val saved = sharedPrefs.getInt("last_run_version_code", 0)
+        val preview = sharedPrefs.getBoolean("is_developer_mode", false) &&
+            sharedPrefs.getBoolean("mock_update_popup", false)
+        if (preview || shouldShowReleaseNotes(saved, code, sharedPrefs.getBoolean("has_seen_onboarding", false))) {
             showUpdateDialog = true
         }
-        
-        if (savedVersionCode != currentVersionCode) {
-            sharedPrefs.edit { putInt("last_run_version_code", currentVersionCode) }
-        }
     }
-    
-    if (sharedPrefs.getBoolean("is_developer_mode", false) && sharedPrefs.getBoolean("mock_update_popup", false)) {
-        showUpdateDialog = true
-    }
-
-    val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
-    if (showUpdateDialog) {
-        val versionName = dev.arnv.bluke.BuildConfig.VERSION_NAME
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { 
-                showUpdateDialog = false
-                sharedPrefs.edit { putBoolean("mock_update_popup", false) }
-            },
-            title = {
-                Text(
-                    if (descriptorRefreshRequired) uiResources.getString(R.string.ui_bluetooth_pairing_refresh_required)
-                    else uiResources.getString(R.string.ui_updated_to_v_s, versionName)
-                )
-            },
-            text = {
-                Text(
-                    if (descriptorRefreshRequired) {
-                        stringResource(R.string.ui_bluke_now_uses_one_shared_hid_descriptor_for_native_android_and_web_but_)
-                    } else {
-                        stringResource(R.string.ui_we_ve_added_new_features_and_made_significant_underlying_changes_to_the_)
-                    }
-                )
-            },
-            confirmButton = {
-                Button(onClick = { 
-                    showUpdateDialog = false 
-                    sharedPrefs.edit {
-                        putBoolean("mock_update_popup", false)
-                        if (descriptorRefreshRequired) {
-                            putInt(HID_DESCRIPTOR_REVISION_PREFERENCE, CURRENT_HID_DESCRIPTOR_REVISION)
-                        }
-                    }
-                    descriptorRefreshRequired = false
-                }) {
-                    Text(stringResource(if (descriptorRefreshRequired) R.string.ui_paired_again else R.string.ui_got_it))
-                }
-            },
-            dismissButton = {
-                if (descriptorRefreshRequired) {
-                    androidx.compose.material3.TextButton(onClick = {
-                        showUpdateDialog = false
-                        sharedPrefs.edit { putBoolean("mock_update_popup", false) }
-                    }) { Text(stringResource(R.string.ui_not_now)) }
-                } else androidx.compose.material3.TextButton(onClick = {
-                    uriHandler.openUri("https://github.com/arnav-kr/Bluke/releases")
-                }) {
-                    Text(stringResource(R.string.ui_changelog))
-                }
+    if (showUpdateDialog && !pickingHost) {
+        ReleaseNotesSheet {
+            showUpdateDialog = false
+            sharedPrefs.edit {
+                putBoolean("mock_update_popup", false)
+                putInt("last_run_version_code", dev.arnv.bluke.BuildConfig.VERSION_CODE)
             }
-        )
+        }
     }
 
     val isConnected = session.inputEnabled
@@ -395,47 +459,26 @@ fun HomeScreen(
         }
     }
     val guide = if (previewHelp) ConnectionGuide.REJECTED else connectionGuide(session, stalled)
-    var dismissed by rememberSaveable(guide, session.target) { mutableStateOf(false) }
+    var dismissed by rememberSaveable(guide, session.target, session.failedHost) { mutableStateOf(false) }
 
     if (showGamepadGuide) {
-        AlertDialog(
-            onDismissRequest = {
-                showGamepadGuide = false
-                pendingGamepadMode = null
-                sharedPrefs.edit { putBoolean("mock_gamepad_guide", false) }
-            },
-            icon = { Icon(Icons.Default.SportsEsports, contentDescription = null) },
-            title = { Text(stringResource(R.string.ui_before_using_the_gamepad)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(stringResource(R.string.ui_choose_native_for_windows_linux_games_android_for_games_on_android_or_we))
-                    Text(stringResource(R.string.ui_on_windows_some_newer_games_accept_only_xbox_xinput_controllers_bluke_is))
-                    Text(stringResource(R.string.ui_if_the_host_cached_an_older_bluke_controller_layout_forget_bluke_on_both))
+        fun closeGuide() {
+            showGamepadGuide = false
+            pendingGamepadMode = null
+            sharedPrefs.edit { putBoolean("mock_gamepad_guide", false) }
+        }
+        androidx.compose.ui.window.Dialog(onDismissRequest = ::closeGuide,
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+            GamepadGuide(::closeGuide) {
+                sharedPrefs.edit { putBoolean("has_seen_gamepad_guide", true) }
+                pendingGamepadMode?.let {
+                    launchMode = it
+                    sharedPrefs.edit { putInt("launch_mode", it) }
                 }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        sharedPrefs.edit { putBoolean("has_seen_gamepad_guide", true) }
-                        sharedPrefs.edit { putBoolean("mock_gamepad_guide", false) }
-                        showGamepadGuide = false
-                        pendingGamepadMode?.let {
-                            launchMode = it
-                            sharedPrefs.edit { putInt("launch_mode", it) }
-                        }
-                        pendingGamepadMode = null
-                        isKeyboardActive = canLaunch
-                    },
-                ) { Text(stringResource(R.string.ui_open_gamepad)) }
-            },
-            dismissButton = {
-                TextButton(onClick = {
-                    showGamepadGuide = false
-                    pendingGamepadMode = null
-                    sharedPrefs.edit { putBoolean("mock_gamepad_guide", false) }
-                }) { Text(stringResource(R.string.ui_not_now)) }
-            },
-        )
+                closeGuide()
+                isKeyboardActive = canLaunch
+            }
+        }
     }
 
     // Lock Indicator State variables - single source of truth, reactive to local presses and system LED reports
@@ -466,8 +509,14 @@ fun HomeScreen(
         }
     }
 
-    // Phone Keyboard mode needs the soft keyboard, which cannot share the screen with the
-    // forced-landscape immersive plate - so it follows the user orientation with system bars, like the home screen.
+    LaunchedEffect(isKeyboardActive, launchMode, session.host, session.inputEnabled, lifecycleOwner) {
+        if (isKeyboardActive && session.inputEnabled) {
+            lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                session.host?.let { btManager.warmInputLink(it) }
+            }
+        }
+    }
+    // The phone keyboard needs the IME and follows system orientation.
     val immersiveKeyboard = isKeyboardActive && launchMode != InputMode.PHONE_KEYBOARD.id
 
     val windowSize = androidx.compose.ui.platform.LocalWindowInfo.current.containerDpSize
@@ -477,12 +526,14 @@ fun HomeScreen(
     var includePad by remember { mutableStateOf(sharedPrefs.getBoolean("keyboard_touchpad", true)) }
 
     // Toggle orientation and full-screen layout helper automatically
-    LaunchedEffect(immersiveKeyboard, dualControls) {
+    var mediaLocked by remember(isKeyboardActive, launchMode) { mutableStateOf(false) }
+    LaunchedEffect(immersiveKeyboard, dualControls, launchMode, mediaLocked) {
         val activity = context as? Activity ?: return@LaunchedEffect
         val window = activity.window ?: return@LaunchedEffect
         if (immersiveKeyboard) {
             try {
-                activity.requestedOrientation = if (activity.isInMultiWindowMode || dualControls) ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED else ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                val request = controlOrientation(launchMode, activity.isInMultiWindowMode || dualControls, mediaLocked)
+                if (activity.requestedOrientation != request) activity.requestedOrientation = request
             } catch (e: Exception) {
                 Log.e("HomeScreen", "Error setting orientation to landscape: ${e.message}")
             }
@@ -546,8 +597,10 @@ fun HomeScreen(
             }
             if (!layoutCycleSpaceActive && !shiftStillPressed) {
                 pendingCharacterLayout?.let { nextLayout ->
+                    val previous = characterLayout
                     characterLayout = nextLayout
                     sharedPrefs.edit {
+                        if (previous != nextLayout) putString(PREVIOUS_LAYOUT, previous.preferenceValue)
                         putString(KEYBOARD_CHARACTER_LAYOUT_PREFERENCE, nextLayout.preferenceValue)
                     }
                     pendingCharacterLayout = null
@@ -556,14 +609,19 @@ fun HomeScreen(
         }
 
         if (keyCode == KeyboardLayouts.KEY_SPACE) {
-            val isShiftPressed = cycleLayout(localShortcut, activePressedKeys)
+            val hasPair = recentLayout(characterLayout, sharedPrefs.getString(PREVIOUS_LAYOUT, null)) != characterLayout
+            val isShiftPressed = cycleLayout(localShortcut && hasPair, activePressedKeys)
             if (isPress && isShiftPressed && !layoutCycleSpaceActive) {
                 if (isHapticsEnabled) {
                     view.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_PRESS)
                 }
                 layoutCycleSpaceActive = true
                 activePressedKeys.add(keyCode)
-                pendingCharacterLayout = (pendingCharacterLayout ?: characterLayout).next()
+                pendingCharacterLayout = recentLayout(
+                    pendingCharacterLayout ?: characterLayout,
+                    if (pendingCharacterLayout != null) characterLayout.preferenceValue
+                    else sharedPrefs.getString(PREVIOUS_LAYOUT, null),
+                )
                 showLayoutSwitcher = true
                 layoutSwitcherRevision++
                 return
@@ -692,7 +750,7 @@ fun HomeScreen(
                             1 -> {
                                 TouchpadView(
                                     btManager = btManager,
-                                    onClose = { isKeyboardActive = false },
+                                    onClose = { closeControls() },
                                     launchMode = launchMode,
                                     onModeChange = { newMode -> 
                                         switchInputMode(newMode)
@@ -703,8 +761,9 @@ fun HomeScreen(
                             }
                             2 -> {
                                 GamepadView(
+                                    reportSaveFailure = layoutNotice,
                                     btManager = btManager,
-                                    onClose = { isKeyboardActive = false },
+                                    onClose = { closeControls() },
                                     launchMode = launchMode,
                                     onModeChange = { newMode -> 
                                         switchInputMode(newMode)
@@ -716,13 +775,14 @@ fun HomeScreen(
                             4 -> {
                                 MediaPresentationView(
                                     btManager = btManager,
-                                    onClose = { isKeyboardActive = false },
+                                    onClose = { closeControls() },
                                     launchMode = launchMode,
                                     onModeChange = { newMode ->
                                         switchInputMode(newMode)
                                     },
                                     sharedPrefs = sharedPrefs,
                                     isConnected = isConnected,
+                                    onRotationLock = { mediaLocked = it },
                                 )
                             }
                             InputMode.PHONE_KEYBOARD.id -> {
@@ -743,7 +803,7 @@ fun HomeScreen(
                                         soundSynth = soundSynth,
                                         launchMode = launchMode,
                                         onModeChange = { newMode -> switchInputMode(newMode) },
-                                        onClose = { isKeyboardActive = false },
+                                        onClose = { closeControls() },
                                         inputEpoch = { btManager.inputEpochFor(session.host) },
                                         sendKey = btManager::sendQueuedKey,
                                         releaseAll = btManager::releaseAllInputs,
@@ -762,448 +822,174 @@ fun HomeScreen(
                 else -> {
                     var pinnedPad by remember(dualControls, session.host, isKeyboardActive, session.inputEnabled) { mutableStateOf(false) }
                     var peekingPad by remember(dualControls, session.host, isKeyboardActive, session.inputEnabled) { mutableStateOf(false) }
-                    val temporaryPad = !dualControls && (pinnedPad || peekingPad)
-                    BackHandler(enabled = temporaryPad) { pinnedPad = false; peekingPad = false }
-                    ControlPanes(hinge, dualControls && includePad, keyboard = {
-                    // Seamless full-screen canvas acting as the aluminum keyboard plate and chassis
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(caseBrush)
-                            .padding(bottom = 6.dp),
-                        verticalArrangement = Arrangement.SpaceBetween,
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        // 1. Sleek Frosted Glass Top Settings Bar (KBSim Web Style Toggles Toolbar)
-                        CompactInputToolbar {
-                            // Left Section: Exit, Connection status and Reconnect Button
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(ToolbarGap)
-                            ) {
-                                // Exit Button (Pill style to match other buttons)
-                                ControlHint(uiResources.getString(R.string.ui_close)) {
-                                    Row(
-                                        modifier = Modifier
-                                            .toolbarSurface()
-                                            .clickable { isKeyboardActive = false }
-                                            .padding(horizontal = ToolbarPillInset)
-                                            .testTag("exit_keyboard_btn"),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Close,
-                                            contentDescription = uiResources.getString(R.string.ui_exit),
-                                            tint = Color.White,
-                                            modifier = Modifier.size(ToolbarIconSize)
-                                        )
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text(
-                                            text = uiResources.getString(R.string.ui_close),
-                                            color = Color.White,
-                                            fontSize = 9.sp,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    }
+                    var summoned by remember(dualControls, session.host, isKeyboardActive, session.inputEnabled) { mutableStateOf(false) }
+                    val temporaryPad = !dualControls && (pinnedPad || peekingPad || summoned)
+                    BackHandler(enabled = temporaryPad) { pinnedPad = false; peekingPad = false; summoned = false }
+                    ControlPanes(hinge, dualControls && includePad, case = caseBrush, tablet = dualControls,
+                        upper = {
+                            TabletopControls(homeUiState.connectedDevice?.name ?: uiResources.getString(R.string.ui_no_host),
+                                isConnected, Color(selectedKeyboardTheme.accentStyle.backgroundArgb), btManager::sendConsumerControl)
+                        }, toolbar = {
+                        val activeDevice = homeUiState.connectedDevice ?: lastConnectedDevice ?: btManager.getReconnectTarget()
+                        DeckToolbar(
+                            btManager, activeDevice?.name ?: uiResources.getString(R.string.ui_no_host),
+                            dualControls, includePad, temporaryPad, isConnected,
+                            isCapsLockActive, isNumLockActive, isScrollLockActive, selectedGeometry,
+                            currentSoundProfileName, selectedKeyboardTheme, isMuted,
+                            soundPage = soundPage, themePage = themePage,
+                            exit = { closeControls() },
+                            togglePad = {
+                                includePad = !includePad
+                                sharedPrefs.edit { putBoolean("keyboard_touchpad", includePad) }
+                            },
+                            pinPad = {
+                                if (!temporaryPad) release()
+                                pinnedPad = !temporaryPad
+                                summoned = false
+                            },
+                            summonPad = {
+                                if (!temporaryPad) {
+                                    release()
+                                    summoned = true
                                 }
-
-                                if (dualControls) ToolbarPill(hint = stringResource(if (includePad) R.string.desk_hide else R.string.desk_show), onClick = {
-                                    includePad = !includePad
-                                    sharedPrefs.edit { putBoolean("keyboard_touchpad", includePad) }
-                                }) {
-                                    Icon(androidx.compose.ui.res.painterResource(if (includePad) R.drawable.ic_touchpad else R.drawable.ic_touchpad_off), stringResource(if (includePad) R.string.desk_hide else R.string.desk_show),
-                                        Modifier.size(ToolbarIconSize), tint = Color.White)
-                                    Spacer(Modifier.width(4.dp))
-                                    Text(stringResource(R.string.ui_touchpad), color = Color.White, style = MaterialTheme.typography.labelSmall)
+                            },
+                            peekPad = { held ->
+                                if (held) release()
+                                peekingPad = held
+                            },
+                            selectMode = ::switchInputMode,
+                            selectGeometry = { value ->
+                                selectedGeometry = value
+                                sharedPrefs.edit { putString(KEYBOARD_GEOMETRY_PREFERENCE, value.name) }
+                                soundSynth.playPress()
+                            },
+                            selectTheme = { theme ->
+                                updateProfile {
+                                    withContext(Dispatchers.IO) { keyboardThemeRepository.selectTheme(theme.id) }
+                                    themePage = null
+                                    selectedKeyboardTheme = theme
+                                    soundSynth.playPress()
                                 }
-                                else PhonePadSwitch(temporaryPad, toggle = {
-                                    if (!pinnedPad) release()
-                                    pinnedPad = !pinnedPad
-                                }, peek = { held ->
-                                    if (held) release()
-                                    peekingPad = held
-                                })
-                                // Rotating Mode Switcher
-                                ControlHint(uiResources.getString(R.string.ui_next_input_mode), hoverOnly = true) {
-                                    Row(
-                                        modifier = Modifier
-                                            .toolbarSurface()
-                                            .combinedClickable(
-                                                onClickLabel = uiResources.getString(R.string.ui_next_input_mode),
-                                                onLongClickLabel = uiResources.getString(R.string.ui_configure_input_mode_cycle),
-                                                onClick = {
-                                                    val enabledModes = sharedPrefs.enabledInputModes().map(InputMode::id)
-                                                    val currentIndexInEnabled = enabledModes.indexOf(launchMode)
-                                                    val nextIndex = (currentIndexInEnabled + 1) % enabledModes.size
-                                                    val nextMode = enabledModes[nextIndex]
-                                                    switchInputMode(nextMode)
-                                                    if (isHapticsEnabled) {
-                                                        view.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
-                                                    }
-                                                },
-                                                onLongClick = {
-                                                    context.startActivity(Intent(context, QuickCycleActivity::class.java))
-                                                },
-                                            )
-                                            .padding(horizontal = ToolbarPillInset)
-                                            .testTag("keyboard_mode_cycle_btn"),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Keyboard,
-                                            contentDescription = uiResources.getString(R.string.ui_switch_mode),
-                                            tint = Color.White,
-                                            modifier = Modifier.size(ToolbarIconSize)
-                                        )
-                                        Text(
-                                            text = uiResources.getString(R.string.ui_keyboard_mode),
-                                            color = Color.White,
-                                            fontSize = 9.sp,
-                                            fontWeight = FontWeight.Bold
-                                        )
+                            },
+                            selectSound = { id ->
+                                updateProfile {
+                                    currentSoundProfileName = withContext(Dispatchers.IO) {
+                                        soundSynth.selectSoundProfile(id)
+                                        soundSynth.getSelectedSoundProfileName()
                                     }
+                                    soundPage = null
+                                    soundSynth.playPress()
                                 }
-
-                                // Status LED and connection details
-                                val statusLedColor = if (isConnected) Color(0xFF39FF14) else Color(0xFFFF9800)
-                                // Use collected state (not .value) so UI reacts to changes from background
-                                val activeDevice = homeUiState.connectedDevice ?: lastConnectedDevice ?: btManager.getReconnectTarget()
-                                val deviceName = activeDevice?.name ?: uiResources.getString(R.string.ui_no_host)
-
-                                Box(
-                                    modifier = Modifier
-                                        .size(6.dp)
-                                        .clip(CircleShape)
-                                        .background(statusLedColor)
-                                )
-
-                                Text(
-                                    text = deviceName,
-                                    color = Color.White,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    fontFamily = FontFamily.SansSerif
-                                )
-
-                                // Reconnect Button
-                                ReconnectHostButton(btManager)
-                            }
-
-                            // Right Section: lock LEDs indicators, configuration pills, and mute button
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                // 1. Keyboard Status Lock LEDs Panel
-                                Row(
-                                    modifier = Modifier
-                                        .toolbarSurface()
-                                        .padding(horizontal = ToolbarPillInset),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    // CAPS
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(4.dp))
-                                            .clickable {
-                                                if (isConnected) {
-                                                    btManager.sendKey(0x39, true)
-                                                    btManager.sendKey(0x39, false)
-                                                    if (lockSyncMode == "device") {
-                                                        isCapsLockActive = !isCapsLockActive
-                                                    }
-                                                } else {
-                                                    isCapsLockActive = !isCapsLockActive
-                                                }
-                                            }
-                                            .padding(horizontal = 4.dp, vertical = 2.dp)
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(5.dp)
-                                                .clip(CircleShape)
-                                                .background(if (isCapsLockActive) Color(0xFF39FF14) else Color.White.copy(alpha = 0.15f))
-                                        )
-                                        Text(
-                                            text = uiResources.getString(R.string.ui_caps),
-                                            color = if (isCapsLockActive) Color.White else Color.White.copy(alpha = 0.72f),
-                                            fontSize = 8.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            fontFamily = FontFamily.SansSerif,
-                                            style = androidx.compose.ui.text.TextStyle(
-                                                platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false)
-                                            )
-                                        )
-                                    }
-
-                                    // NUM
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(4.dp))
-                                            .clickable {
-                                                if (isConnected) {
-                                                    btManager.sendKey(0x53, true)
-                                                    btManager.sendKey(0x53, false)
-                                                    if (lockSyncMode == "device") {
-                                                        isNumLockActive = !isNumLockActive
-                                                    }
-                                                } else {
-                                                    isNumLockActive = !isNumLockActive
-                                                }
-                                            }
-                                            .padding(horizontal = 4.dp, vertical = 2.dp)
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(5.dp)
-                                                .clip(CircleShape)
-                                                .background(if (isNumLockActive) Color(0xFF39FF14) else Color.White.copy(alpha = 0.15f))
-                                        )
-                                        Text(
-                                            text = uiResources.getString(R.string.ui_num),
-                                            color = if (isNumLockActive) Color.White else Color.White.copy(alpha = 0.72f),
-                                            fontSize = 8.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            fontFamily = FontFamily.SansSerif,
-                                            style = androidx.compose.ui.text.TextStyle(
-                                                platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false)
-                                            )
-                                        )
-                                    }
-
-                                    // SCR
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(4.dp))
-                                            .clickable {
-                                                if (isConnected) {
-                                                    btManager.sendKey(0x47, true)
-                                                    btManager.sendKey(0x47, false)
-                                                    if (lockSyncMode == "device") {
-                                                        isScrollLockActive = !isScrollLockActive
-                                                    }
-                                                } else {
-                                                    isScrollLockActive = !isScrollLockActive
-                                                }
-                                            }
-                                            .padding(horizontal = 4.dp, vertical = 2.dp)
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(5.dp)
-                                                .clip(CircleShape)
-                                                .background(if (isScrollLockActive) Color(0xFF39FF14) else Color.White.copy(alpha = 0.15f))
-                                        )
-                                        Text(
-                                            text = uiResources.getString(R.string.ui_scr),
-                                            color = if (isScrollLockActive) Color.White else Color.White.copy(alpha = 0.72f),
-                                            fontSize = 8.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            fontFamily = FontFamily.SansSerif,
-                                            style = androidx.compose.ui.text.TextStyle(
-                                                platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false)
-                                            )
-                                        )
-                                    }
+                            },
+                            soundId = soundSynth.getSelectedSoundProfileId(),
+                            cycleMode = {
+                                val enabledModes = sharedPrefs.enabledInputModes().map(InputMode::id)
+                                val currentIndexInEnabled = enabledModes.indexOf(launchMode)
+                                val nextIndex = (currentIndexInEnabled + 1) % enabledModes.size
+                                val nextMode = enabledModes[nextIndex]
+                                switchInputMode(nextMode)
+                                if (isHapticsEnabled) {
+                                    view.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
                                 }
-
-                                // 2. Layout Selector Pill
-                                ControlHint(uiResources.getString(R.string.ui_next_keyboard_layout), hoverOnly = true) {
-                                    Row(
-                                        modifier = Modifier
-                                            .toolbarSurface()
-                                            .combinedClickable(
-                                                onClickLabel = uiResources.getString(R.string.ui_next_keyboard_layout),
-                                                onLongClickLabel = uiResources.getString(R.string.ui_configure_keyboard_layout_cycle),
-                                                onClick = {
-                                                    val savedSet = sharedPrefs.getStringSet(CYCLE_KEYBOARD_GEOMETRIES_PREFERENCE, null)
-                                                    val enabledLayouts = if (savedSet == null) {
-                                                        KeyboardGeometry.entries
-                                                    } else {
-                                                        KeyboardGeometry.entries.filter { savedSet.contains(it.name) }
-                                                    }.ifEmpty { KeyboardGeometry.entries }
-                                                    val currentIndexInEnabled = enabledLayouts.indexOf(selectedGeometry)
-                                                    val nextIndex = if (currentIndexInEnabled < 0) 0 else (currentIndexInEnabled + 1) % enabledLayouts.size
-                                                    selectedGeometry = enabledLayouts[nextIndex]
-                                                    sharedPrefs.edit { putString(KEYBOARD_GEOMETRY_PREFERENCE, selectedGeometry.name) }
-                                                    soundSynth.playPress()
-                                                },
-                                                onLongClick = {
-                                                    context.startActivity(Intent(context, KeyboardLayoutsActivity::class.java))
-                                                },
-                                            )
-                                            .padding(horizontal = ToolbarPillInset),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Keyboard,
-                                            contentDescription = uiResources.getString(R.string.ui_layout),
-                                            tint = Color.White.copy(alpha = 0.9f),
-                                            modifier = Modifier.size(ToolbarIconSize)
-                                        )
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text(
-                                            text = androidx.compose.ui.res.stringResource(selectedGeometry.labelRes),
-                                            color = Color.White,
-                                            fontSize = 9.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.widthIn(max = 90.dp),
-                                        )
+                            },
+                            cycleGeometry = {
+                                val savedSet = sharedPrefs.getStringSet(CYCLE_KEYBOARD_GEOMETRIES_PREFERENCE, null)
+                                val enabledLayouts = if (savedSet == null) {
+                                    KeyboardGeometry.entries
+                                } else {
+                                    KeyboardGeometry.entries.filter { savedSet.contains(it.name) }
+                                }.ifEmpty { KeyboardGeometry.entries }
+                                val currentIndexInEnabled = enabledLayouts.indexOf(selectedGeometry)
+                                val nextIndex = if (currentIndexInEnabled < 0) 0 else (currentIndexInEnabled + 1) % enabledLayouts.size
+                                selectedGeometry = enabledLayouts[nextIndex]
+                                sharedPrefs.edit { putString(KEYBOARD_GEOMETRY_PREFERENCE, selectedGeometry.name) }
+                                soundSynth.playPress()
+                            },
+                            cycleSound = {
+                                updateProfile {
+                                    val (name, page) = withContext(Dispatchers.IO) {
+                                        val packs = dev.arnv.bluke.sound.CustomSoundPackRepository(context).listPacks()
+                                        val ids = soundSynth.cycleSoundProfile(soundCycleSelection(sharedPrefs, packs.map { it.id }))
+                                        val index = ids.indexOf(soundSynth.getSelectedSoundProfileId())
+                                        soundSynth.getSelectedSoundProfileName() to
+                                            if (index < 0) null else CyclePage(index + 1, ids.size)
                                     }
+                                    currentSoundProfileName = name
+                                    soundPage = page
+                                    themePage = null
+                                    soundSynth.playPress()
                                 }
-
-                                // 3. Switch Selector Pill
-                                ControlHint(uiResources.getString(R.string.ui_next_key_sound), hoverOnly = true) {
-                                    Row(
-                                        modifier = Modifier
-                                            .toolbarSurface()
-                                            .combinedClickable(
-                                                onClickLabel = uiResources.getString(R.string.ui_next_key_sound),
-                                                onLongClickLabel = uiResources.getString(R.string.ui_manage_key_sounds),
-                                                onClick = {
-                                                    updateProfile {
-                                                        currentSoundProfileName = withContext(Dispatchers.IO) {
-                                                            val packs = dev.arnv.bluke.sound.CustomSoundPackRepository(context).listPacks()
-                                                            soundSynth.cycleSoundProfile(soundCycleSelection(sharedPrefs, packs.map { it.id }))
-                                                            soundSynth.getSelectedSoundProfileName()
-                                                        }
-                                                        currentSwitch = soundSynth.getCurrentSwitch()
-                                                        soundSynth.playPress()
-                                                    }
-                                                },
-                                                onLongClick = {
-                                                    context.startActivity(Intent(context, SoundPacksActivity::class.java))
-                                                },
-                                            )
-                                            .padding(horizontal = ToolbarPillInset),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.MusicNote,
-                                            contentDescription = uiResources.getString(R.string.ui_switch),
-                                            tint = Color.White.copy(alpha = 0.9f),
-                                            modifier = Modifier.size(ToolbarIconSize)
-                                        )
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text(
-                                            text = currentSoundProfileName,
-                                            color = Color.White,
-                                            fontSize = 9.sp,
-                                            fontWeight = FontWeight.Bold
-                                        )
+                            },
+                            cycleTheme = {
+                                updateProfile {
+                                    val availableThemes = withContext(Dispatchers.IO) { keyboardThemeRepository.allThemes() }
+                                    val savedThemeIds = sharedPrefs.getStringSet(
+                                        CYCLE_KEYBOARD_THEMES_PREFERENCE,
+                                        null,
+                                    )
+                                    val enabledThemes = if (savedThemeIds == null) {
+                                        availableThemes
+                                    } else {
+                                        availableThemes.filter { theme -> theme.id in savedThemeIds }
+                                    }.ifEmpty { availableThemes }
+                                    val currentIndex = enabledThemes.indexOfFirst {
+                                        it.id == selectedKeyboardTheme.id
                                     }
-                                }
-
-                                // 4. Keyboard Theme Selector Pill
-                                ControlHint(uiResources.getString(R.string.ui_next_keyboard_theme), hoverOnly = true) {
-                                    Row(
-                                        modifier = Modifier
-                                            .toolbarSurface()
-                                            .combinedClickable(
-                                                onClickLabel = uiResources.getString(R.string.ui_next_keyboard_theme),
-                                                onLongClickLabel = uiResources.getString(R.string.ui_customize_keyboard_themes),
-                                                onClick = {
-                                                    updateProfile {
-                                                        val availableThemes = withContext(Dispatchers.IO) { keyboardThemeRepository.allThemes() }
-                                                        val savedThemeIds = sharedPrefs.getStringSet(
-                                                            CYCLE_KEYBOARD_THEMES_PREFERENCE,
-                                                            null,
-                                                        )
-                                                        val enabledThemes = if (savedThemeIds == null) {
-                                                            availableThemes
-                                                        } else {
-                                                            availableThemes.filter { theme -> theme.id in savedThemeIds }
-                                                        }.ifEmpty { availableThemes }
-                                                        val currentIndex = enabledThemes.indexOfFirst {
-                                                            it.id == selectedKeyboardTheme.id
-                                                        }
-                                                        val nextIndex = if (currentIndex < 0) {
-                                                            0
-                                                        } else {
-                                                            (currentIndex + 1) % enabledThemes.size
-                                                        }
-                                                        selectedKeyboardTheme = enabledThemes[nextIndex]
-                                                        withContext(Dispatchers.IO) { keyboardThemeRepository.selectTheme(selectedKeyboardTheme.id) }
-                                                        soundSynth.playPress()
-                                                    }
-                                                },
-                                                onLongClick = {
-                                                    context.startActivity(
-                                                        Intent(context, KeyboardThemesActivity::class.java),
-                                                    )
-                                                },
-                                            )
-                                            .padding(horizontal = ToolbarPillInset),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(8.dp)
-                                                .clip(CircleShape)
-                                                .background(Color(selectedKeyboardTheme.accentStyle.backgroundArgb))
-                                                .border(0.5.dp, Color.White, CircleShape)
-                                        )
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text(
-                                            text = selectedKeyboardTheme.name,
-                                            color = Color.White,
-                                            fontSize = 9.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.widthIn(max = 80.dp),
-                                        )
+                                    val nextIndex = if (currentIndex < 0) {
+                                        0
+                                    } else {
+                                        (currentIndex + 1) % enabledThemes.size
                                     }
+                                    selectedKeyboardTheme = enabledThemes[nextIndex]
+                                    themePage = CyclePage(nextIndex + 1, enabledThemes.size)
+                                    soundPage = null
+                                    withContext(Dispatchers.IO) { keyboardThemeRepository.selectTheme(selectedKeyboardTheme.id) }
+                                    soundSynth.playPress()
                                 }
-
-                                // 5. Mute Speaker Button
-                                ControlHint(uiResources.getString(if (isMuted) R.string.ui_key_sounds_off else R.string.ui_key_sounds_on)) {
-                                    Box(
-                                        modifier = Modifier
-                                            .width(36.dp).toolbarSurface()
-                                            .clickable {
-                                                val muted = !isMuted
-                                                isMuted = muted
-                                                soundSynth.setMute(muted)
-                                                sharedPrefs.edit { putBoolean("key_sound_enabled", !muted) }
-                                            }
-                                            .testTag("mute_toggle"),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            imageVector = if (isMuted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
-                                            contentDescription = uiResources.getString(if (isMuted) R.string.ui_key_sounds_off else R.string.ui_key_sounds_on),
-                                            tint = Color.White,
-                                            modifier = Modifier.size(ToolbarIconSize)
-                                        )
+                            },
+                            caps = {
+                                if (isConnected) {
+                                    btManager.sendKey(0x39, true)
+                                    btManager.sendKey(0x39, false)
+                                    if (lockSyncMode == "device") {
+                                        isCapsLockActive = !isCapsLockActive
                                     }
+                                } else {
+                                    isCapsLockActive = !isCapsLockActive
                                 }
-                            }
-                        }
-
-                        // 2. Main Mechanical Keyboard Chassis (centered with custom margins)
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxWidth()
-                                .padding(horizontal = 6.dp, vertical = 2.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (temporaryPad) {
-                                CombinedPad(btManager, sharedPrefs) {
-                                    view.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+                            },
+                            num = {
+                                if (isConnected) {
+                                    btManager.sendKey(0x53, true)
+                                    btManager.sendKey(0x53, false)
+                                    if (lockSyncMode == "device") {
+                                        isNumLockActive = !isNumLockActive
+                                    }
+                                } else {
+                                    isNumLockActive = !isNumLockActive
                                 }
-                            } else KeyboardView(
+                            },
+                            scroll = {
+                                if (isConnected) {
+                                    btManager.sendKey(0x47, true)
+                                    btManager.sendKey(0x47, false)
+                                    if (lockSyncMode == "device") {
+                                        isScrollLockActive = !isScrollLockActive
+                                    }
+                                } else {
+                                    isScrollLockActive = !isScrollLockActive
+                                }
+                            },
+                            mute = {
+                                val muted = !isMuted
+                                isMuted = muted
+                                soundSynth.setMute(muted)
+                                sharedPrefs.edit { putBoolean("key_sound_enabled", !muted) }
+                            },
+                        )
+                    }, keyboard = {
+                        KeyboardSurface(temporaryPad, dualControls) {
+                            if (!temporaryPad) KeyboardView(
                                 geometry = selectedGeometry,
                                 theme = selectedKeyboardTheme,
                                 characterLayout = characterLayout,
@@ -1214,23 +1000,21 @@ fun HomeScreen(
                                 isScrollLockActive = isScrollLockActive,
                                 isFnActive = isFnActive,
                                 keySensitivity = keySensitivity,
+                                summon = if (touchpadKey && !dualControls) ({ release(); summoned = true }) else null,
                                 onKeyPressChange = { code, press -> handleLocalKeyPress(code, press) }
                             )
+                            if (temporaryPad) {
+                                CombinedPad(btManager, sharedPrefs,
+                                    dismissOnIdle = if (summoned) ({ summoned = false }) else null) {
+                                    view.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+                                }
+                            }
                             KeyboardLayoutSwitcherOverlay(
                                 visible = showLayoutSwitcher,
-                                onSelect = { layout ->
-                                    if (pendingCharacterLayout != null) pendingCharacterLayout = layout
-                                    else {
-                                        characterLayout = layout
-                                        sharedPrefs.edit { putString(KEYBOARD_CHARACTER_LAYOUT_PREFERENCE, layout.preferenceValue) }
-                                    }
-                                    showLayoutSwitcher = false
-                                },
                                 selectedLayout = pendingCharacterLayout ?: characterLayout,
                                 modifier = Modifier.align(Alignment.Center),
                             )
                         }
-                    }
                     }, pad = {
                         CombinedPad(btManager, sharedPrefs) {
                             view.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
@@ -1244,6 +1028,11 @@ fun HomeScreen(
                 modifier = Modifier.fillMaxSize(),
                 topBar = {
                     TopAppBar(
+                        navigationIcon = {
+                            if (pickingHost) IconButton(returnToDashboard) {
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.ui_back))
+                            }
+                        },
                         title = {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
@@ -1264,7 +1053,14 @@ fun HomeScreen(
                             }
                         },
                         actions = {
-                            IconButton(onClick = { 
+                            if (experiments && !pickingHost) PassthroughAction { origin ->
+                                val intent = Intent(context, dev.arnv.bluke.PassthroughActivity::class.java)
+                                if (origin != null) {
+                                    intent.putExtra("hub_x", origin.x).putExtra("hub_y", origin.y)
+                                    context.startActivity(intent, android.app.ActivityOptions.makeCustomAnimation(context, 0, 0).toBundle())
+                                } else context.startActivity(intent)
+                            }
+                            IconButton(onClick = {
                                 context.startActivity(Intent(context, dev.arnv.bluke.SettingsActivity::class.java))
                             }) {
                                 Icon(Icons.Default.Settings, contentDescription = uiResources.getString(R.string.ui_settings))
@@ -1297,30 +1093,77 @@ fun HomeScreen(
                         var isDiscoveredExpanded by rememberSaveable { mutableStateOf(true) }
                         val connectedDeviceState = homeUiState.connectedDevice.takeIf { session.inputEnabled }
 
+                        var reveal by rememberSaveable(hideUnknownDevices, hideUnsupportedDevices) { mutableStateOf(false) }
+                        val active = connectedDeviceState?.address ?: homeUiState.connectionTargetAddress
+                        val devices = remember(bondedDevices, scannedDevices, active, reveal, hideUnknownDevices,
+                            hideUnsupportedDevices, visibility.hint) {
+                            visibleHosts(bondedDevices, scannedDevices, active, reveal,
+                                { it.address }) { device ->
+                                val name = runCatching { device.name }.getOrNull()
+                                (!hideUnknownDevices || !name.isNullOrBlank()) &&
+                                    (!hideUnsupportedDevices || classifyDevice(name, device).isSupported)
+                            }
+                        }
+                        val guidance = pairingHint(session.phase, homeUiState.scan, devices, visibility.hint)
+                            .takeUnless { session.recovery != null && !dismissed && !isScanning && !visibility.visible }
+                        LaunchedEffect(visibility.hint) {
+                            if (visibility.hint == PairingHint.BONDED) {
+                                isPairedExpanded = true
+                                reveal = true
+                            }
+                        }
+
                         LazyColumn(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .navigationBarsPadding(),
-                            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 100.dp),
+                            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 24.dp, bottom = if (canLaunch) 144.dp else 24.dp),
                             verticalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
-                            // Unified Top Scan & Status Card
-                            item {
-                                StatusHeaderCard(
-                                    bluetoothState = btState,
-                                    hidLifecycleState = homeUiState.hidLifecycleState,
-                                    isScanning = isScanning,
-                                    onToggleScan = {
-                                        if (isScanning) btManager.stopScanning() else btManager.startScanning()
-                                    },
-                                    onRestartHid = btManager::restartHidService,
-                                    session = session
-                                )
+                            val toggleScan: () -> Unit = {
+                                if (isScanning) btManager.stopScanning() else {
+                                    isDiscoveredExpanded = true
+                                    reveal = false
+                                    if (!visibility.visible) visibility.reset()
+                                    btManager.startScanning()
+                                }
                             }
-
-                            if (guide != null && !dismissed) {
+                            val showHidden: () -> Unit = {
+                                reveal = !reveal
+                                if (reveal) {
+                                    isPairedExpanded = true
+                                    isDiscoveredExpanded = true
+                                }
+                            }
+                            item {
+                                if (session.canOpenControls) {
+                                    DiscoveryPanel(guidance, devices.hidden, visibility, toggleScan, showHidden,
+                                        wireless = ble != null,
+                                        resumeAdvertising = if (ble?.paused == true) ({ ble.start() }) else null,
+                                        useBle = if (experiments && !pickingHost && switchConnection != null) ({ changeTransport = true }) else null,
+                                        help = {
+                                        context.startActivity(Intent(context, HelpActivity::class.java)
+                                            .putExtra("guide", guidance?.name ?: guide?.name))
+                                    }, session = session, service = btState, scanning = isScanning, revealed = devices.revealed)
+                                } else {
+                                    StatusHeaderCard(btState, homeUiState.hidLifecycleState, isScanning,
+                                        toggleScan, btManager::restartHidService, session, explainPairing = true,
+                                        showingWaitingGuide = (guide == ConnectionGuide.WAITING || guide == ConnectionGuide.RECONNECTING) && !dismissed)
+                                }
+                                if (ble == null && connectedDeviceState != null &&
+                                    (guide == null || dismissed)
+                                ) {
+                                    PairingTip(connectedDeviceState.address, InputMode.fromId(launchMode), btManager.pairingHistory, sharedPrefs)
+                                }
+                                if (ble != null && !pendingConnection && !isScanning &&
+                                    (ble.status != dev.arnv.bluke.bluetooth.RelayStatus.Advertising || ble.requestedHost != null || ble.looping)) {
+                                    dev.arnv.bluke.RelayRecoveryHelp(ble)
+                                }
+                            }
+                            if (guide != null && !dismissed && guidance == null) {
                                 item(key = "connection-guide") {
                                     ConnectionGuideCard(guide,
+                                        onRestore = if (experiments && !pickingHost && switchConnection != null) ({ changeTransport = true }) else null,
                                         onSettings = {
                                             context.startActivity(Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS))
                                         },
@@ -1342,21 +1185,23 @@ fun HomeScreen(
                                 connectionTargetAddress = homeUiState.connectionTargetAddress,
                                 bondedDevices = bondedDevices,
                                 scannedDevices = scannedDevices,
-                                isScanning = isScanning,
+                                devices = devices,
                                 showMacAddress = showMacAddress,
-                                hideUnknownDevices = hideUnknownDevices,
-                                hideUnsupportedDevices = hideUnsupportedDevices,
                                 isPairedExpanded = isPairedExpanded,
                                 isDiscoveredExpanded = isDiscoveredExpanded,
                                 onPairedExpandedChange = { isPairedExpanded = it },
                                 onDiscoveredExpandedChange = { isDiscoveredExpanded = it },
-                                onConnect = { device -> btManager.connectDevice(device) },
+                                onConnect = { device ->
+                                    visibility.reset()
+                                    btManager.connectDevice(device)
+                                },
+                                onCancel = cancelAttempt,
                                 onDisconnect = btManager::disconnectDevice
                             )
                         }
                     }
 
-                    // Sticky Launch Button
+                    // Keep offline previews secondary to pairing.
                     if (canLaunch) Box(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
@@ -1378,7 +1223,7 @@ fun HomeScreen(
                             IconButton(
                                 onClick = {
                                     val enabledModes = sharedPrefs.enabledInputModes().map(InputMode::id)
-                                    val currentIndex = enabledModes.indexOf(launchMode).coerceAtLeast(0)
+                                    val currentIndex = enabledModes.indexOf(launchMode)
                                     val nextMode = enabledModes[(currentIndex + 1) % enabledModes.size]
                                     launchMode = nextMode
                                     sharedPrefs.edit { putInt("launch_mode", nextMode) }
@@ -1418,11 +1263,13 @@ fun HomeScreen(
                                 },
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(64.dp)
+                                    .heightIn(min = 64.dp)
                                     .testTag("start_keyboard_btn"),
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                                 shape = CircleShape,
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = MaterialTheme.colorScheme.primary
+                                    containerColor = if (session.inputEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    contentColor = if (session.inputEnabled) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
                                 )
                             ) {
                                 val launchText = when (launchMode) {
@@ -1440,6 +1287,7 @@ fun HomeScreen(
                                 Spacer(modifier = Modifier.width(12.dp))
                                 Text(
                                     text = launchText,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -1453,3 +1301,403 @@ fun HomeScreen(
 }
 
 }
+
+
+@Composable
+private fun LockSegment(label: String, active: Boolean, action: () -> Unit) {
+    val fill by animateColorAsState(
+        if (active) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+        label = "Lock selection",
+    )
+    Box(
+        Modifier.width(38.dp).height(24.dp).clip(RoundedCornerShape(6.dp))
+            .background(fill).toggleable(active, role = androidx.compose.ui.semantics.Role.Switch) { action() },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label, color = if (active) MaterialTheme.colorScheme.onPrimaryContainer else Color.White.copy(alpha = .8f),
+            fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        if (active) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 2.dp)
+            .size(3.dp).background(MaterialTheme.colorScheme.onPrimaryContainer, CircleShape))
+    }
+}
+
+// Each tap starts a fresh hint, even when the cycle contains a single item.
+internal class CyclePage(val number: Int, val total: Int)
+
+private fun cycleLabel(name: String, page: CyclePage?): String =
+    if (page == null || page.total <= 1) name else "$name  ·  ${page.number}/${page.total}"
+
+@Composable
+private fun DeckLabel(label: String, limit: androidx.compose.ui.unit.Dp) {
+    Text(label, Modifier.widthIn(max = limit), color = Color.White, fontSize = 10.sp,
+        fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+}
+
+@Composable
+internal fun ThemeSample(theme: KeyboardThemeDefinition, compact: Boolean = false) {
+    val swatches = if (compact) listOf(theme.alphaStyle, theme.modifierStyle, theme.accentStyle)
+        .map { Color(it.backgroundArgb) } else KeyboardThemeCatalog.previewColors(theme)
+    Row(Modifier.clip(RoundedCornerShape(if (compact) 4.dp else 7.dp)),
+        horizontalArrangement = Arrangement.spacedBy(1.dp)) {
+        for (swatch in swatches) {
+            val color = if (compact) animateColorAsState(swatch, label = "Key color").value else swatch
+            Box(Modifier.size(if (compact) 5.dp else 8.dp, if (compact) 12.dp else 22.dp)
+                .background(color, RoundedCornerShape(1.dp)))
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun DeckToolbar(
+    btManager: BluetoothKeyboardManager, deviceName: String, dualControls: Boolean, includePad: Boolean,
+    temporaryPad: Boolean, isConnected: Boolean, isCapsLockActive: Boolean, isNumLockActive: Boolean,
+    isScrollLockActive: Boolean, selectedGeometry: KeyboardGeometry, currentSoundProfileName: String,
+    selectedKeyboardTheme: KeyboardThemeDefinition, isMuted: Boolean,
+    exit: () -> Unit, togglePad: () -> Unit, pinPad: () -> Unit, peekPad: (Boolean) -> Unit,
+    cycleMode: () -> Unit, cycleGeometry: () -> Unit, cycleSound: () -> Unit, cycleTheme: () -> Unit,
+    caps: () -> Unit, num: () -> Unit, scroll: () -> Unit, mute: () -> Unit,
+    summonPad: () -> Unit = pinPad,
+    selectMode: (Int) -> Unit = { cycleMode() },
+    selectGeometry: (KeyboardGeometry) -> Unit = {},
+    selectTheme: (KeyboardThemeDefinition) -> Unit = {},
+    selectSound: (String) -> Unit = {},
+    soundId: String? = null,
+    soundPage: CyclePage? = null,
+    themePage: CyclePage? = null,
+) {
+    val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
+    val book = LocalBook.current
+    val layoutName = stringResource(selectedGeometry.labelRes)
+    val prefs = remember(context) { context.getSharedPreferences("app_prefs", 0) }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // Budget for the disconnected state, including the separate reconnect action.
+        val wide = book == null && maxWidth >= 1160.dp
+        val showScroll = wide || (book != null && book.right >= 534.dp)
+        val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+        val style = androidx.compose.material3.LocalTextStyle.current.copy(fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        fun nameWidth(name: String) = with(density) {
+            measurer.measure(name, style, maxLines = 1).size.width.toDp() + 1.dp
+        }
+        // Reserve the controls first. A hinge splits the available label space into two budgets.
+        val modeName = stringResource(R.string.ui_keyboard)
+        val modeWidth = nameWidth(modeName) + 4.dp
+        val layoutWidth = nameWidth(layoutName) + 4.dp
+        val controls = ToolbarEdge * 2 + (ToolbarPillInset * 2 + ToolbarIconSize) * 9 +
+            ToolbarGap * 8 + 82.dp + 1.dp + 12.dp
+        val available = maxWidth - controls - (if (wide) 300.dp else 0.dp)
+        val roomForMode = (book?.let { it.left - 202.dp } ?: available) >= modeWidth
+        val rightSpace = book?.let { it.right - (if (showScroll) 302.dp else 262.dp) }
+            ?: (available - if (roomForMode) modeWidth else 0.dp)
+        val roomForLayout = rightSpace >= layoutWidth
+        val labelSpace = (rightSpace - if (roomForLayout) layoutWidth else 0.dp).coerceAtLeast(0.dp)
+        val soundWidth = nameWidth(currentSoundProfileName)
+        val themeWidth = nameWidth(selectedKeyboardTheme.name)
+        val showBoth = labelSpace >= 152.dp || soundWidth + themeWidth <= labelSpace
+        val soundLimit = if (showBoth) (labelSpace - themeWidth).coerceIn(
+            minOf(soundWidth, labelSpace * .58f), labelSpace) else labelSpace.coerceAtLeast(0.dp)
+        val themeLimit = if (showBoth) labelSpace - minOf(soundLimit, soundWidth) else labelSpace
+        val showSound = showBoth || soundWidth <= soundLimit
+        val showTheme = showBoth || (!showSound && themeWidth <= themeLimit)
+        val left: @Composable () -> Unit = {
+            // Left Section: Exit, Connection status and Reconnect Button
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(ToolbarGap)
+            ) {
+                // Exit Button (Pill style to match other buttons)
+                ControlHint(uiResources.getString(R.string.ui_close)) {
+                    Row(
+                        modifier = Modifier
+                            .toolbarSurface()
+                            .clickable(onClick = exit)
+                            .padding(horizontal = ToolbarPillInset)
+                            .testTag("exit_keyboard_btn"),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = uiResources.getString(R.string.ui_exit),
+                            tint = Color.White,
+                            modifier = Modifier.size(ToolbarIconSize)
+                        )
+                        if (wide) {
+                            Spacer(Modifier.width(4.dp))
+                            DeckLabel(stringResource(R.string.ui_close), 48.dp)
+                        }
+                    }
+                }
+
+                if (dualControls) ToolbarPill(hint = stringResource(if (includePad) R.string.desk_hide else R.string.desk_show), onClick = togglePad) {
+                    Icon(androidx.compose.ui.res.painterResource(if (includePad) R.drawable.ic_touchpad else R.drawable.ic_touchpad_off), stringResource(if (includePad) R.string.desk_hide else R.string.desk_show),
+                        Modifier.size(ToolbarIconSize), tint = Color.White)
+                    if (wide) {
+                        Spacer(Modifier.width(4.dp))
+                        DeckLabel(stringResource(R.string.ui_touchpad), 64.dp)
+                    }
+                }
+                else PhonePadSwitch(temporaryPad, toggle = pinPad, peek = peekPad, summon = summonPad)
+                // Rotating Mode Switcher
+                ModeChoice(InputMode.KEYBOARD.id, selectMode, cycleMode) { tap ->
+                    ControlHint(uiResources.getString(R.string.ui_next_input_mode), hoverOnly = true) {
+                        Row(
+                            modifier = Modifier
+                                .toolbarSurface()
+                                .combinedClickable(
+                                    onClickLabel = uiResources.getString(R.string.ui_next_input_mode),
+                                    onLongClickLabel = uiResources.getString(R.string.ui_configure_input_mode_cycle),
+                                    onClick = tap,
+                                    onLongClick = {
+                                        context.startActivity(Intent(context, QuickCycleActivity::class.java))
+                                    },
+                                )
+                                .padding(horizontal = ToolbarPillInset)
+                                .testTag("keyboard_mode_cycle_btn"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Keyboard,
+                                contentDescription = uiResources.getString(if (roomForMode) R.string.ui_switch_mode else R.string.ui_keyboard_mode),
+                                tint = Color.White,
+                                modifier = Modifier.size(ToolbarIconSize)
+                            )
+                            if (roomForMode) DeckLabel(modeName, modeWidth - 4.dp)
+                        }
+                    }
+                }
+
+                HostControl(btManager, isConnected, deviceName, exit, compact = !wide || !isConnected)
+            }
+
+        }
+        val right: @Composable () -> Unit = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Row(
+                    Modifier.toolbarSurface().padding(horizontal = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    LockSegment(stringResource(R.string.ui_caps), isCapsLockActive, caps)
+                    LockSegment(stringResource(R.string.ui_num), isNumLockActive, num)
+                    if (showScroll) LockSegment(stringResource(R.string.ui_scr), isScrollLockActive, scroll)
+                }
+
+                // 2. Layout Selector Pill
+                ToolbarChoice(cycleGeometry, { close ->
+                    val enabled = prefs.getStringSet(CYCLE_KEYBOARD_GEOMETRIES_PREFERENCE, null)
+                    for (item in KeyboardGeometry.entries.filter { enabled == null || it.name in enabled }.ifEmpty { KeyboardGeometry.entries }) {
+                        ToolbarOption(stringResource(item.labelRes), item == selectedGeometry) { close(); selectGeometry(item) }
+                    }
+                }) { tap ->
+                    ControlHint(layoutName, hoverOnly = true) {
+                        Row(
+                            modifier = Modifier
+                                .toolbarSurface().testTag("deck_layout")
+                                .combinedClickable(
+                                    onClickLabel = uiResources.getString(R.string.ui_next_keyboard_layout),
+                                    onLongClickLabel = uiResources.getString(R.string.ui_configure_keyboard_layout_cycle),
+                                    onClick = tap,
+                                    onLongClick = {
+                                        context.startActivity(Intent(context, KeyboardLayoutsActivity::class.java))
+                                    },
+                                )
+                                .padding(horizontal = ToolbarPillInset),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.SpaceDashboard,
+                                contentDescription = if (roomForLayout) uiResources.getString(R.string.ui_layout) else layoutName,
+                                tint = Color.White.copy(alpha = 0.9f),
+                                modifier = Modifier.size(ToolbarIconSize)
+                            )
+                            if (roomForLayout) {
+                                Spacer(Modifier.width(4.dp))
+                                DeckLabel(layoutName, layoutWidth - 4.dp)
+                            }
+                        }
+                    }
+                }
+
+                // 3. Switch Selector Pill
+                val soundLabel = cycleLabel(currentSoundProfileName, soundPage)
+                ToolbarChoice(cycleSound, { close ->
+                    val options by produceState<List<Pair<String, String>>?>(null) {
+                        value = withContext(Dispatchers.IO) {
+                            val packs = dev.arnv.bluke.sound.CustomSoundPackRepository(context).listPacks()
+                            val enabled = soundCycleSelection(prefs, packs.map { it.id })
+                            (SwitchType.entries.map { dev.arnv.bluke.sound.builtInSoundProfileId(it) to it.displayName } +
+                                packs.map { dev.arnv.bluke.sound.customSoundProfileId(it.id) to it.name }).filter { it.first in enabled }
+                        }
+                    }
+                    if (options == null) LinearProgressIndicator()
+                    options?.forEach { (id, name) -> ToolbarOption(name, soundId == id) { close(); selectSound(id) } }
+                }) { tap ->
+                    ControlHint(soundLabel, hoverOnly = true, reveal = soundPage.takeIf { !showSound || soundWidth > soundLimit }) {
+                        Row(
+                            modifier = Modifier
+                                .toolbarSurface()
+                                .combinedClickable(
+                                    onClickLabel = uiResources.getString(R.string.ui_next_key_sound),
+                                    onLongClickLabel = uiResources.getString(R.string.ui_manage_key_sounds),
+                                    onClick = tap,
+                                    onLongClick = {
+                                        context.startActivity(Intent(context, SoundPacksActivity::class.java))
+                                    },
+                                )
+                                .padding(horizontal = ToolbarPillInset),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.MusicNote,
+                                contentDescription = soundLabel,
+                                tint = Color.White.copy(alpha = 0.9f),
+                                modifier = Modifier.size(ToolbarIconSize)
+                            )
+                            if (showSound) {
+                                Spacer(Modifier.width(4.dp))
+                                DeckLabel(currentSoundProfileName, soundLimit)
+                            }
+                        }
+                    }
+                }
+
+                val themeLabel = cycleLabel(selectedKeyboardTheme.name, themePage)
+                ToolbarChoice(cycleTheme, { close ->
+                    val options by produceState<List<KeyboardThemeDefinition>?>(null) {
+                        value = withContext(Dispatchers.IO) {
+                            val all = KeyboardThemeRepository(context).allThemes()
+                            val enabled = prefs.getStringSet(CYCLE_KEYBOARD_THEMES_PREFERENCE, null)
+                            all.filter { enabled == null || it.id in enabled }.ifEmpty { all }
+                        }
+                    }
+                    if (options == null) LinearProgressIndicator()
+                    options?.forEach { theme ->
+                        ToolbarOption(theme.name, theme.id == selectedKeyboardTheme.id, mark = { ThemeSample(theme) }) { close(); selectTheme(theme) }
+                    }
+                }) { tap ->
+                    ControlHint(themeLabel, hoverOnly = true, reveal = themePage.takeIf { !showTheme || themeWidth > themeLimit }) {
+                        Row(
+                            modifier = Modifier
+                                .toolbarSurface()
+                                .semantics { contentDescription = themeLabel }
+                                .combinedClickable(
+                                    onClickLabel = uiResources.getString(R.string.ui_next_keyboard_theme),
+                                    onLongClickLabel = uiResources.getString(R.string.ui_customize_keyboard_themes),
+                                    onClick = tap,
+                                    onLongClick = {
+                                        context.startActivity(
+                                            Intent(context, KeyboardThemesActivity::class.java),
+                                        )
+                                    },
+                                )
+                                .padding(horizontal = ToolbarPillInset),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            ThemeSample(selectedKeyboardTheme, compact = true)
+                            if (showTheme) {
+                                Spacer(Modifier.width(4.dp))
+                                DeckLabel(selectedKeyboardTheme.name, themeLimit)
+                            }
+                        }
+                    }
+                }
+
+                // 5. Mute Speaker Button
+                ControlHint(uiResources.getString(if (isMuted) R.string.ui_key_sounds_off else R.string.ui_key_sounds_on)) {
+                    Box(
+                        modifier = Modifier
+                            .width(36.dp).toolbarSurface()
+                            .clickable(onClick = mute)
+                            .testTag("mute_toggle"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = if (isMuted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
+                            contentDescription = uiResources.getString(if (isMuted) R.string.ui_key_sounds_off else R.string.ui_key_sounds_on),
+                            tint = Color.White,
+                            modifier = Modifier.size(ToolbarIconSize)
+                        )
+                    }
+                }
+                ModeSettings(dev.arnv.bluke.KeyboardSettingsActivity::class.java)
+            }
+        }
+
+        if (book == null) CompactInputToolbar {
+            left()
+            right()
+        } else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            CompactInputToolbar(Modifier.width(book.left)) { left() }
+            CompactInputToolbar(Modifier.width(book.right)) { right() }
+        }
+    }
+}
+
+
+@Composable
+private fun PairingTip(
+    address: String,
+    mode: InputMode,
+    history: dev.arnv.bluke.bluetooth.PairingHistory,
+    prefs: android.content.SharedPreferences,
+) {
+    val context = LocalContext.current
+    fun needsReview() = mode.capabilities.firstOrNull {
+        // For unknown installations, avoid prompting about an optional control in another view.
+        (history.observedRevision(address) > 0 || it == mode.capabilities.first()) &&
+            history.shouldSuggest(address, it)
+    }
+    var visible by remember(address, mode) { mutableStateOf(needsReview()) }
+    DisposableEffect(address, prefs, history, mode) {
+        val key = history.promptKey(address)
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, changed ->
+            if (changed == null || changed == dev.arnv.bluke.bluetooth.APPLE_PROFILE ||
+                changed == key || changed.startsWith(key + "_")
+            ) visible = needsReview()
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        visible = needsReview()
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+    val capability = visible ?: return
+    val controller = capability == dev.arnv.bluke.bluetooth.HidCapability.CONTROLLER
+    val pointer = capability == dev.arnv.bluke.bluetooth.HidCapability.POINTER
+    key(capability) {
+        Card(modifier = Modifier.fillMaxWidth().padding(top = 16.dp), shape = MaterialTheme.shapes.extraLarge) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(if (controller) R.string.pairing_tip_title else R.string.pairing_other_title), style = MaterialTheme.typography.titleMedium)
+                val detail = when {
+                    history.profileChanged(address) -> R.string.assist_reports
+                    history.apple -> R.string.assist_mobile_keys
+                    controller -> R.string.pairing_tip_detail
+                    pointer -> R.string.pairing_pointer_detail
+                    else -> R.string.pairing_other_detail
+                }
+                Text(stringResource(detail), style = MaterialTheme.typography.bodyMedium)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = {
+                        context.startActivity(Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS))
+                    }) { Text(stringResource(R.string.ui_open_settings)) }
+                    TextButton(onClick = { history.dismiss(address, capability) }) { Text(stringResource(R.string.ui_got_it)) }
+                }
+            }
+        }
+    }
+}
+
+internal fun controlOrientation(mode: Int, adaptiveWindow: Boolean, locked: Boolean): Int = when {
+    adaptiveWindow -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+    mode == InputMode.MEDIA_PRESENTATION.id ->
+        if (locked) ActivityInfo.SCREEN_ORIENTATION_LOCKED else ActivityInfo.SCREEN_ORIENTATION_FULL_USER
+    mode == InputMode.PHONE_KEYBOARD.id -> ActivityInfo.SCREEN_ORIENTATION_USER
+    else -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+}
+
+internal fun SessionSnapshot.shouldReturnToDashboard(previous: String?) =
+    inputEnabled && host != null && host != previous

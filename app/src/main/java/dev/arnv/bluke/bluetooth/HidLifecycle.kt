@@ -14,8 +14,11 @@ sealed interface HidLifecycleState {
     data object Registered : HidLifecycleState
     data class Connecting(val deviceAddress: String) : HidLifecycleState
     data class Connected(val deviceAddress: String) : HidLifecycleState
-    data class Error(val failure: HidFailure) : HidLifecycleState
+    data class Error(val failure: HidFailure, val failedHost: String? = null,
+        val recovery: LinkRecovery? = null) : HidLifecycleState
 }
+
+enum class LinkRecovery { EXISTING_PAIR, REPORTS_CHANGED, AFTER_RELAY, PROFILE_CHANGED, REPEATED, COMMAND, PREVIOUS_HOST }
 
 enum class HidFailure {
     BINDING_REJECTED,
@@ -26,40 +29,17 @@ enum class HidFailure {
     LINK_DROPPED,
 }
 
-internal fun shouldDiagnoseHidIncompatibility(
-    failure: HidFailure,
-    previouslyRegistered: Boolean,
-    appInForeground: Boolean,
-): Boolean = appInForeground && !previouslyRegistered &&
-    failure.indicatesLikelyDeviceIncompatibility()
-
-/**
- * A synchronous rejection that persists through the bounded retry policy is the best signal
- * Android exposes for firmware that does not provide a usable HID Device role. Callback timeouts
- * remain inconclusive because some OEM stacks acknowledge a successful command late or not at all.
- */
-internal fun HidFailure.indicatesLikelyDeviceIncompatibility(): Boolean = when (this) {
-    HidFailure.BINDING_REJECTED,
-    HidFailure.REGISTRATION_REJECTED -> true
-    HidFailure.BINDING_TIMEOUT,
-    HidFailure.REGISTRATION_TIMEOUT,
-    HidFailure.CONNECTION_REJECTED, HidFailure.LINK_DROPPED -> false
-}
-
 internal fun isRegistrationCallbackActionable(
     registered: Boolean,
     registrationCommandAccepted: Boolean,
 ): Boolean = !registered || registrationCommandAccepted
 
 internal fun shouldBlockServiceStatePublication(
-    incompatibleVerdictLatched: Boolean,
-    publishingIncompatibleVerdict: Boolean,
     capabilityCheckRunning: Boolean,
     currentStateIsCapabilityCheck: Boolean,
     publishingOperationalState: Boolean,
 ): Boolean =
-    (incompatibleVerdictLatched && !publishingIncompatibleVerdict) ||
-        (capabilityCheckRunning && currentStateIsCapabilityCheck && publishingOperationalState)
+    capabilityCheckRunning && currentStateIsCapabilityCheck && publishingOperationalState
 
 data class RetryPolicy(
     val maxAttempts: Int = 3,

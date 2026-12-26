@@ -5,6 +5,8 @@ import dev.arnv.bluke.hasBluetoothPermissions
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothDevice
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import android.bluetooth.BluetoothHidDevice
 import android.bluetooth.BluetoothHidDeviceAppSdpSettings
 import android.bluetooth.BluetoothProfile
@@ -56,6 +58,8 @@ internal enum class LinkCheck { ACCESS, OFF, UNSUPPORTED, SERVICE, PAIR, WAIT, D
 class BluetoothKeyboardManager(
     private val context: Context,
     private val reconciliationDispatcher: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.IO,
+    private val useBle: Boolean = false,
+    private var recoveryHost: String? = null,
 ) {
     private companion object {
         const val PROXY_CALLBACK_TIMEOUT_MILLIS = 8_000L
@@ -71,7 +75,37 @@ class BluetoothKeyboardManager(
     }
 
     private val mouseBudget = MouseReportBudget()
+    private val padTail = PendingPadReport()
     private val reportDiagnostics = HidReportDiagnostics()
+    private var lastReportAt = 0L
+
+    // Only while a controller is visible. After a minute without user activity
+    // allow power saving unless the user chose sustained low latency.
+    internal suspend fun warmInputLink(host: String, forwardingEpoch: Long? = null) {
+        if (useBle) return
+        val sustained = appPreferences.getBoolean(InputWarmth.KEY, false)
+        val opened = android.os.SystemClock.elapsedRealtime()
+        var lastPulse = 0L
+        while (true) {
+            val interval = synchronized(connectionSelectionLock) {
+                // A focus change releases held inputs without changing the host.
+                // Passthrough, unlike the on-screen controls, owns one exact epoch.
+                val epoch = inputEpochFor(host)
+                if (forwardingEpoch != null && epoch != forwardingEpoch) return
+                if (!appInForeground || epoch == null) return@synchronized 500L
+                val now = android.os.SystemClock.elapsedRealtime()
+                if (InputWarmth.due(now, opened, lastReportAt, lastPulse, sustained) &&
+                    mouseBudget.idleAndReleased(epoch) && hostReports.read(2)?.firstOrNull() == 0.toByte()) {
+                    val device = _connectedDevice.value ?: return
+                    submitReport(device, 2, ByteArray(5), pulse = true)
+                    lastPulse = now
+                }
+                if (InputWarmth.active(now, opened, lastReportAt, sustained)) 80L else 500L
+            }
+            delay(interval)
+        }
+    }
+
 
     private fun logHidEvent(event: String) {
         if (!DeveloperLogManager.isEnabled) return
@@ -85,17 +119,23 @@ class BluetoothKeyboardManager(
     }
 
     @SuppressLint("MissingPermission")
-    private fun submitReport(dev: BluetoothDevice, reportId: Int, report: ByteArray, retrySafe: Boolean = false) {
+    private fun submitReport(dev: BluetoothDevice, reportId: Int, report: ByteArray, retrySafe: Boolean = false,
+                             reportMode: GamepadDpadOutputMode = gamepadDpadOutputMode, pulse: Boolean = false) {
+        if (useBle) return routeBle(reportId, report)
         val hid = hidDeviceProfile
         val epoch = connectionEpoch.get()
         val reports = hostReports
-        val reportMode = gamepadDpadOutputMode
+        if (registeredApple && reportId != 1 && reportId != 2 && reportId != 4) return
         val queuedAt = android.os.SystemClock.elapsedRealtime()
+        if (!pulse) lastReportAt = queuedAt
         if (hid != null && !closed) {
+            if (reportId != 3 || !retrySafe) padTail.barrier()
+            else if (padTail.replaceOrQueue(epoch, report)) return
             if (reportId != 2) mouseBudget.barrier()
             else if (!mouseBudget.reserve(epoch, report)) return
             try {
                 reportExecutor.submit {
+                    if (reportId == 3) padTail.begin(report)
                     if (reportId == 2) mouseBudget.begin(report)
                     try {
                         if (closed || epoch != connectionEpoch.get() || hid !== hidDeviceProfile ||
@@ -128,6 +168,7 @@ class BluetoothKeyboardManager(
                     }
                 }
             } catch (_: java.util.concurrent.RejectedExecutionException) {
+                if (reportId == 3) padTail.begin(report)
                 if (reportId == 2) mouseBudget.complete()
                 // close() may shut down the executor between the guard and submission.
             }
@@ -149,8 +190,21 @@ class BluetoothKeyboardManager(
     private val _scannedDevices = MutableStateFlow<List<BluetoothDevice>>(emptyList())
     val scannedDevices: StateFlow<List<BluetoothDevice>> = _scannedDevices
 
-    private val _isScanning = MutableStateFlow(false)
-    val isScanning: StateFlow<Boolean> = _isScanning
+    private val _scan = MutableStateFlow(ScanProgress.IDLE)
+    val scan: StateFlow<ScanProgress> = _scan
+    private var scanDeadline: Job? = null
+    private var pairingDeadline: Job? = null
+    private var ownedBond: BluetoothDevice? = null
+    private val cancelledUntil = mutableMapOf<String, Long>()
+
+    // A disconnect acknowledgement may race a final CONNECTED callback.
+    private fun recentlyCancelled(address: String): Boolean =
+        (cancelledUntil[address] ?: 0L) > android.os.SystemClock.elapsedRealtime()
+
+    private var requestedBond: String? = null
+    internal val pairingTarget: String? get() = requestedBond?.takeIf {
+        it == _connectionTargetAddress.value && pairingDeadline?.isActive == true
+    }
 
     private val _capsLockState = MutableStateFlow(false)
     val capsLockState: StateFlow<Boolean> = _capsLockState
@@ -171,6 +225,10 @@ class BluetoothKeyboardManager(
     @Volatile private var hidDeviceProfile: BluetoothHidDevice? = null
     @Volatile private var closed = false
     private val connectionEpoch = AtomicLong()
+    private val routeChanges = MutableStateFlow(0L)
+    private fun advanceEpoch() {
+        routeChanges.value = connectionEpoch.incrementAndGet()
+    }
     private val connectionSelectionLock = Any()
     private var reconciliation: Job? = null
     private val checkingLink = MutableStateFlow(false)
@@ -207,17 +265,61 @@ class BluetoothKeyboardManager(
     private val capabilityCheckGeneration = AtomicLong()
     @Volatile private var capabilityCheckJob: Job? = null
     @Volatile private var pendingProxyBinding: CompletableDeferred<BluetoothHidDevice?>? = null
-    @Volatile private var incompatibleVerdictLatched = false
-    @Volatile private var incompatibleVerdictMessage: String? = null
     @Volatile private var registrationCommandAccepted = false
     private val retryPolicy = RetryPolicy()
     private var isReceiverRegistered = false
     private var isBondReceiverRegistered = false
 
+    private val accessoryArrival = MutableStateFlow<AccessoryArrival?>(null)
+    internal val recentAccessory: StateFlow<AccessoryArrival?> = accessoryArrival
+
+    @SuppressLint("MissingPermission")
+    private fun accessoryEvent(intent: Intent) {
+        @Suppress("DEPRECATION")
+        val device = intent.getParcelableExtra<BluetoothDevice>(BluetoothDevice.EXTRA_DEVICE) ?: return
+        if (intent.action == BluetoothDevice.ACTION_ACL_DISCONNECTED) {
+            if (accessoryArrival.value?.address == device.address) accessoryArrival.value = null
+            return
+        }
+        if (runCatching {
+                device.bondState == BluetoothDevice.BOND_BONDED &&
+                    isHidAccessoryClass(device.bluetoothClass?.deviceClass ?: 0)
+            }.getOrDefault(false)) {
+            accessoryArrival.value = AccessoryArrival(device.address, android.os.SystemClock.elapsedRealtime())
+        }
+    }
+
     private val bondStateReceiver = object : BroadcastReceiver() {
         @SuppressLint("MissingPermission")
         override fun onReceive(c: Context?, intent: Intent?) {
             val action = intent?.action ?: return
+            if (closed) return
+            if (action == BluetoothDevice.ACTION_ACL_CONNECTED || action == BluetoothDevice.ACTION_ACL_DISCONNECTED) {
+                if (!useBle) accessoryEvent(intent)
+                return
+            }
+            if (action == BluetoothAdapter.ACTION_STATE_CHANGED) accessoryArrival.value = null
+            if (useBle) {
+                when (action) {
+                    BluetoothAdapter.ACTION_STATE_CHANGED -> if (appInForeground) {
+                        relay?.radioChanged()
+                        refreshRelayDevices()
+                    }
+                    BluetoothDevice.ACTION_BOND_STATE_CHANGED -> {
+                        @Suppress("DEPRECATION")
+                        val device = intent.getParcelableExtra<BluetoothDevice>(BluetoothDevice.EXTRA_DEVICE) ?: return
+                        refreshRelayDevices()
+                        val state = runCatching { device.bondState }.getOrNull()
+                        if (state == BluetoothDevice.BOND_BONDED && pairingTarget == device.address) connectDevice(device)
+                        if (state == BluetoothDevice.BOND_NONE) {
+                            if (_connectionTargetAddress.value == device.address) endRelayRequest(false)
+                            pairingHistory.forgotten(device.address)
+                            relay?.forget(device)
+                        }
+                    }
+                }
+                return
+            }
             if (action == BluetoothAdapter.ACTION_STATE_CHANGED) {
                 logHidEvent("broadcast adapter state=${intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, -1)} previous=${intent.getIntExtra(BluetoothAdapter.EXTRA_PREVIOUS_STATE, -1)}")
                 when (intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR)) {
@@ -244,12 +346,16 @@ class BluetoothKeyboardManager(
                             }
                         }
                         BluetoothDevice.BOND_BONDED -> {
+                            if (prevBondState == BluetoothDevice.BOND_BONDING) {
+                                pairingHistory.paired(device.address, isAppRegistered && !switchingGamepadDescriptor, _connectedDevice.value?.address == device.address, registeredApple)
+                            }
                             updateBondedDevices()
-                            if (_connectionTargetAddress.value == device.address) {
-                                connectDevice(device)
+                            synchronized(connectionSelectionLock) {
+                                if (_connectionTargetAddress.value == device.address) connectDevice(device)
                             }
                         }
                         BluetoothDevice.BOND_NONE -> {
+                            pairingHistory.forgotten(device.address)
                             updateBondedDevices()
                             synchronized(connectionSelectionLock) {
                             if (_connectionTargetAddress.value != device.address) return
@@ -274,6 +380,10 @@ class BluetoothKeyboardManager(
         if (!isBondReceiverRegistered) {
             try {
                 val filter = IntentFilter().apply {
+                    if (!useBle) {
+                        addAction(BluetoothDevice.ACTION_ACL_CONNECTED)
+                        addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED)
+                    }
                     addAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED)
                     addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
                 }
@@ -291,6 +401,21 @@ class BluetoothKeyboardManager(
 
     // 8-byte Keyboard HID report parameters
     @Volatile private var hostReports = HidHostReports()
+    private val mouseFormat = MutableStateFlow(false)
+    private val padFormat = MutableStateFlow(false)
+    internal val compactMouseState: StateFlow<Boolean> get() = mouseFormat
+    internal val compactPadState: StateFlow<Boolean> get() = padFormat
+
+    private fun updateFormats(address: String, hint: Boolean? = null) {
+        val mouse = registeredApple || pairingHistory.compactMouse(address, hint)
+        val pad = pairingHistory.compactGamepad(address, hint)
+        if (mouse != hostReports.compactMouse) mouseBudget.barrier()
+        if (pad != hostReports.compactGamepad) padTail.barrier()
+        hostReports.compactMouse = mouse
+        hostReports.compactGamepad = pad
+        mouseFormat.value = mouse
+        padFormat.value = pad
+    }
     private val reportId = 1
     private var activeModifiers = 0
     private val activeKeys = ByteArray(6)
@@ -300,7 +425,7 @@ class BluetoothKeyboardManager(
         @SuppressLint("MissingPermission")
         override fun onReceive(c: Context?, intent: Intent?) {
             val action = intent?.action ?: return
-            if (radioBlocked) return
+            if (closed || radioBlocked || _scan.value != ScanProgress.SEARCHING) return
             when (action) {
                 BluetoothDevice.ACTION_FOUND -> {
                     val device: BluetoothDevice? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -316,11 +441,11 @@ class BluetoothKeyboardManager(
                         }
                     }
                 }
-                BluetoothAdapter.ACTION_DISCOVERY_STARTED -> {
-                    _isScanning.value = true
-                }
                 BluetoothAdapter.ACTION_DISCOVERY_FINISHED -> {
-                    _isScanning.value = false
+                    // A previous cancellation can arrive after a new discovery has begun.
+                    if (runCatching { bluetoothAdapter?.isDiscovering }.getOrNull() != true) {
+                        _scan.compareAndSet(ScanProgress.SEARCHING, ScanProgress.COMPLETE)
+                    }
                 }
             }
         }
@@ -328,14 +453,14 @@ class BluetoothKeyboardManager(
 
     // Composite Keyboard, Mouse/Trackpad, Gamepad & Consumer Control HID Descriptor definition
 
-    private fun sdpSettings(mode: GamepadDpadOutputMode): BluetoothHidDeviceAppSdpSettings? {
+    private fun sdpSettings(mode: GamepadDpadOutputMode, apple: Boolean): BluetoothHidDeviceAppSdpSettings? {
         return try {
             BluetoothHidDeviceAppSdpSettings(
                 "Bluke",                         // Name
                 "Wireless Controller Combo",    // Description
                 "Bluke",                         // Provider
                 BluetoothHidDevice.SUBCLASS1_COMBO, // Subclass
-                hidDescriptorForMode(mode)       // One descriptor for every report mapping
+                hidDescriptorForMode(mode, apple)
             )
         } catch (e: Throwable) {
             Log.e("BlukeBT", "Failed to create BluetoothHidDeviceAppSdpSettings (${e.javaClass.simpleName})")
@@ -345,6 +470,20 @@ class BluetoothKeyboardManager(
 
     private val sharedPrefs = context.getSharedPreferences("bluetooth_keyboard_prefs", Context.MODE_PRIVATE)
     private val appPreferences = context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
+    internal val pairingHistory = PairingHistory(appPreferences)
+    @Volatile private var registeredApple = false
+    @Volatile private var selectedApple = pairingHistory.apple
+
+    internal fun selectAppleProfile(enabled: Boolean): Boolean = synchronized(connectionSelectionLock) {
+        if (closed || switchingGamepadDescriptor || sessionOperationJob?.isActive == true ||
+            gamepadDescriptorSwitchJob?.isActive == true || _hasPendingConnection.value ||
+            registrationMutex.isLocked) return false
+        selectedApple = enabled
+        appPreferences.edit { putBoolean(APPLE_PROFILE, enabled) }
+        if (!useBle && appRegistrationState.value && registeredApple != enabled) switchGamepadDescriptor()
+        true
+    }
+
     @Volatile
     private var gamepadDpadOutputMode = GamepadDpadOutputMode.fromPreference(
         appPreferences.getString(GAMEPAD_DPAD_MODE_PREFERENCE, null),
@@ -428,6 +567,8 @@ class BluetoothKeyboardManager(
 
     private val connectSequence = AtomicLong()
     private val connectRequestProcessor = LatestRequestProcessor(managerScope, ::connectWhenReady)
+    // Pairing can become a connection without changing the address or the busy flag.
+    internal val outgoingSequence = connectRequestProcessor.pending.map { it?.sequence }
     private val _connectionTargetAddress = MutableStateFlow<String?>(null)
     val connectionTargetAddress: StateFlow<String?> = _connectionTargetAddress
     private val _hasPendingConnection = MutableStateFlow(false)
@@ -479,6 +620,16 @@ class BluetoothKeyboardManager(
     }
 
     fun setAppInForeground(foreground: Boolean) {
+        if (useBle) {
+            if (closed) return
+            appInForeground = foreground
+            _appVisible.value = foreground
+            if (foreground) refreshRelayDevices() else {
+                relay?.suspendSession()
+                if (relayDeadline != null) endRelayRequest(false)
+            }
+            return
+        }
         logHidEvent("visibility requested=$foreground")
         if (closed || appInForeground == foreground) return
         appInForeground = foreground
@@ -508,16 +659,77 @@ class BluetoothKeyboardManager(
 
     @Volatile private var profileListener: BluetoothProfile.ServiceListener = newProfileListener()
 
+    private val bleHandler by lazy { android.os.Handler(android.os.Looper.getMainLooper()) }
+    private var bleRoute = BleRoute<String>()
+    private val bleReports = MutableStateFlow(emptySet<Int>())
+    internal val relay = if (useBle) BleRelay(context, ::publishBle, ::applyLeds, recoveryHost) else null
+
+    private fun applyLeds(bits: Int) {
+        _numLockState.value = bits and 1 != 0
+        _capsLockState.value = bits and 2 != 0
+        _scrollLockState.value = bits and 4 != 0
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun publishBle(host: BluetoothDevice?, ids: Set<Int>): Unit = synchronized(connectionSelectionLock) {
+        if (closed) return
+        val previous = bleRoute
+        bleRoute = BleRoute(host?.address, ids.toSet())
+        bleReports.value = bleRoute.reports
+        val changed = previous.host != bleRoute.host
+        if (bleRoute.invalidates(previous)) {
+            advanceEpoch()
+            resetKeyboardState()
+            if (changed) applyLeds(0)
+            if (!changed) relay?.release()
+        }
+        if (host != null) {
+            endRelayRequest(false)
+            if (_scan.value == ScanProgress.SEARCHING) stopScanning()
+        }
+        registeredGamepadMode = gamepadDpadOutputMode.takeIf { 3 in ids }
+        _connectedDevice.value = host
+        appRegistrationState.value = host != null
+        _lifecycleState.value = if (host == null) HidLifecycleState.Idle else HidLifecycleState.Connected(host.address)
+        _serviceState.value = if (host == null) BluetoothState.ReadyDisconnected
+            else BluetoothState.Connected(runCatching { host.name }.getOrNull() ?: host.address)
+    }
+
+    // IME events can arrive off the UI thread. Never let a main-thread release
+    // overtake a press already posted to the handler. Access under connectionSelectionLock.
+    private var blePosted = 0
+    private fun dispatchBle(action: () -> Unit) {
+        if (blePosted == 0 && android.os.Looper.myLooper() == bleHandler.looper) {
+            action()
+        } else {
+            blePosted++
+            if (!bleHandler.post {
+                synchronized(connectionSelectionLock) {
+                    blePosted--
+                    action()
+                }
+            }) blePosted--
+        }
+    }
+
+    private fun routeBle(id: Int, bytes: ByteArray) {
+        val token = connectionEpoch.get()
+        if (closed || id !in bleRoute.reports) return
+        dispatchBle {
+            if (bleRoute.accepts(id, token, connectionEpoch.get(), closed))
+                relay?.let { link -> link.epoch()?.let { link.send(it, id, bytes) } }
+        }
+    }
+
     init {
         try {
             logHidEvent("manager init manufacturer=${Build.MANUFACTURER} model=${Build.MODEL} sdk=${Build.VERSION.SDK_INT} autoConnect=${appPreferences.getBoolean("auto_connect", true)}")
             appPreferences.registerOnSharedPreferenceChangeListener(behaviorPreferenceListener)
-            checkBluetoothCapabilities()
+            if (!useBle) checkBluetoothCapabilities()
             registerBondReceiver()
         } catch (e: Throwable) {
             Log.e("BluetoothKeyboard", "Error during init (${e.javaClass.simpleName})")
-            publishServiceState(BluetoothState.ProfileNotSupported)
-            _statusMessage.value = context.getString(R.string.ui_bluetooth_hid_profile_is_not_supported_on_this_device_firmware)
+            reportStartupFailure(HidFailure.BINDING_REJECTED)
         }
     }
 
@@ -534,7 +746,9 @@ class BluetoothKeyboardManager(
         reconciliation = null
         checkingLink.value = false
         proxyLossCount = 0
-        _isScanning.value = false
+        scanDeadline?.cancel()
+        pairingDeadline?.cancel()
+        _scan.value = ScanProgress.IDLE
         _scannedDevices.value = emptyList()
         audioSweep = Any()
         sessionOperationJob?.cancel()
@@ -550,9 +764,8 @@ class BluetoothKeyboardManager(
         _hasPendingConnection.value = false
         _connectionTargetAddress.value = null
         _connectedDevice.value = null
-        connectionEpoch.incrementAndGet()
+        advanceEpoch()
         registrationCommandAccepted = false
-        clearIncompatibleVerdict()
         _lifecycleState.value = HidLifecycleState.Idle
         resetKeyboardState()
         _statusMessage.value = context.getString(R.string.ui_bluetooth_is_currently_turned_off_please_enable_bluetooth)
@@ -570,6 +783,7 @@ class BluetoothKeyboardManager(
     }
 
     fun checkBluetoothCapabilities() {
+        if (useBle) return
         if (closed) return
         if (bluetoothAdapter == null) {
             registrationCommandAccepted = false
@@ -597,12 +811,6 @@ class BluetoothKeyboardManager(
             }
         }
 
-        if (incompatibleVerdictLatched) {
-            publishServiceState(BluetoothState.ProfileNotSupported)
-            _statusMessage.value = incompatibleVerdictMessage
-                ?: context.getString(R.string.ui_this_device_appears_incompatible_with_the_bluetooth_hid_device_role)
-            return
-        }
 
         if (switchingGamepadDescriptor || sessionOperationJob?.isActive == true) return
 
@@ -638,17 +846,26 @@ class BluetoothKeyboardManager(
         }
     }
 
+    private fun failPairing() {
+        requestedBond = null
+        _hasPendingConnection.value = false
+        _connectionTargetAddress.value = null
+        val current = _connectedDevice.value
+        _lifecycleState.value = if (current != null && isAppRegistered) HidLifecycleState.Connected(current.address)
+            else HidLifecycleState.Error(HidFailure.CONNECTION_REJECTED)
+        _statusMessage.value = context.getString(R.string.ui_couldnt_connect)
+    }
+
     @SuppressLint("MissingPermission")
     fun startScanning() {
-        if (radioBlocked || incompatibleVerdictLatched || bluetoothAdapter == null || !bluetoothAdapter.isEnabled) return
-
+        if (closed || radioBlocked || bluetoothAdapter == null || _scan.value == ScanProgress.SEARCHING) return
+        scanDeadline?.cancel()
         _scannedDevices.value = emptyList()
 
         if (!isReceiverRegistered) {
             try {
                 val filter = IntentFilter().apply {
                     addAction(BluetoothDevice.ACTION_FOUND)
-                    addAction(BluetoothAdapter.ACTION_DISCOVERY_STARTED)
                     addAction(BluetoothAdapter.ACTION_DISCOVERY_FINISHED)
                 }
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -659,29 +876,39 @@ class BluetoothKeyboardManager(
                 isReceiverRegistered = true
             } catch (e: Exception) {
                 Log.e("BluetoothKeyboard", "Error registering discovery receiver (${e.javaClass.simpleName})")
-                _statusMessage.value = "Failed to register scanner: ${e.localizedMessage}"
+                _scan.value = ScanProgress.ERROR
+                _statusMessage.value = context.getString(R.string.scan_failed)
+                return
             }
         }
 
         try {
-            if (bluetoothAdapter.isDiscovering) {
-                bluetoothAdapter.cancelDiscovery()
-            }
-            val started = bluetoothAdapter.startDiscovery()
+            val started = bluetoothAdapter.isDiscovering || bluetoothAdapter.startDiscovery()
             if (started) {
-                _isScanning.value = true
+                _scan.value = ScanProgress.SEARCHING
+                scanDeadline = managerScope.launch(Dispatchers.Main) {
+                    delay(30_000)
+                    if (_scan.compareAndSet(ScanProgress.SEARCHING, ScanProgress.ERROR)) {
+                        runCatching { bluetoothAdapter.cancelDiscovery() }
+                    }
+                }
                 _statusMessage.value = context.getString(R.string.ui_scanning_for_other_bluetooth_hosts)
             } else {
-                _statusMessage.value = context.getString(R.string.ui_failed_to_start_bluetooth_discovery_scanning)
+                _scan.value = ScanProgress.ERROR
+                _statusMessage.value = context.getString(R.string.scan_failed)
             }
         } catch (e: Exception) {
             Log.e("BluetoothKeyboard", "Error during discovery initialization (${e.javaClass.simpleName})")
-            _statusMessage.value = "Scanning error: ${e.localizedMessage}"
+            _scan.value = ScanProgress.ERROR
+            _statusMessage.value = context.getString(R.string.scan_failed)
         }
     }
 
     @SuppressLint("MissingPermission")
     fun stopScanning() {
+        if (useBle && _scan.value == ScanProgress.IDLE) return
+        scanDeadline?.cancel()
+        _scan.value = ScanProgress.IDLE
         if (bluetoothAdapter == null) return
         try {
             if (bluetoothAdapter.isDiscovering) {
@@ -690,13 +917,12 @@ class BluetoothKeyboardManager(
         } catch (e: Exception) {
             Log.e("BluetoothKeyboard", "Error stopping discovery (${e.javaClass.simpleName})")
         }
-        _isScanning.value = false
     }
 
     @SuppressLint("MissingPermission")
     fun pairDevice(device: BluetoothDevice): Unit = synchronized(connectionSelectionLock) {
         logHidEvent("request pair device=${device.address} bondState=${device.bondState}")
-        if (closed || radioBlocked || incompatibleVerdictLatched) return
+        if (closed || radioBlocked) return
         if (switchingGamepadDescriptor || sessionOperationJob?.isActive == true) return
         if (_hasPendingConnection.value && _connectionTargetAddress.value == device.address &&
             device.bondState == BluetoothDevice.BOND_BONDING) return
@@ -706,28 +932,98 @@ class BluetoothKeyboardManager(
         _connectionTargetAddress.value = device.address
         _hasPendingConnection.value = true
         stopScanning()
+        pairingDeadline?.cancel()
         val dName = device.name ?: device.address
         _statusMessage.value = "Requesting Bluetooth Pairing with '$dName'..."
         try {
-            val success = device.createBond()
+            cancelledUntil.remove(device.address)
+            ownedBond = null
+            val joining = device.bondState == BluetoothDevice.BOND_BONDING
+            val success = joining || device.createBond()
+            if (success && !joining) ownedBond = device
             logHidEvent("result createBond device=${device.address} accepted=$success")
             if (success) {
                 _statusMessage.value = "Pairing requested. Approve prompt on '$dName'."
+                requestedBond = device.address
+                pairingDeadline = managerScope.launch(reconciliationDispatcher) {
+                    delay(60_000)
+                    synchronized(connectionSelectionLock) timeout@{
+                        if (closed || radioBlocked || _connectionTargetAddress.value != device.address ||
+                            !_hasPendingConnection.value || connectRequestProcessor.pending.value != null) return@timeout
+                        if (runCatching { device.bondState }.getOrNull() == BluetoothDevice.BOND_BONDED) {
+                            updateBondedDevices()
+                            connectDevice(device)
+                        } else failPairing()
+                    }
+                }
             } else {
-                _hasPendingConnection.value = false
-                _statusMessage.value = "Failed to start pairing request for '$dName'."
+                failPairing()
             }
         } catch (e: Exception) {
-            _hasPendingConnection.value = false
             Log.e("BluetoothKeyboard", "Error calling createBond (${e.javaClass.simpleName})")
-            _statusMessage.value = "Pairing failed: ${e.localizedMessage}"
+            failPairing()
+        }
+    }
+
+    private var relayDeadline: Job? = null
+
+    internal fun refreshRelayDevices() {
+        if (!useBle || closed) return
+        if (!context.hasBluetoothPermissions() || runCatching { bluetoothAdapter?.isEnabled }.getOrNull() != true) {
+            _bondedDevices.value = emptyList()
+            _scannedDevices.value = emptyList()
+            return
+        }
+        updateBondedDevices()
+    }
+
+    private fun endRelayRequest(timeout: Boolean) {
+        val address = _connectionTargetAddress.value
+        relayDeadline?.cancel()
+        relayDeadline = null
+        pairingDeadline?.cancel()
+        requestedBond = null
+        ownedBond = null
+        _connectionTargetAddress.value = null
+        _hasPendingConnection.value = false
+        if (timeout) {
+            relay?.disconnect()
+            _lifecycleState.value = HidLifecycleState.Error(HidFailure.CONNECTION_REJECTED, address)
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun selectRelayDevice(device: BluetoothDevice) {
+        if (closed || !context.hasBluetoothPermissions() || relay == null || _connectedDevice.value == device) return
+        if (_hasPendingConnection.value && pairingTarget != device.address) return
+        stopScanning()
+        if (device.bondState != BluetoothDevice.BOND_BONDED) {
+            pairDevice(device)
+            return
+        }
+        pairingDeadline?.cancel()
+        requestedBond = null
+        ownedBond = null
+        _connectionTargetAddress.value = device.address
+        _hasPendingConnection.value = true
+        relay.select(device.address)
+        relayDeadline = managerScope.launch(Dispatchers.Main) {
+            delay(18_000)
+            synchronized(connectionSelectionLock) {
+                if (!closed && _connectionTargetAddress.value == device.address && _connectedDevice.value == null)
+                    endRelayRequest(true)
+            }
         }
     }
 
     @SuppressLint("MissingPermission")
     fun connectDevice(device: BluetoothDevice, delayMs: Long = 0, automatic: Boolean = false): Unit = synchronized(connectionSelectionLock) {
+        if (useBle) {
+            if (runCatching { selectRelayDevice(device) }.isFailure) endRelayRequest(true)
+            return
+        }
         logHidEvent("request connect device=${device.address} delayMs=$delayMs automatic=$automatic")
-        if (closed || radioBlocked || incompatibleVerdictLatched) return
+        if (closed || radioBlocked) return
         if (switchingGamepadDescriptor) return // The switch owns the retained host and reconnect.
         if (sessionOperationJob?.isActive == true) {
             _statusMessage.value = context.getString(R.string.ui_bluetooth_recovery_is_in_progress_connect_when_it_finishes)
@@ -736,6 +1032,8 @@ class BluetoothKeyboardManager(
         val pending = connectRequestProcessor.pending.value
         if (pending?.device?.address == device.address && _hasPendingConnection.value &&
             !(pending.automatic && !automatic)) return
+        if (automatic && recentlyCancelled(device.address)) return
+        cancelledUntil.remove(device.address)
         lastConnectedDevice = device
         stopScanning()
         val dName = device.name ?: device.address
@@ -745,8 +1043,10 @@ class BluetoothKeyboardManager(
             pairDevice(device)
             return
         }
+        pairingDeadline?.cancel()
 
         if (!automatic) {
+            recoveryHost = null
             supersededHost = (pending?.device ?: _connectedDevice.value)?.address?.takeIf { it != device.address }
             if (_connectedDevice.value?.let { it != device } == true) releaseAllInputs()
         }
@@ -773,7 +1073,7 @@ class BluetoothKeyboardManager(
         val dName = device.name ?: device.address
         try {
             if (request.delayMillis > 0) delay(request.delayMillis)
-            if (closed || incompatibleVerdictLatched) return
+            if (closed) return
             // Share startup registration rather than starting a second retry cycle
             // immediately after the first one has timed out.
             val startup = capabilityCheckJob
@@ -782,14 +1082,21 @@ class BluetoothKeyboardManager(
                 if (!appRegistrationState.value) return
             }
             val hid = ensureHidReady() ?: return
-            if (closed || incompatibleVerdictLatched || hid !== hidDeviceProfile) return
+            if (closed || hid !== hidDeviceProfile || connectRequestProcessor.pending.value !== request) return
             if (_connectedDevice.value?.let { it != device } == true) awaitReports()
-            val result = connectionCoordinator.connect(device.address, allowHostSwitch = !request.automatic) { attempt ->
+            if (connectRequestProcessor.pending.value !== request) return
+            // A proven alternate route can recover sooner than repeating the same failed handshake.
+            val alternate = (context.applicationContext as? dev.arnv.bluke.BlukeApplication)?.automaticAccessories == true &&
+                pairingHistory.usedRelay(device.address) &&
+                runCatching { bluetoothAdapter?.bluetoothLeAdvertiser != null }.getOrDefault(false)
+            val result = connectionCoordinator.connect(device.address, allowHostSwitch = !request.automatic,
+                singleAttempt = alternate) { attempt ->
+                if (connectRequestProcessor.pending.value !== request) throw CancellationException("Selection changed")
                 _lifecycleState.value = HidLifecycleState.Connecting(device.address)
                 _statusMessage.value = "Connecting to '$dName' (attempt $attempt)..."
                 DeveloperLogManager.log("BluetoothKeyboard", "connect target=${device.address} request=${request.sequence} attempt=$attempt")
             }
-            if (closed || _connectionTargetAddress.value != device.address || hid !== hidDeviceProfile) return
+            if (closed || connectRequestProcessor.pending.value !== request || _connectionTargetAddress.value != device.address || hid !== hidDeviceProfile) return
             if (result == ConnectionResult.CONNECTED) {
                 publishConnectedHost(device, confirmedRequest = request.sequence)
             } else if (result == ConnectionResult.HOST_ALREADY_CONNECTED) {
@@ -798,12 +1105,12 @@ class BluetoothKeyboardManager(
                 _connectionTargetAddress.value = null
                 publishRegisteredUiState(scheduleReconnect = false)
             } else {
-                _lifecycleState.value = HidLifecycleState.Error(
-                    when {
-                        !appRegistrationState.value -> HidFailure.REGISTRATION_TIMEOUT
-                        result == ConnectionResult.LINK_DROPPED -> HidFailure.LINK_DROPPED
-                        else -> HidFailure.CONNECTION_REJECTED
-                    })
+                _lifecycleState.value = if (!appRegistrationState.value)
+                    HidLifecycleState.Error(HidFailure.REGISTRATION_TIMEOUT)
+                else pairingHistory.failedLink(device.address,
+                    if (result == ConnectionResult.LINK_DROPPED) HidFailure.LINK_DROPPED
+                    else HidFailure.CONNECTION_REJECTED, result,
+                        bonded = runCatching { device.bondState == BluetoothDevice.BOND_BONDED }.getOrDefault(false))
                 if (!appRegistrationState.value) publishServiceState(BluetoothState.ReadyDisconnected)
                 _statusMessage.value = when (result) {
                     ConnectionResult.LINK_DROPPED -> context.getString(R.string.ui_link_dropped)
@@ -832,10 +1139,61 @@ class BluetoothKeyboardManager(
         }
     }
 
+    internal fun cancelAction(address: String): (() -> Unit)? = synchronized(connectionSelectionLock) {
+        if (closed || !_hasPendingConnection.value || _connectionTargetAddress.value != address) return null
+        val attempt = relayDeadline
+        if (useBle && attempt != null) return@synchronized {
+            synchronized(connectionSelectionLock) {
+                if (!closed && attempt === relayDeadline && _connectionTargetAddress.value == address) {
+                    relay?.disconnect()
+                    endRelayRequest(false)
+                }
+            }
+        }
+        val request = connectRequestProcessor.pending.value
+        val deadline = pairingDeadline
+        if (request?.device?.address != address &&
+            !canCancelPairing(android.os.Build.VERSION.SDK_INT, address, pairingTarget, ownedBond?.address)) return null
+        return@synchronized {
+            synchronized(connectionSelectionLock) cancel@{
+                if (closed || radioBlocked || !_hasPendingConnection.value || _connectionTargetAddress.value != address ||
+                    request !== connectRequestProcessor.pending.value || deadline !== pairingDeadline) return@cancel
+                if (request == null) {
+                    if (android.os.Build.VERSION.SDK_INT < 37 || pairingTarget != address ||
+                        !runCatching { ownedBond?.cancelBondProcess() == true }.getOrDefault(false)) return@cancel
+                }
+                val now = android.os.SystemClock.elapsedRealtime()
+                cancelledUntil.entries.removeAll { it.value <= now }
+                cancelledUntil[address] = now + 15_000
+                pairingDeadline?.cancel()
+                requestedBond = null
+                ownedBond = null
+                connectRequestProcessor.clear()
+                _connectionTargetAddress.value = null
+                _hasPendingConnection.value = false
+                automaticReconnectAttempted = true
+                if (request != null && _connectedDevice.value != request.device) {
+                    try {
+                        hidDeviceProfile?.disconnect(request.device)
+                    } catch (_: SecurityException) {
+                        // Permission was revoked. The request is still invalidated locally.
+                    }
+                }
+                if (!useBle) publishRegisteredUiState(scheduleReconnect = false)
+            }
+        }
+    }
+
     @SuppressLint("MissingPermission")
     fun disconnectDevice(): Unit = synchronized(connectionSelectionLock) {
+        if (useBle) {
+            relay?.disconnect()
+            endRelayRequest(false)
+            return
+        }
+        pairingDeadline?.cancel()
         logHidEvent("request disconnect reason=explicit-disconnect")
-        if (closed || incompatibleVerdictLatched) return
+        if (closed) return
         if (sessionOperationJob?.isActive == true) return
         val interruptedSwitch = gamepadDescriptorSwitchJob?.takeIf { switchingGamepadDescriptor }
         if (interruptedSwitch != null) {
@@ -847,6 +1205,7 @@ class BluetoothKeyboardManager(
         _hasPendingConnection.value = false
         _connectionTargetAddress.value = null
         releaseAllInputs()
+        recoveryHost = null
         lastConnectedDeviceAddress = null
         automaticReconnectAttempted = true
         _statusMessage.value = context.getString(R.string.ui_disconnecting_physical_link)
@@ -882,48 +1241,22 @@ class BluetoothKeyboardManager(
     }
 
     private fun initProfileListener() {
-        if (incompatibleVerdictLatched || !appInForeground) return
+        if (!appInForeground) return
         _statusMessage.value = context.getString(R.string.ui_connecting_to_hid_service_profile_proxy)
         launchCapabilityCheck()
     }
 
-    private fun confirmIncompatibleVerdict(
-        message: String,
-        failure: HidFailure = HidFailure.REGISTRATION_REJECTED,
-    ) {
-        // A role that registered successfully is supported. Background/stack recovery
-        // failures must not turn a working phone into a permanently incompatible one.
-        if (!shouldDiagnoseHidIncompatibility(
-                failure = failure,
-                previouslyRegistered = previouslyRegistered,
-                appInForeground = appInForeground,
-            )) {
+    // Android can reject a second HID app, even on a fully supported phone.
+    // Leave the current generation eligible for recovery and a later accepted registration.
+    private fun reportStartupFailure(failure: HidFailure) {
+        synchronized(serviceStateLock) {
+            if (closed || radioBlocked || appRegistrationState.value) return
+            _lifecycleState.value = HidLifecycleState.Error(failure)
             publishServiceState(BluetoothState.ReadyDisconnected)
-            _statusMessage.value = context.getString(R.string.ui_bluetooth_hid_connection_interrupted_retry_connecting_or_toggle_bluetoot)
-            return
-        }
-        synchronized(serviceStateLock) {
-            if (radioBlocked) return
-            registrationCommandAccepted = false
-            appRegistrationState.value = false
-            incompatibleVerdictMessage = message
-            incompatibleVerdictLatched = true
-            _serviceState.value = BluetoothState.ProfileNotSupported
-            _statusMessage.value = message
-        }
-        connectRequestProcessor.clear()
-        _hasPendingConnection.value = false
-        _connectionTargetAddress.value = null
-        connectionEpoch.incrementAndGet()
-        _connectedDevice.value = null
-        lastConnectedDevice = null
-        stopScanning()
-    }
-
-    private fun clearIncompatibleVerdict() {
-        synchronized(serviceStateLock) {
-            incompatibleVerdictLatched = false
-            incompatibleVerdictMessage = null
+            _statusMessage.value = context.getString(when (failure) {
+                HidFailure.REGISTRATION_REJECTED -> R.string.remote_busy
+                else -> R.string.ui_start_detail
+            })
         }
     }
 
@@ -931,8 +1264,6 @@ class BluetoothKeyboardManager(
         if (radioBlocked && state != BluetoothState.PermissionRequired && state != BluetoothState.Unsupported)
             return@synchronized false
         val blocked = shouldBlockServiceStatePublication(
-            incompatibleVerdictLatched = incompatibleVerdictLatched,
-            publishingIncompatibleVerdict = state is BluetoothState.ProfileNotSupported,
             capabilityCheckRunning = capabilityCheckJob?.isActive == true,
             currentStateIsCapabilityCheck =
                 _serviceState.value is BluetoothState.InitializingCapabilities ||
@@ -942,11 +1273,7 @@ class BluetoothKeyboardManager(
                     state is BluetoothState.PairingMode ||
                     state is BluetoothState.Connected,
         )
-        if (incompatibleVerdictLatched && blocked) {
-            _serviceState.value = BluetoothState.ProfileNotSupported
-            incompatibleVerdictMessage?.let { _statusMessage.value = it }
-            false
-        } else if (blocked) {
+        if (blocked) {
             false
         } else {
             _serviceState.value = state
@@ -958,7 +1285,6 @@ class BluetoothKeyboardManager(
         if (closed || radioMissing()) return
         registrationCommandAccepted = false
         appRegistrationState.value = false
-        clearIncompatibleVerdict()
         lastRegistrationFailure = null
         _lifecycleState.value = HidLifecycleState.Idle
         publishServiceState(BluetoothState.CheckingCapabilities)
@@ -972,7 +1298,7 @@ class BluetoothKeyboardManager(
 
     private fun launchCapabilityCheck(replaceRunning: Boolean = false) {
         logHidEvent("capability check requested replaceRunning=$replaceRunning previouslyRegistered=$previouslyRegistered")
-        if (closed || radioBlocked || incompatibleVerdictLatched || !appInForeground || sessionOperationJob?.isActive == true) return
+        if (closed || radioBlocked || !appInForeground || sessionOperationJob?.isActive == true) return
         val jobToStart = synchronized(capabilityCheckLock) {
             val running = capabilityCheckJob
             if (running?.isActive == true && !replaceRunning) return
@@ -992,9 +1318,9 @@ class BluetoothKeyboardManager(
                                 capabilityCheckJob = null
                             }
                         }
-                        if (hid != null && appRegistrationState.value && !incompatibleVerdictLatched) {
+                        if (hid != null && appRegistrationState.value) {
                             publishRegisteredUiState(scheduleReconnect = true)
-                        } else if (!incompatibleVerdictLatched) {
+                        } else {
                             publishServiceState(BluetoothState.ReadyDisconnected)
                         }
                     }
@@ -1013,7 +1339,6 @@ class BluetoothKeyboardManager(
     }
 
     private suspend fun ensureHidReady(): BluetoothHidDevice? {
-        if (incompatibleVerdictLatched) return null
         val hid = bindHidProxy() ?: return null
         if (ensureRegistered(hid) && appRegistrationState.value) return hid
         // Late callbacks may still restore readiness, but must not trap a Connect
@@ -1061,16 +1386,7 @@ class BluetoothKeyboardManager(
             }
         }
 
-        _lifecycleState.value = HidLifecycleState.Error(lastFailure)
-        val failureMessage = when (lastFailure) {
-            HidFailure.BINDING_TIMEOUT -> context.getString(R.string.ui_bluetooth_hid_service_did_not_respond_try_toggling_bluetooth)
-            else -> context.getString(R.string.ui_this_device_appears_incompatible_android_repeatedly_rejected_the_bluetoo)
-        }
-        if (lastFailure.indicatesLikelyDeviceIncompatibility()) {
-            confirmIncompatibleVerdict(failureMessage, lastFailure)
-        } else {
-            _statusMessage.value = failureMessage
-        }
+        reportStartupFailure(lastFailure)
         return null
     }
 
@@ -1094,7 +1410,6 @@ class BluetoothKeyboardManager(
                 pendingProxyBinding?.complete(hid)
                 pendingProxyBinding = null
                 Log.d("BluetoothKeyboard", "HID Device profile proxy obtained — firmware supports HID peripheral role")
-                if (incompatibleVerdictLatched) return
 
                 // Attempt to restore connected state from active proxy connections before we unregister
                 try {
@@ -1104,7 +1419,7 @@ class BluetoothKeyboardManager(
         if (activeDev == null && !connectedDevs.isNullOrEmpty()) {
             // The stack gives no ordering guarantee. Never send to an arbitrary host.
             if (_hasPendingConnection.value) return
-            connectionEpoch.incrementAndGet()
+            advanceEpoch()
             _connectedDevice.value = null
             resetKeyboardState()
             _lifecycleState.value = HidLifecycleState.Registered
@@ -1135,7 +1450,7 @@ class BluetoothKeyboardManager(
                 registrationCommandAccepted = false
                 hidDeviceProfile = null
                 appRegistrationState.value = false
-                connectionEpoch.incrementAndGet()
+                advanceEpoch()
                 _connectedDevice.value = null
                 _lifecycleState.value = HidLifecycleState.Error(HidFailure.BINDING_TIMEOUT)
                 publishServiceState(BluetoothState.ReadyDisconnected)
@@ -1150,7 +1465,7 @@ class BluetoothKeyboardManager(
     private fun publishRegisteredUiState(
         scheduleReconnect: Boolean,
     ): Unit = synchronized(connectionSelectionLock) {
-        if (closed || incompatibleVerdictLatched) return
+        if (closed) return
         if (!appRegistrationState.value || hidDeviceProfile == null) {
             _connectedDevice.value = null
             if (_lifecycleState.value !is HidLifecycleState.Registering &&
@@ -1175,7 +1490,7 @@ class BluetoothKeyboardManager(
         if (activeDev == null && !connectedDevs.isNullOrEmpty()) {
             // The stack gives no ordering guarantee. Never send to an arbitrary host.
             if (_hasPendingConnection.value) return
-            connectionEpoch.incrementAndGet()
+            advanceEpoch()
             _connectedDevice.value = null
             resetKeyboardState()
             _lifecycleState.value = HidLifecycleState.Registered
@@ -1203,7 +1518,7 @@ class BluetoothKeyboardManager(
             sessionOperationJob?.isActive == true || connectRequestProcessor.pending.value != null) return
         val isAutoConnectEnabled = appPreferences.getBoolean("auto_connect", true)
         if (!isAutoConnectEnabled) return
-        lastConnectedDeviceAddress?.let { address ->
+        (recoveryHost ?: lastConnectedDeviceAddress)?.let { address ->
             try {
                 val lastDevice = bluetoothAdapter?.getRemoteDevice(address)
                 if (lastDevice != null && lastDevice.bondState == BluetoothDevice.BOND_BONDED) {
@@ -1226,8 +1541,12 @@ class BluetoothKeyboardManager(
         // previous host has drained its releases, or after another selection won.
         if (confirmedRequest != null && pending?.sequence != confirmedRequest) return
         if (pending != null && !pending.automatic && confirmedRequest == null) return
+        if (!closed && recentlyCancelled(device.address) && _connectedDevice.value != device) {
+            runCatching { hidDeviceProfile?.disconnect(device) }
+            return
+        }
         if (device.address == supersededHost && _connectionTargetAddress.value != device.address) return
-        if (closed || incompatibleVerdictLatched || !appRegistrationState.value ||
+        if (closed || !appRegistrationState.value ||
             (switchingGamepadDescriptor && _gamepadModeSwitchState.value != GamepadModeSwitchState.RECONNECTING) ||
             !canAdoptIncomingHost(device.address, _connectionTargetAddress.value,
                 _hasPendingConnection.value && pending?.automatic != true,
@@ -1246,14 +1565,18 @@ class BluetoothKeyboardManager(
         proxyLossCount = 0
         val isNewLink = current?.address != device.address
         if (isNewLink) {
-            connectionEpoch.incrementAndGet()
-            hostReports = HidHostReports()
+            if (_scan.value != ScanProgress.IDLE) stopScanning()
+            advanceEpoch()
+            hostReports = HidHostReports(apple = registeredApple)
+            pairingHistory.connected(device.address)
+            updateFormats(device.address)
         }
         automaticReconnectAttempted = true
         recordSupportedFirmware()
         _connectionTargetAddress.value = if (_hasPendingConnection.value) device.address else null
         _connectedDevice.value = device
         lastConnectedDevice = device
+        recoveryHost = null
         lastConnectedDeviceAddress = device.address
         _lifecycleState.value = HidLifecycleState.Connected(device.address)
         if (!publishServiceState(BluetoothState.Connected(device.name ?: context.getString(R.string.ui_paired_host)))) return
@@ -1288,12 +1611,7 @@ class BluetoothKeyboardManager(
             
             DeveloperLogManager.log("BluetoothKeyboard", "onAppStatusChanged: registered=$registered, device=${pluggedDevice?.address}")
 
-            if (incompatibleVerdictLatched) {
-                publishServiceState(BluetoothState.ProfileNotSupported)
-                _statusMessage.value = incompatibleVerdictMessage
-                    ?: context.getString(R.string.ui_this_device_appears_incompatible_with_the_bluetooth_hid_device_role)
-                return
-            }
+            if (registered) registeredApple = attempt.apple
             registeredGamepadMode = if (registered) attempt.mode else null
             appRegistrationState.value = registered
             if (registered) recordSupportedFirmware()
@@ -1303,7 +1621,7 @@ class BluetoothKeyboardManager(
                 if (isCapabilityCheckRunning()) return
                 publishRegisteredUiState(scheduleReconnect = true)
             } else {
-                connectionEpoch.incrementAndGet()
+                advanceEpoch()
                 _connectedDevice.value = null
                 audioSweep = Any()
                 if (!expectedTeardown && !registrationMutex.isLocked) {
@@ -1331,13 +1649,12 @@ class BluetoothKeyboardManager(
             }
             connectionCoordinator.onStateChanged(device.address, linkState)
             DeveloperLogManager.log("BluetoothKeyboard", "connection device=${device.address} state=$linkState target=${_connectionTargetAddress.value}")
-            if (incompatibleVerdictLatched) return
             when (state) {
                 BluetoothProfile.STATE_CONNECTING -> {
                     synchronized(connectionSelectionLock) {
                         // Observe Settings/host-initiated attempts without issuing any command
                         // or taking ownership away from an explicit in-app request.
-                        if (!_hasPendingConnection.value && !suppressIncomingConnection &&
+                        if (!recentlyCancelled(device.address) && !_hasPendingConnection.value && !suppressIncomingConnection &&
                             appRegistrationState.value && _connectedDevice.value == null &&
                             hidDeviceProfile?.getConnectionState(device) == BluetoothProfile.STATE_CONNECTING) {
                             // A fresh Settings handshake permits a previously superseded host again.
@@ -1352,7 +1669,9 @@ class BluetoothKeyboardManager(
                                     if (runCatching { hidDeviceProfile?.getConnectionState(device) }.getOrNull() == BluetoothProfile.STATE_CONNECTED) {
                                         publishConnectedHost(device)
                                     } else {
-                                        _lifecycleState.value = HidLifecycleState.Error(HidFailure.CONNECTION_REJECTED)
+                                        _lifecycleState.value = pairingHistory.failedLink(device.address,
+                                            HidFailure.CONNECTION_REJECTED, ConnectionResult.TIMED_OUT,
+                                            bonded = runCatching { device.bondState == BluetoothDevice.BOND_BONDED }.getOrDefault(false))
                                         _statusMessage.value = "Connection timed out. Select the host to try again."
                                     }
                                 }
@@ -1370,7 +1689,9 @@ class BluetoothKeyboardManager(
                         !suppressIncomingConnection && appRegistrationState.value &&
                         _lifecycleState.value == HidLifecycleState.Connecting(device.address) &&
                         hidDeviceProfile?.getConnectionState(device) == BluetoothProfile.STATE_DISCONNECTED) {
-                        _lifecycleState.value = HidLifecycleState.Error(HidFailure.CONNECTION_REJECTED)
+                        _lifecycleState.value = pairingHistory.failedLink(device.address,
+                            HidFailure.CONNECTION_REJECTED, ConnectionResult.LINK_DROPPED,
+                            bonded = runCatching { device.bondState == BluetoothDevice.BOND_BONDED }.getOrDefault(false))
                         _statusMessage.value = "The incoming connection did not complete. See the connection help below."
                         return
                     }
@@ -1411,7 +1732,7 @@ class BluetoothKeyboardManager(
                     reconciliation?.cancel()
                     reconciliation = null
                     checkingLink.value = false
-                    connectionEpoch.incrementAndGet()
+                    advanceEpoch()
                     _connectedDevice.value = null
                     audioSweep = Any()
                     resetKeyboardState()
@@ -1433,6 +1754,8 @@ class BluetoothKeyboardManager(
                 if (!ownsLink(device)) return
                 val result = when {
                     type != BluetoothHidDevice.REPORT_TYPE_OUTPUT -> BluetoothHidDevice.ERROR_RSP_UNSUPPORTED_REQ
+                    id.toInt() == 5 -> if (acceptPulse(data)) BluetoothHidDevice.ERROR_RSP_SUCCESS
+                        else BluetoothHidDevice.ERROR_RSP_INVALID_PARAM
                     id.toInt() != 1 -> BluetoothHidDevice.ERROR_RSP_INVALID_RPT_ID
                     !parseLedReport(data) -> BluetoothHidDevice.ERROR_RSP_INVALID_PARAM
                     else -> BluetoothHidDevice.ERROR_RSP_SUCCESS
@@ -1444,7 +1767,11 @@ class BluetoothKeyboardManager(
 
         override fun onInterruptData(device: BluetoothDevice, reportId: Byte, data: ByteArray) {
             synchronized(connectionSelectionLock) {
-                if (ownsLink(device) && reportId.toInt() == 1) parseLedReport(data)
+                if (!ownsLink(device)) return
+                when (reportId.toInt()) {
+                    1 -> parseLedReport(data)
+                    5 -> acceptPulse(data)
+                }
             }
         }
 
@@ -1457,7 +1784,7 @@ class BluetoothKeyboardManager(
                     else -> return
                 }
                 if (boot == hostReports.boot) return
-                hostReports = HidHostReports(boot, hostReports.leds)
+                hostReports = HidHostReports(boot, hostReports.leds, hostReports.compactGamepad, hostReports.compactMouse, registeredApple)
                 releaseAllInputs()
                 logHidEvent("protocol boot=$boot")
             }
@@ -1468,6 +1795,11 @@ class BluetoothKeyboardManager(
             synchronized(connectionSelectionLock) {
                 if (!ownsLink(device)) return
                 val hid = hidDeviceProfile ?: return
+                if (!registeredApple && type == BluetoothHidDevice.REPORT_TYPE_INPUT) {
+                    hostReports.observeInputRequest(id.toInt(), bufferSize)?.let { hint ->
+                        updateFormats(device.address, hint)
+                    }
+                }
                 val data = when (type) {
                     BluetoothHidDevice.REPORT_TYPE_INPUT -> hostReports.read(id.toInt())
                     BluetoothHidDevice.REPORT_TYPE_OUTPUT -> if (id.toInt() == 1) byteArrayOf(hostReports.leds) else null
@@ -1489,7 +1821,7 @@ class BluetoothKeyboardManager(
         override fun onVirtualCableUnplug(device: BluetoothDevice) {
             synchronized(connectionSelectionLock) {
                 if (!ownsLink(device)) return
-                connectionEpoch.incrementAndGet()
+                advanceEpoch()
                 reconciliation?.cancel()
                 reconciliation = null
                 checkingLink.value = false
@@ -1515,16 +1847,13 @@ class BluetoothKeyboardManager(
                 else -> return false
             }
             hostReports.leds = (ledByte and 0x1f).toByte()
-            _numLockState.value = (ledByte and 0x01) != 0
-            _capsLockState.value = (ledByte and 0x02) != 0
-            _scrollLockState.value = (ledByte and 0x04) != 0
+            applyLeds(ledByte)
             return true
         }
     }
 
     @SuppressLint("MissingPermission")
     private fun registerApp() {
-        if (incompatibleVerdictLatched) return
         _statusMessage.value = "Checking Bluetooth HID Device compatibility..."
         launchCapabilityCheck()
     }
@@ -1532,19 +1861,18 @@ class BluetoothKeyboardManager(
     @SuppressLint("MissingPermission")
     private suspend fun ensureRegistered(hid: BluetoothHidDevice, forceReset: Boolean = false, forModeSwitch: Boolean = false): Boolean =
         registrationMutex.withLock {
-            if (closed || incompatibleVerdictLatched || (!appInForeground && !_hasPendingConnection.value)) return@withLock false
-            if (appRegistrationState.value && !forceReset && registeredGamepadMode?.let {
+            if (closed || (!appInForeground && !_hasPendingConnection.value)) return@withLock false
+            if (appRegistrationState.value && registeredApple == selectedApple && !forceReset && registeredGamepadMode?.let {
                     !requiresGamepadDescriptorRestart(it, gamepadDpadOutputMode)
                 } == true) return@withLock true
             if (switchingGamepadDescriptor && !forModeSwitch) return@withLock false
             lastRegistrationFailure = null
             _lifecycleState.value = HidLifecycleState.Registering(1)
             val registrationMode = gamepadDpadOutputMode
-            val settings = sdpSettings(registrationMode)
+            val registrationApple = selectedApple
+            val settings = sdpSettings(registrationMode, registrationApple)
             if (settings == null) {
-                confirmIncompatibleVerdict(
-                    "Bluetooth HID Device role is not supported on this device.",
-                )
+                reportStartupFailure(HidFailure.BINDING_REJECTED)
                 return@withLock false
             }
 
@@ -1589,7 +1917,7 @@ class BluetoothKeyboardManager(
                                     registrationCommandAccepted = false
                                     registeredGamepadMode = null
                                     hidDeviceProfile = null
-                                    connectionEpoch.incrementAndGet()
+                                    advanceEpoch()
                                     runCatching { bluetoothAdapter?.closeProfileProxy(BluetoothProfile.HID_DEVICE, hid) }
                                 }
                             }
@@ -1611,10 +1939,10 @@ class BluetoothKeyboardManager(
                 override suspend fun registerApp(): Boolean = withContext(callbackDispatcher) {
                     if (closed || hid !== hidDeviceProfile || bluetoothAdapter?.isEnabled != true) return@withContext false
                     registrationCommandAccepted = false
-                    val attempt = HidRegistrationAttempt(registrationMode)
+                    val attempt = HidRegistrationAttempt(registrationMode, registrationApple)
                     activeRegistrationAttempt = attempt
                     if (DeveloperLogManager.isEnabled) {
-                        val descriptor = hidDescriptorForMode(registrationMode)
+                        val descriptor = hidDescriptorForMode(registrationMode, registrationApple)
                         val hash = java.security.MessageDigest.getInstance("SHA-256").digest(descriptor)
                             .joinToString("") { "%02x".format(it) }
                         logHidEvent("command register requestedMode=$registrationMode descriptorLength=${descriptor.size} descriptorSha256=$hash")
@@ -1644,9 +1972,7 @@ class BluetoothKeyboardManager(
             when (result) {
                 RegistrationResult.TeardownFailed -> {
                     lastRegistrationFailure = HidFailure.REGISTRATION_TIMEOUT
-                    _lifecycleState.value = HidLifecycleState.Error(HidFailure.REGISTRATION_TIMEOUT)
-                    _statusMessage.value = "HID cleanup did not finish. Retry Restart HID Service or toggle Bluetooth."
-                    publishServiceState(BluetoothState.ReadyDisconnected)
+                    reportStartupFailure(HidFailure.REGISTRATION_TIMEOUT)
                     return@withLock false
                 }
                 is RegistrationResult.Registered -> {
@@ -1668,27 +1994,16 @@ class BluetoothKeyboardManager(
             }
 
             val lastFailure = lastRegistrationFailure ?: HidFailure.REGISTRATION_REJECTED
-            _lifecycleState.value = HidLifecycleState.Error(lastFailure)
-            publishServiceState(BluetoothState.ReadyDisconnected)
-            val failureMessage = if (lastFailure == HidFailure.REGISTRATION_TIMEOUT) {
-                "HID registration callback timed out; support is inconclusive. Try toggling Bluetooth."
-            } else {
-                "This device appears incompatible: Android repeatedly rejected HID Device registration."
-            }
-            if (lastFailure.indicatesLikelyDeviceIncompatibility()) {
-                confirmIncompatibleVerdict(failureMessage, lastFailure)
-            } else {
-                _statusMessage.value = failureMessage
-            }
+            reportStartupFailure(lastFailure)
             false
         }
 
     @SuppressLint("MissingPermission")
     fun restartHidService(): Unit = synchronized(connectionSelectionLock) {
+        if (useBle) return
         if (closed || radioMissing()) return
         logHidEvent("request restartHidService")
         proxyLossCount = 0
-        if (closed || incompatibleVerdictLatched) return
         if (switchingGamepadDescriptor || sessionOperationJob?.isActive == true) return
         val capabilityJob = synchronized(capabilityCheckLock) {
             capabilityCheckGeneration.incrementAndGet()
@@ -1742,7 +2057,7 @@ class BluetoothKeyboardManager(
     @SuppressLint("MissingPermission")
     private fun switchGamepadDescriptor(): Unit = synchronized(connectionSelectionLock) {
         logHidEvent("request descriptor switch desiredMode=$gamepadDpadOutputMode")
-        if (closed || incompatibleVerdictLatched || sessionOperationJob?.isActive == true || gamepadDescriptorSwitchJob?.isActive == true) return
+        if (closed || sessionOperationJob?.isActive == true || gamepadDescriptorSwitchJob?.isActive == true) return
         val host = _connectedDevice.value ?: connectRequestProcessor.pending.value?.device
             ?: gamepadModeSwitchHost.takeIf { _gamepadModeSwitchError.value != null }
         releaseAllInputs()
@@ -1825,8 +2140,46 @@ class BluetoothKeyboardManager(
         if (host == null || _connectedDevice.value?.address != host) null else inputEpoch()
     }
 
+    internal data class ForwardingTarget(val host: BluetoothDevice, val epoch: Long, val reports: Set<Int>)
+
+    internal fun forwardingTarget(): ForwardingTarget? = synchronized(connectionSelectionLock) {
+        val epoch = inputEpoch() ?: return null
+        val host = _connectedDevice.value ?: return null
+        val reports = when {
+            useBle -> bleRoute.reports
+            registeredApple -> setOf(1, 2, 4)
+            else -> setOf(1, 2, 3, 4)
+        }
+        ForwardingTarget(host, epoch, reports)
+    }
+
+    // Re-read under the selection lock. A queued signal may describe a superseded host.
+    internal val forwardingTargets by lazy {
+        kotlinx.coroutines.flow.merge<Any?>(
+            routeChanges, bleReports, connectedDevice, serviceState, lifecycleState,
+            isRegistered, connectionTargetAddress, hasPendingConnection, isCheckingLink, gamepadModeSwitchState
+        ).map { forwardingTarget() }.distinctUntilChanged()
+    }
+
+    // The destination may change while the prompt is open or while settling a composite device.
+    internal fun retireClassicForAccessory(expected: ForwardingTarget): Boolean = synchronized(connectionSelectionLock) {
+        if (useBle || !appInForeground || radioBlocked || _scan.value == ScanProgress.SEARCHING ||
+            sessionOperationJob?.isActive == true || forwardingTarget() != expected) return false
+        // close invalidates input synchronously and queues neutral reports before unregister.
+        close()
+        true
+    }
+
+    internal fun idleForHandoff(): Boolean = synchronized(connectionSelectionLock) {
+        !closed && appInForeground && !radioBlocked && _connectedDevice.value == null &&
+            !_hasPendingConnection.value && _connectionTargetAddress.value == null &&
+            !switchingGamepadDescriptor && sessionOperationJob?.isActive != true &&
+            _scan.value != ScanProgress.SEARCHING && !checkingLink.value && !suppressIncomingConnection
+    }
+
     internal fun inputEpoch(): Long? = synchronized(connectionSelectionLock) {
-        if (closed || suppressIncomingConnection || switchingGamepadDescriptor) return null
+        if (useBle) return connectionEpoch.get().takeIf { !closed && _connectedDevice.value != null && bleRoute.ready }
+        if (closed || suppressIncomingConnection || switchingGamepadDescriptor || selectedApple != registeredApple) return null
         val session = sessionSnapshot(_serviceState.value, _lifecycleState.value, appRegistrationState.value,
             _connectedDevice.value?.address, _connectionTargetAddress.value, _hasPendingConnection.value, checkingLink.value)
         if (session.inputEnabled) connectionEpoch.get() else null
@@ -1836,6 +2189,7 @@ class BluetoothKeyboardManager(
     @SuppressLint("MissingPermission")
     internal suspend fun checkCurrentLink(): LinkCheck = kotlinx.coroutines.withContext(Dispatchers.IO) {
         if (!context.hasBluetoothPermissions()) return@withContext LinkCheck.ACCESS
+        if (useBle) return@withContext if (inputEpoch() != null) LinkCheck.READY else LinkCheck.WAIT
         val adapter = bluetoothAdapter ?: return@withContext LinkCheck.UNSUPPORTED
         val epoch = connectionEpoch.get()
         val profile = hidDeviceProfile
@@ -1861,6 +2215,38 @@ class BluetoothKeyboardManager(
     }
 
     // IME strokes can spend seconds queued before reaching the report executor.
+    private val pulses = kotlinx.coroutines.flow.MutableSharedFlow<Pair<Long, MotorPulse>>(
+        extraBufferCapacity = 1, onBufferOverflow = kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST)
+    internal val motorPulses: kotlinx.coroutines.flow.SharedFlow<Pair<Long, MotorPulse>> = pulses
+
+    private fun acceptPulse(data: ByteArray): Boolean {
+        if (registeredApple || hostReports.boot) return false
+        val current = inputEpoch() ?: return false
+        return pulses.tryEmit(current to (MotorPulse.parse(data) ?: return false))
+    }
+
+    internal fun forwardGyro(epoch: Long, rates: FloatArray) = synchronized(connectionSelectionLock) {
+        if (registeredApple || inputEpoch() != epoch || hostReports.boot || rates.size < 3) return
+        val dev = _connectedDevice.value ?: return
+        val packet = java.nio.ByteBuffer.allocate(12).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        for (i in 0..2) packet.putFloat(if (rates[i].isFinite()) rates[i] else 0f)
+        submitReport(dev, 6, packet.array())
+    }
+
+    internal fun forwardInput(epoch: Long, action: BluetoothKeyboardManager.() -> Unit): Boolean =
+        synchronized(connectionSelectionLock) {
+            if (inputEpoch() != epoch) return false
+            action()
+            true
+        }
+
+    // Only the owner that actually released the inputs can obtain a resume ticket.
+    internal fun releaseForwardedInput(epoch: Long): Long? = synchronized(connectionSelectionLock) {
+        if (connectionEpoch.get() != epoch || closed) return null
+        releaseAllInputs()
+        inputEpoch()
+    }
+
     internal fun sendQueuedKey(epoch: Long, code: Int, press: Boolean): Boolean =
         synchronized(connectionSelectionLock) {
             if (inputEpoch() != epoch) return false
@@ -1870,7 +2256,7 @@ class BluetoothKeyboardManager(
 
     @SuppressLint("MissingPermission")
     fun sendKey(keyCode: Int, isPress: Boolean): Unit = synchronized(connectionSelectionLock) {
-        if (inputEpoch() == null) return
+        if (inputEpoch() == null || (useBle && 1 !in bleRoute.reports)) return
         val dev = _connectedDevice.value ?: return
         
         val report = ByteArray(8)
@@ -1938,28 +2324,74 @@ class BluetoothKeyboardManager(
     }
 
     @SuppressLint("MissingPermission")
-    fun sendMouseReport(buttons: Byte, x: Byte, y: Byte, wheel: Byte): Unit = synchronized(connectionSelectionLock) {
+    fun sendMouseReport(buttons: Byte, x: Byte, y: Byte, wheel: Byte) =
+        sendPointer(buttons, x, y, wheel, 0)
+
+    // Keep the modifier and wheel on one session, preserving an already held Ctrl.
+    internal fun zoomByWheel(ticks: Byte): Unit = synchronized(connectionSelectionLock) {
+        if (ticks.toInt() == 0 || inputEpoch() == null) return
+        val ownCtrl = activeModifiers and 0x11 == 0
+        if (ownCtrl) sendKey(0xE0, true)
+        try { sendMouseReport(0, 0, 0, ticks) } finally {
+            if (ownCtrl) sendKey(0xE0, false)
+        }
+    }
+
+    fun sendHorizontalScroll(pan: Byte) = sendPointer(0, 0, 0, 0, pan)
+
+    internal fun sendPointer(buttons: Byte, x: Byte, y: Byte, wheel: Byte, pan: Byte): Unit = synchronized(connectionSelectionLock) {
         if (inputEpoch() == null) return
         val dev = _connectedDevice.value
         if (dev != null) {
-            val report = ByteArray(4)
+            val report = ByteArray(5)
             report[0] = buttons
             report[1] = x
             report[2] = y
             report[3] = wheel
+            report[4] = pan
             submitReport(dev, 2, report) // Mouse report ID is 2
         }
     }
 
+    internal fun setCompactMouse(address: String, enabled: Boolean): Boolean = synchronized(connectionSelectionLock) {
+        val device = _connectedDevice.value ?: return false
+        if (device.address != address || closed) return false
+        if (registeredApple) return false
+        pairingHistory.setCompactMouse(address, enabled)
+        hostReports.compactMouse = enabled
+        mouseFormat.value = enabled
+        mouseBudget.barrier()
+        submitReport(device, 2, ByteArray(5))
+        true
+    }
+
+    internal val compactGamepadEnabled get() = hostReports.compactGamepad
+
+    internal fun setCompactGamepad(address: String, enabled: Boolean): Boolean = synchronized(connectionSelectionLock) {
+        val device = _connectedDevice.value ?: return false
+        if (device.address != address || closed) return false
+        if (registeredApple) return false
+        pairingHistory.setCompactGamepad(address, enabled)
+        hostReports.compactGamepad = enabled
+        padFormat.value = enabled
+        padTail.barrier()
+        submitReport(device, 3, buildGamepadReport(0, 0, 0f, 0f, 0f, 0f, gamepadDpadOutputMode), retrySafe = true)
+        true
+    }
+
     @SuppressLint("MissingPermission")
-    fun sendGamepadReport(
+    internal fun sendGamepadReport(
         buttonMask: Int,
         dpadMask: Int,
         leftXFloat: Float,
         leftYFloat: Float,
         rightXFloat: Float,
-        rightYFloat: Float
+        rightYFloat: Float,
+        leftTrigger: Float? = null,
+        rightTrigger: Float? = null,
+        forwardingMode: GamepadDpadOutputMode? = null,
     ): Unit = synchronized(connectionSelectionLock) {
+        if (registeredApple) return
         // Never encode Android buttons against a desktop descriptor while switching profiles.
         if (inputEpoch() == null) return
         if (registeredGamepadMode?.let {
@@ -1974,10 +2406,10 @@ class BluetoothKeyboardManager(
                 leftYFloat,
                 rightXFloat,
                 rightYFloat,
-                gamepadDpadOutputMode,
+                forwardingMode ?: gamepadDpadOutputMode, leftTrigger, rightTrigger,
             )
             // The report is a complete absolute snapshot, including partial releases.
-            submitReport(dev, 3, report, retrySafe = true)
+            submitReport(dev, 3, report, retrySafe = true, reportMode = forwardingMode ?: gamepadDpadOutputMode)
         }
     }
 
@@ -1992,7 +2424,7 @@ class BluetoothKeyboardManager(
             if (closed || hid !== hidDeviceProfile || epoch != connectionEpoch.get() ||
                 _connectedDevice.value != device || _hasPendingConnection.value || suppressIncomingConnection ||
                 switchingGamepadDescriptor || !appRegistrationState.value) return
-            connectionEpoch.incrementAndGet()
+            advanceEpoch()
             reconciliation?.cancel()
             reconciliation = null
             checkingLink.value = false
@@ -2013,12 +2445,17 @@ class BluetoothKeyboardManager(
 
     /** Release input without tearing down the Bluetooth session when its UI leaves foreground. */
     fun releaseAllInputs(): Unit = synchronized(connectionSelectionLock) {
-        connectionEpoch.incrementAndGet() // Discard held-input reports that have not been sent yet.
+        advanceEpoch() // Discard held-input reports that have not been sent yet.
         resetKeyboardState()
+        if (useBle) {
+            val token = connectionEpoch.get()
+            dispatchBle { if (token == connectionEpoch.get()) relay?.release() }
+            return
+        }
         val device = _connectedDevice.value ?: return
         submitReport(device, reportId, ByteArray(8))
-        submitReport(device, 2, ByteArray(4))
-        registeredGamepadMode?.let { mode ->
+        submitReport(device, 2, ByteArray(5))
+        if (!registeredApple) registeredGamepadMode?.let { mode ->
             submitReport(device, 3, buildGamepadReport(0, 0, 0f, 0f, 0f, 0f, mode), retrySafe = true)
         }
         submitReport(device, 4, buildConsumerControlReport(null))
@@ -2085,12 +2522,13 @@ class BluetoothKeyboardManager(
 
     @SuppressLint("MissingPermission")
     fun close() {
+        relay?.close()
         logHidEvent("manager close requested")
         synchronized(connectionSelectionLock) {
             if (closed) return
             closed = true
         }
-        connectionEpoch.incrementAndGet()
+        advanceEpoch()
         sessionOperationJob?.cancel()
         activeRegistrationAttempt = null
         connectRequestProcessor.clear()
@@ -2132,7 +2570,7 @@ class BluetoothKeyboardManager(
                     }
                 }
                 neutral(reportId, ByteArray(8))
-                neutral(2, ByteArray(4))
+                neutral(2, ByteArray(5))
                 mode?.let { neutral(3, buildGamepadReport(0, 0, 0f, 0f, 0f, 0f, it)) }
                 neutral(4, buildConsumerControlReport(null))
             }
@@ -2185,6 +2623,9 @@ internal class MouseReportBudget(private val limit: Int = 16) {
 
     private var tail: ByteArray? = null
 
+    @Synchronized fun idleAndReleased(epoch: Long) =
+        pending == 0 && (lastEpoch != epoch || buttons == 0.toByte())
+
     @Synchronized fun barrier() { tail = null }
 
     @Synchronized fun begin(report: ByteArray) {
@@ -2194,13 +2635,13 @@ internal class MouseReportBudget(private val limit: Int = 16) {
     @Synchronized fun reserve(epoch: Long, report: ByteArray): Boolean {
         val mask = report[0]
         val sameButtons = epoch == lastEpoch && mask == buttons
-        // Combine only adjacent unsent, same-direction motion under pressure.
+        // Combine adjacent unsent, same-direction deltas before a backlog develops.
         // Never merge across a key, button edge, scroll reversal or session change.
         val previous = tail
-        val motion = report[1].toInt() != 0 || report[2].toInt() != 0 || report[3].toInt() != 0
-        if (pending >= limit / 2 && sameButtons && motion && previous != null &&
-            (1..3).all { previous[it] * report[it] >= 0 && previous[it] + report[it] in -127..127 }) {
-            for (i in 1..3) previous[i] = (previous[i] + report[i]).toByte()
+        val motion = (1..report.lastIndex).any { report[it].toInt() != 0 }
+        if (sameButtons && motion && previous != null && previous.size == report.size &&
+            (1..report.lastIndex).all { previous[it] * report[it] >= 0 && previous[it] + report[it] in -127..127 }) {
+            for (i in 1..report.lastIndex) previous[i] = (previous[i] + report[i]).toByte()
             return false
         }
         if (pending >= limit && sameButtons && motion) return false
@@ -2216,3 +2657,15 @@ internal class MouseReportBudget(private val limit: Int = 16) {
         pending--
     }
 }
+
+internal object InputWarmth {
+    const val KEY = "sustained_low_latency"
+    fun active(now: Long, opened: Long, report: Long, sustained: Boolean) =
+        sustained || now - maxOf(opened, report) < 60_000L
+
+    fun due(now: Long, opened: Long, report: Long, pulse: Long, sustained: Boolean = false): Boolean =
+        active(now, opened, report, sustained) && now - maxOf(report, pulse) >= 72L
+}
+
+internal fun canCancelPairing(sdk: Int, address: String, target: String?, owner: String?): Boolean =
+    sdk >= 37 && target == address && owner == address

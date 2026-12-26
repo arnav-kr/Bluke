@@ -86,6 +86,7 @@ class SoundPacksActivity : BlukeActivity() {
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        volumeControlStream = android.media.AudioManager.STREAM_MUSIC
         val repository = CustomSoundPackRepository(applicationContext)
         val preferences = getSharedPreferences("app_prefs", MODE_PRIVATE)
 
@@ -276,11 +277,14 @@ class SoundPacksActivity : BlukeActivity() {
                             .padding(horizontal = 16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Text(
-                            uiResources.getString(R.string.ui_choose_one_sound_profile_for_every_key_press_imported_mechvibes_packs_li),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        var enabled by remember { mutableStateOf(preferences.getBoolean("key_sound_enabled", true)) }
+                        dev.arnv.bluke.ui.SettingsSegment(dev.arnv.bluke.ui.SettingsItemData(
+                            title = stringResource(R.string.ui_key_sounds),
+                            subtitle = stringResource(R.string.key_sound_media),
+                            checked = enabled, onCheckedChange = {
+                                enabled = it
+                                preferences.edit { putBoolean("key_sound_enabled", enabled) }
+                            }), 0, 1)
                         var help by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
                         val browser = androidx.compose.ui.platform.LocalUriHandler.current
                         androidx.compose.foundation.layout.FlowRow(
@@ -456,9 +460,7 @@ private fun SoundProfileChoice(
 // A short, isolated audition never changes the keyboard, cycle or mute preference.
 private suspend fun SoundPacksActivity.previewSound(choice: SoundChoice) {
     val pool = android.media.SoundPool.Builder().setMaxStreams(4)
-        .setAudioAttributes(android.media.AudioAttributes.Builder()
-            .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
-            .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build()).build()
+        .setAudioAttributes(dev.arnv.bluke.sound.keySoundAttributes()).build()
     try {
         // Use the same physical key for both samples. A down-only pack stays down-only.
         val pack = (choice as? SoundChoice.Imported)?.pack

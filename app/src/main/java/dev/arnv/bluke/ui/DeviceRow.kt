@@ -69,6 +69,10 @@ fun classifyDevice(name: String?, device: BluetoothDevice?): DeviceType {
         null
     }
 
+    // An advertised computer or phone is stronger evidence than a nickname such as “Game PC”.
+    if (majorClass == BluetoothClass.Device.Major.COMPUTER) return DeviceType.COMPUTER
+    if (majorClass == BluetoothClass.Device.Major.PHONE) return DeviceType.PHONE
+
     // 1. Mouse / Pointer / Keyboard / Peripheral devices
     if (devName.contains("mouse") || devName.contains("atk") || devName.contains("g305") || 
         devName.contains("trackpad") || devName.contains("pointer") || devName.contains("mx master") ||
@@ -167,6 +171,7 @@ fun DeviceRow(
     isError: Boolean = false,
     shape: androidx.compose.ui.graphics.Shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
     device: BluetoothDevice? = null,
+    onCancel: (() -> Unit)? = null,
     onActionClick: () -> Unit
 ) {
     val uiResources = androidx.compose.ui.platform.LocalResources.current
@@ -178,7 +183,7 @@ fun DeviceRow(
     } catch (_: Exception) {
         false
     }
-    val isBonded = device?.bondState == BluetoothDevice.BOND_BONDED
+    val isBonded = bondState == BluetoothDevice.BOND_BONDED
     val isSupported = deviceType.isSupported || isBonded || isHidCapable
 
     Surface(
@@ -186,14 +191,8 @@ fun DeviceRow(
         color = if (isConnected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+        val info: @Composable (Modifier) -> Unit = { infoModifier ->
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = infoModifier) {
                 val colors = MaterialTheme.colorScheme
                 val badge = when {
                     isError -> colors.errorContainer
@@ -232,7 +231,7 @@ fun DeviceRow(
                 
                 Column {
                     Text(
-                        text = name,
+                        text = name, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         fontWeight = FontWeight.Bold,
                         style = MaterialTheme.typography.titleMedium,
                         color = if (isConnected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
@@ -263,9 +262,8 @@ fun DeviceRow(
                                         .padding(horizontal = 6.dp, vertical = 2.dp)
                                 ) {
                                     Text(
-                                        text = uiResources.getString(R.string.ui_unsupported),
+                                        text = uiResources.getString(R.string.host_uncertain),
                                         style = MaterialTheme.typography.labelSmall,
-                                        fontSize = 9.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.error
                                     )
@@ -293,12 +291,21 @@ fun DeviceRow(
                     }
                 }
             }
-            
-            Spacer(modifier = Modifier.width(8.dp))
-            
+        }
+        if (isWorking && !isConnected) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                info(Modifier.weight(1f))
+                if (onCancel != null) androidx.compose.material3.TextButton(onClick = onCancel) {
+                    Text(uiResources.getString(R.string.ui_cancel))
+                }
+            }
+            return@Surface
+        }
+        val action: @Composable () -> Unit = {
             Button(
                 onClick = onActionClick,
-                enabled = !isWorking && (isConnected || isSupported),
+                enabled = !isWorking && (isConnected || bondState != BluetoothDevice.BOND_BONDING),
                 shape = RoundedCornerShape(20.dp),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                 colors = if (isConnected) {
@@ -326,19 +333,37 @@ fun DeviceRow(
                 }
             ) {
                 Icon(
-                    imageVector = if (isConnected) Icons.Default.Close else Icons.Default.PlayArrow,
+                    imageVector = when {
+                        isConnected -> Icons.Default.LinkOff
+                        bondState == BluetoothDevice.BOND_NONE -> Icons.Default.AddLink
+                        else -> Icons.Default.PlayArrow
+                    },
                     contentDescription = null,
-                    modifier = Modifier.size(16.dp)
+                    modifier = Modifier.size(20.dp)
                 )
-                Spacer(modifier = Modifier.width(6.dp))
+                Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = if (isWorking) uiResources.getString(if (isConnected) R.string.ui_disconnecting_physical_link else R.string.ui_connecting)
                            else if (isConnected) uiResources.getString(R.string.ui_disconnect)
+                           else if (bondState == BluetoothDevice.BOND_BONDING) uiResources.getString(R.string.ui_connecting)
+                           else if (bondState == BluetoothDevice.BOND_NONE) uiResources.getString(R.string.pair_action)
                            else uiResources.getString(R.string.ui_connect),
                     fontWeight = FontWeight.Bold,
                     style = MaterialTheme.typography.labelLarge
                 )
             }
+        }
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+            if (maxWidth < 285.dp || androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.2f) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    info(Modifier.fillMaxWidth())
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { action() }
+                }
+            } else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                info(Modifier.weight(1f))
+                action()
+            }
+
         }
     }
 }

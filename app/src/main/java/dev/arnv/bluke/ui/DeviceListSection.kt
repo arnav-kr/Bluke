@@ -2,10 +2,13 @@ package dev.arnv.bluke.ui
 
 import dev.arnv.bluke.R
 import android.annotation.SuppressLint
+import androidx.compose.runtime.Composable
 import android.bluetooth.BluetoothDevice
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -20,7 +23,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.arnv.bluke.bluetooth.BluetoothState
 
@@ -33,15 +35,14 @@ internal fun LazyListScope.DeviceListSection(
     connectionTargetAddress: String?,
     bondedDevices: List<BluetoothDevice>,
     scannedDevices: List<BluetoothDevice>,
-    isScanning: Boolean,
+    devices: HostList<BluetoothDevice>,
     showMacAddress: Boolean,
-    hideUnknownDevices: Boolean,
-    hideUnsupportedDevices: Boolean,
     isPairedExpanded: Boolean,
     isDiscoveredExpanded: Boolean,
     onPairedExpandedChange: (Boolean) -> Unit,
     onDiscoveredExpandedChange: (Boolean) -> Unit,
     onConnect: (BluetoothDevice) -> Unit,
+    onCancel: (() -> Unit)? = null,
     onDisconnect: () -> Unit
 ) {
     val currentlyConnectedState = connectedDevice.takeIf { bluetoothState is BluetoothState.Connected }
@@ -72,7 +73,6 @@ internal fun LazyListScope.DeviceListSection(
             item {
                 val uiResources = androidx.compose.ui.platform.LocalResources.current
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    SectionTitle(uiResources.getString(if (pending) R.string.ui_connecting else R.string.ui_connect))
                     DeviceRow(
                         name = activeDeviceAttempt.name ?: uiResources.getString(R.string.ui_unknown_host),
                         address = activeDeviceAttempt.address,
@@ -83,6 +83,7 @@ internal fun LazyListScope.DeviceListSection(
                         isError = failed,
                         shape = RoundedCornerShape(28.dp),
                         device = activeDeviceAttempt,
+                        onCancel = onCancel,
                         onActionClick = { onConnect(activeDeviceAttempt) }
                     )
                 }
@@ -90,13 +91,38 @@ internal fun LazyListScope.DeviceListSection(
         }
     }
 
-    val activeDeviceMac = currentlyConnectedState?.address
-        ?: connectionTargetAddress
-    val idleBonded = bondedDevices.filter { device ->
-        device.address != activeDeviceMac &&
-            (!hideUnknownDevices || !device.name.isNullOrBlank()) &&
-            (!hideUnsupportedDevices || classifyDevice(device.name, device).isSupported)
+    val nonBondedDevices = devices.nearby
+    if (nonBondedDevices.isNotEmpty()) {
+        item {
+            val uiResources = androidx.compose.ui.platform.LocalResources.current
+            Column(modifier = Modifier.fillMaxWidth()) {
+                CollapsibleSectionHeader(uiResources.getString(R.string.ui_discovered_devices), uiResources.getQuantityString(R.plurals.ui_d_found, nonBondedDevices.size, nonBondedDevices.size), isDiscoveredExpanded) {
+                    onDiscoveredExpandedChange(!isDiscoveredExpanded)
+                }
+                if (isDiscoveredExpanded) {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.fillMaxWidth()) {
+                        nonBondedDevices.forEachIndexed { index, device ->
+                            DeviceRow(
+                                name = device.name ?: uiResources.getString(R.string.ui_unnamed_device),
+                                address = device.address,
+                                showAddress = showMacAddress,
+                                isConnected = false,
+                                bondState = device.bondState,
+                                isWorking = pending && device.address == connectionTargetAddress,
+                                isError = failed && device.address == connectionTargetAddress,
+                                shape = listShape(index, nonBondedDevices.lastIndex),
+                                device = device,
+                                onCancel = onCancel,
+                                onActionClick = { onConnect(device) }
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
+
+    val idleBonded = devices.paired
     if (idleBonded.isNotEmpty()) {
         item {
             val uiResources = androidx.compose.ui.platform.LocalResources.current
@@ -117,54 +143,7 @@ internal fun LazyListScope.DeviceListSection(
                                 isError = failed && device.address == connectionTargetAddress,
                                 shape = listShape(index, idleBonded.lastIndex),
                                 device = device,
-                                onActionClick = { onConnect(device) }
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    } else if (bondedDevices.isEmpty()) {
-        item {
-            val uiResources = androidx.compose.ui.platform.LocalResources.current
-            Column(modifier = Modifier.fillMaxWidth()) {
-                SectionTitle(uiResources.getString(R.string.ui_paired_devices))
-                Text(
-                    text = uiResources.getString(R.string.ui_no_paired_devices_yet),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 12.dp, top = 4.dp)
-                )
-            }
-        }
-    }
-
-    val bondedAddresses = bondedDevices.map { it.address }.toSet()
-    val nonBondedDevices = scannedDevices.distinctBy { it.address }.filter { device ->
-        shouldShowDiscoveredHost(device.address, bondedAddresses, activeDeviceMac) &&
-            (!hideUnknownDevices || !device.name.isNullOrBlank()) &&
-            (!hideUnsupportedDevices || classifyDevice(device.name, device).isSupported)
-    }
-    if (nonBondedDevices.isNotEmpty() || isScanning) {
-        item {
-            val uiResources = androidx.compose.ui.platform.LocalResources.current
-            Column(modifier = Modifier.fillMaxWidth()) {
-                CollapsibleSectionHeader(uiResources.getString(R.string.ui_discovered_devices), uiResources.getQuantityString(R.plurals.ui_d_found, nonBondedDevices.size, nonBondedDevices.size), isDiscoveredExpanded) {
-                    onDiscoveredExpandedChange(!isDiscoveredExpanded)
-                }
-                if (isDiscoveredExpanded) {
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.fillMaxWidth()) {
-                        nonBondedDevices.forEachIndexed { index, device ->
-                            DeviceRow(
-                                name = device.name ?: uiResources.getString(R.string.ui_unnamed_device),
-                                address = device.address,
-                                showAddress = showMacAddress,
-                                isConnected = false,
-                                bondState = device.bondState,
-                                isWorking = pending && device.address == connectionTargetAddress,
-                                isError = failed && device.address == connectionTargetAddress,
-                                shape = listShape(index, nonBondedDevices.lastIndex),
-                                device = device,
+                                onCancel = onCancel,
                                 onActionClick = { onConnect(device) }
                             )
                         }
@@ -179,30 +158,30 @@ internal fun LazyListScope.DeviceListSection(
 private fun SectionTitle(text: String) {
     Text(
         text = text,
-        style = MaterialTheme.typography.bodyMedium,
-        fontWeight = FontWeight.Bold,
+        style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 12.dp, bottom = 8.dp)
+        modifier = Modifier.padding(horizontal = 12.dp).heightIn(min = 48.dp).wrapContentHeight()
     )
 }
 
 @androidx.compose.runtime.Composable
-private fun CollapsibleSectionHeader(title: String, count: String, expanded: Boolean, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(start = 12.dp, end = 12.dp, bottom = 8.dp, top = 8.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-        Row(verticalAlignment = Alignment.CenterVertically) {
+private fun CollapsibleSectionHeader(
+    title: String, count: String, expanded: Boolean, onClick: () -> Unit
+) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 48.dp)
+        .padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Text(title, Modifier.weight(1f).padding(end = 4.dp),
+            style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+        if (androidx.compose.ui.platform.LocalDensity.current.fontScale <= 1.2f) {
             Text(count, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Icon(
-                imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                contentDescription = "Expand",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 4.dp).size(18.dp)
-            )
         }
+        Icon(
+            imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 4.dp).size(18.dp)
+        )
     }
 }
 

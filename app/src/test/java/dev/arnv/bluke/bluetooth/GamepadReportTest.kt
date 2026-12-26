@@ -60,6 +60,7 @@ class GamepadReportTest {
                 0xFF.toByte(), 0xFF.toByte(),
                 0xFF.toByte(), 0x7F,
                 0xFF.toByte(), 0x7F,
+                0, 0,
             ),
             report,
         )
@@ -148,6 +149,7 @@ class GamepadReportTest {
                 0xFF.toByte(), 0x7F,
                 0xFF.toByte(), 0x7F,
                 0xFF.toByte(), 0x7F,
+                0, 0,
             ),
             report,
         )
@@ -159,7 +161,7 @@ class GamepadReportTest {
         assertEquals(17, GAMEPAD_SHARE_BUTTON_INDEX)
         assertEquals(18, GAMEPAD_TOUCHPAD_BUTTON_INDEX)
         assertEquals(24, GAMEPAD_BUTTON_COUNT + GAMEPAD_BUTTON_PADDING_BITS)
-        assertEquals(14, GAMEPAD_REPORT_SIZE_BYTES)
+        assertEquals(16, GAMEPAD_REPORT_SIZE_BYTES)
     }
 
     @Test
@@ -240,5 +242,20 @@ class GamepadReportTest {
                 assertArrayEquals(byteArrayOf(0xff.toByte(), 0x7f), neutral.copyOfRange(offset, offset + 2))
             }
         }
+    }
+
+    @Test fun pressureIsIndependentOfDigitalButtonsInAllModes() {
+        for (mode in GamepadDpadOutputMode.entries) {
+            for (i in 0..255) {
+                val r = buildGamepadReport(64, 0, 0f, 0f, 0f, 0f, mode, i/255f, (255-i)/255f)
+                assertEquals(i, r[14].toInt() and 255)
+                assertEquals(255-i, r[15].toInt() and 255)
+            }
+            val digital = buildGamepadReport(128, 0, 0f, 0f, 0f, 0f, mode)
+            assertEquals(255, digital[15].toInt() and 255)
+            assertEquals(0, digital[14].toInt())
+        }
+        assertEquals(null, MotorPulse.parse(byteArrayOf(1,2)))
+        assertEquals(MotorPulse(255,128,1000), MotorPulse.parse(byteArrayOf(-1,-128,-1)))
     }
 }

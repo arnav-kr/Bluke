@@ -1,6 +1,7 @@
 package dev.arnv.bluke.ui
 
 import android.content.SharedPreferences
+import dev.arnv.bluke.bluetooth.HidCapability
 import androidx.core.content.edit
 
 private const val INPUT_MODE_CYCLE_PREFERENCE = "cycle_connection_modes"
@@ -22,6 +23,14 @@ enum class InputMode(
     // Id 3 belonged to a removed mode and is migrated away, so it is not reused.
     PHONE_KEYBOARD(5, "phone_keyboard", "Phone Keyboard"),
     ;
+
+    internal val capabilities: Set<HidCapability> get() = when (this) {
+        KEYBOARD -> setOf(HidCapability.KEYBOARD, HidCapability.CONSUMER, HidCapability.POINTER)
+        PHONE_KEYBOARD -> setOf(HidCapability.KEYBOARD, HidCapability.POINTER)
+        TOUCHPAD -> setOf(HidCapability.POINTER)
+        GAMEPAD -> setOf(HidCapability.CONTROLLER)
+        MEDIA_PRESENTATION -> setOf(HidCapability.CONSUMER, HidCapability.POINTER)
+    }
 
     companion object {
         fun fromId(id: Int): InputMode = entries.firstOrNull { it.id == id } ?: KEYBOARD
@@ -64,5 +73,7 @@ fun SharedPreferences.enabledInputModes(): List<InputMode> {
             putInt(INPUT_MODE_CYCLE_VERSION_PREFERENCE, INPUT_MODE_CYCLE_VERSION)
         }
     }
-    return InputMode.entries.filter { normalized.contains(it.preferenceKey) }
+    val apple = getBoolean(dev.arnv.bluke.bluetooth.APPLE_PROFILE, false)
+    return InputMode.entries.filter { normalized.contains(it.preferenceKey) && !(apple && it == InputMode.GAMEPAD) }
+        .ifEmpty { listOf(InputMode.KEYBOARD) }
 }

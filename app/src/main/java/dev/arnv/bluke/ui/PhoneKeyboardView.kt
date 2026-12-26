@@ -55,6 +55,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.BluetoothSearching
 import androidx.compose.material.icons.automirrored.filled.*
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentPaste
@@ -64,6 +65,7 @@ import androidx.compose.material.icons.filled.Vibration
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -548,17 +550,12 @@ fun PhoneKeyboardView(
                     ToolbarPill(tonal = true, hint = stringResource(R.string.ui_close), onClick = { softwareKeyboard?.hide(); onClose() }) {
                         Icon(Icons.Default.Close, stringResource(R.string.ui_close), Modifier.size(ToolbarIconSize), colors.onSecondaryContainer)
                     }
-                    ToolbarPill(tonal = true, hint = stringResource(R.string.ui_next_input_mode), onLongClick = { context.startActivity(Intent(context, QuickCycleActivity::class.java)) },
-                        onClick = {
-                            val enabled = sharedPrefs.enabledInputModes()
-                            val next = (enabled.indexOfFirst { it.id == launchMode } + 1) % enabled.size
-                            if (enabled[next].id != launchMode) {
-                                softwareKeyboard?.hide()
-                                onModeChange(enabled[next].id)
-                            }
-                        }) {
-                        Icon(Icons.Default.PhoneAndroid, stringResource(R.string.ui_switch_mode_action), Modifier.size(ToolbarIconSize), colors.onSecondaryContainer)
-                        if (showName) Text(modeName, Modifier.padding(start = 4.dp), colors.onSecondaryContainer, maxLines = 1, style = labelStyle)
+                    ModeChoice(launchMode, { softwareKeyboard?.hide(); onModeChange(it) }) { tap ->
+                        ToolbarPill(tonal = true, hint = stringResource(R.string.ui_next_input_mode), onLongClick = { context.startActivity(Intent(context, QuickCycleActivity::class.java)) },
+                            onClick = tap) {
+                            Icon(Icons.Default.PhoneAndroid, stringResource(R.string.ui_switch_mode_action), Modifier.size(ToolbarIconSize), colors.onSecondaryContainer)
+                            if (showName) Text(modeName, Modifier.padding(start = 4.dp), colors.onSecondaryContainer, maxLines = 1, style = labelStyle)
+                        }
                     }
                 }
                 if (short) modes(Modifier.width(centerWidth).padding(vertical = 5.dp))
@@ -689,8 +686,11 @@ fun PhoneKeyboardView(
                         if (echoEntries.isNotEmpty()) KeystrokeEchoLine(echoEntries,
                             keyRows.any { row -> row.any { it.id == "mod_cmd" || it.id.startsWith("cmd_") } })
                         if (!isConnected) {
-                            Text(stringResource(R.string.ui_not_connected_nothing_is_being_sent),
-                                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            TextButton(onClick = { softwareKeyboard?.hide(); onClose() }) {
+                                Icon(Icons.AutoMirrored.Filled.BluetoothSearching, null, Modifier.size(ButtonDefaults.IconSize))
+                                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                                Text(stringResource(R.string.ui_not_connected_nothing_is_being_sent))
+                            }
                         }
                         val docked = keyboardInsets.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
                         if (!keyboardVisible && !docked && !isSending) {
@@ -782,38 +782,6 @@ internal fun ShortcutRail(
         }
     }
 }
-
-private fun shortcutIcon(id: String) = when (id) {
-    "home" -> Icons.Default.FirstPage
-    "end" -> Icons.AutoMirrored.Filled.LastPage
-    "pgup" -> Icons.Default.KeyboardDoubleArrowUp
-    "pgdn" -> Icons.Default.KeyboardDoubleArrowDown
-    "alt_tab" -> Icons.Default.FlipToFront
-    "undo" -> Icons.AutoMirrored.Filled.Undo
-    "redo" -> Icons.AutoMirrored.Filled.Redo
-    "copy" -> Icons.Default.ContentCopy
-    "paste" -> Icons.Default.ContentPaste
-    "send_clipboard" -> Icons.Default.ContentPasteGo
-    "cut" -> Icons.Default.ContentCut
-    "save" -> Icons.Default.Save
-    "select_all" -> Icons.Default.SelectAll
-    "find" -> Icons.Default.Search
-    "nav_back" -> Icons.AutoMirrored.Filled.ArrowBack
-    "nav_fwd" -> Icons.AutoMirrored.Filled.ArrowForward
-    "super" -> Icons.Default.Window
-    "space" -> Icons.Default.SpaceBar
-    "printscreen" -> Icons.Default.ScreenshotMonitor
-    "up" -> Icons.Default.KeyboardArrowUp
-    "down" -> Icons.Default.KeyboardArrowDown
-    "left" -> Icons.AutoMirrored.Filled.KeyboardArrowLeft
-    "right" -> Icons.AutoMirrored.Filled.KeyboardArrowRight
-    "enter" -> Icons.AutoMirrored.Filled.KeyboardReturn
-    "backspace", "del" -> Icons.AutoMirrored.Filled.Backspace
-    "mod_shift" -> Icons.Default.KeyboardCapslock
-    "tab" -> Icons.AutoMirrored.Filled.KeyboardTab
-    else -> null
-}
-
 
 // Measure a column once in whole pixels, so a span always ends on the same
 // boundary as the corresponding number of individual keys. Labels never set width.

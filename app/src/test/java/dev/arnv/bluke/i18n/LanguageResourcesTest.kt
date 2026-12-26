@@ -50,8 +50,19 @@ class LanguageResourcesTest {
     }
 
     @Test
+    fun newLanguagesResolveRegionalTags() {
+        val samples = mapOf("fr-CA" to "Paramètres", "it-IT" to "Impostazioni",
+            "ja-JP" to "設定", "hi-IN" to "सेटिंग्स", "de-AT" to "Einstellungen")
+        for ((tag, label) in samples) {
+            assertEquals(tag.take(2), AppLanguage.fromStorage(tag).storageValue)
+            assertEquals(label, context(tag).getString(R.string.ui_settings))
+            assertEquals(true, context(tag).resources.getQuantityString(R.plurals.ui_d_devices, 2, 2).contains("2"))
+        }
+    }
+
+    @Test
     fun unsupportedLanguageFallsBackToEnglish() {
-        assertEquals("Settings", context("fr-FR").getString(R.string.ui_settings))
+        assertEquals("Settings", context("sv-SE").getString(R.string.ui_settings))
     }
 
     @Test

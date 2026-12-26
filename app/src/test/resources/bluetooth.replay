@@ -117,3 +117,13 @@
 72 callback A CONNECTED
 102 result CONNECTED
 102 expect connect:A
+---
+# Another remote owns the role. Retry after it exits. No host command before acceptance.
+0 reject register:HID
+0 start A
+90 result Rejected
+91 allow register:HID
+92 start A
+95 registered true
+100 both A CONNECTED
+155 result CONNECTED

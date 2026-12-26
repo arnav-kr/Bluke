@@ -20,6 +20,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Tour
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.Coffee
 import androidx.compose.material.icons.filled.Policy
@@ -57,6 +58,8 @@ class AboutActivity : BlukeActivity() {
         setContent {
             val uiResources = androidx.compose.ui.platform.LocalResources.current
             MyApplicationTheme {
+                var showHistory by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+                if (showHistory) dev.arnv.bluke.ui.ReleaseNotesSheet { showHistory = false }
                 val context = LocalContext.current
                 fun openUrl(url: String) {
                     context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
@@ -263,8 +266,8 @@ class AboutActivity : BlukeActivity() {
                                         contentColor = MaterialTheme.colorScheme.onSecondaryContainer
                                     )
                                     
-                                    PlayfulSocialButton(
-                                        onClick = { openUrl("https://buymeacoffee.com/arnavkr") },
+                                    if (BuildConfig.DIRECT_SUPPORT) PlayfulSocialButton(
+                                        onClick = { dev.arnv.bluke.ui.openCreatorSupport(context) },
                                         label = uiResources.getString(R.string.ui_buy_me_a_coffee),
                                         icon = {
                                             Icon(
@@ -284,11 +287,18 @@ class AboutActivity : BlukeActivity() {
                             title = uiResources.getString(R.string.ui_app),
                             items = listOf(
                                 SettingsItemData(
+                                    title = stringResource(R.string.intro_revisit),
+                                    navigation = true,
+                                    icon = { Icon(Icons.Default.Tour, null) },
+                                    onClick = { startActivity(Intent(context, OnboardingActivity::class.java)
+                                        .putExtra(OnboardingActivity.REVISIT, true)) }
+                                ),
+                                SettingsItemData(
                                     title = uiResources.getString(R.string.ui_changelogs),
                                     subtitle = uiResources.getString(R.string.ui_history_of_all_the_changes_made_to_the_app),
                                     navigation = true,
                                     icon = { Icon(Icons.Default.History, null) },
-                                    onClick = { openUrl("https://github.com/arnav-kr/Bluke/releases") }
+                                    onClick = { showHistory = true }
                                 ),
                                 SettingsItemData(
                                     title = uiResources.getString(R.string.ui_licenses),

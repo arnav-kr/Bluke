@@ -1,6 +1,6 @@
 # Privacy Policy for Bluke
 
-Last updated: December 14, 2026
+Last updated: December 26, 2026
 
 **Bluke** ("the App") is committed to protecting your privacy. This Privacy Policy explains how the App handles user information and data.
 
@@ -8,7 +8,10 @@ Last updated: December 14, 2026
 
 ## 1. Information Collection and Use
 
-Bluke operates as a standalone tool that turns your Android device into a Bluetooth HID keyboard. 
+Bluke sends keyboard, pointer, controller and media commands to a receiving device over Bluetooth.
+
+* **Experimental controls**. When enabled, Bluke can forward input from selected accessories after you start forwarding. Check the destination before starting and stop forwarding before typing sensitive information.
+* **Local files**. Bluke stores imported sound packs, custom layouts and preferences on the phone. Android’s backup settings may affect app data.
 
 * **Local data**. Bluke remembers settings and the last Bluetooth host for reconnection. Android manages pairing. Bluke does not send this data to a server.
 * **Keyboard and clipboard**. Input goes to the connected host over Bluetooth. The phone keyboard can temporarily display recent input. Your chosen Android keyboard has its own privacy settings.
@@ -23,7 +26,8 @@ To function properly, Bluke requires the following system permissions on your An
 
 * **Bluetooth / Bluetooth Connect / Bluetooth Advertise / Bluetooth Scan**: Used exclusively to discover, pair with, and connect to host devices (computers, tablets, TVs, etc.) as a Bluetooth HID device.
 * **Location**. Android 11 and earlier require location permission for Bluetooth discovery. On Android 12 and later Bluke requests Nearby devices access.
-* **Vibrate**: Used solely to provide tactile feedback (haptics) when keys are pressed.
+* **Vibrate** provides feedback for controls.
+* **Connected device foreground service** keeps Bluetooth sessions available while the app is in use. Android may show a notification.
 
 None of these permissions are used to collect data or track your behavior.
 
@@ -31,7 +35,7 @@ None of these permissions are used to collect data or track your behavior.
 
 ## 3. Data Transmission and Security
 
-All communication between the App and your paired device occurs directly over local Bluetooth connections. Because the App operates entirely offline and does not require internet permissions, there is no risk of your input data being intercepted or leaked over the network.
+All communication between the App and your paired device occurs directly over local Bluetooth connections. Bluke does not request internet access. The receiving device can read input sent to it. Only pair with devices you trust.
 
 ---
 

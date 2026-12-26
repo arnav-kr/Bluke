@@ -46,6 +46,7 @@ class BluetoothManagerSessionTest {
             val disconnectCalls = AtomicInteger()
             val connectCalls = AtomicInteger()
             var disconnectAccepted = true
+            var registerAccepted = true
             var unregisterAccepted = true
             var deliverUnregisterCallback = true
             var callback: BluetoothHidDevice.Callback? = null
@@ -91,6 +92,7 @@ class BluetoothManagerSessionTest {
             input: BluetoothHidDeviceAppQosSettings?, output: BluetoothHidDeviceAppQosSettings?,
             executor: Executor, callback: BluetoothHidDevice.Callback): Boolean {
             registerCalls.incrementAndGet()
+            if (!registerAccepted) return false
             Companion.executor = executor
             Companion.callback = callback
             executor.execute { callback.onAppStatusChanged(null, true) }
@@ -113,6 +115,7 @@ class BluetoothManagerSessionTest {
         HidShadow.disconnectCalls.set(0)
         HidShadow.connectCalls.set(0)
         HidShadow.disconnectAccepted = true
+        HidShadow.registerAccepted = true
         HidShadow.unregisterAccepted = true
         HidShadow.deliverUnregisterCallback = true
         HidShadow.executor = Executor { it.run() }
@@ -136,6 +139,131 @@ class BluetoothManagerSessionTest {
             ClassParameter.from(HidRegistrationAttempt::class.java, attempt))
         HidShadow.states[device] = BluetoothProfile.STATE_CONNECTED
         HidShadow.callback!!.onConnectionStateChanged(device, BluetoothProfile.STATE_CONNECTED)
+    }
+
+    @Test fun savedReceiverHandoffThroughRealManagersAndGattCallbacks() = handoff(true)
+
+    @Test fun confirmedFirstHandoffRejectsPreviouslyUsedReceiver() = handoff(false)
+
+    private fun handoff(automatic: Boolean) {
+        val app = RuntimeEnvironment.getApplication() as dev.arnv.bluke.BlukeApplication
+        shadowOf(app).grantPermissions(*dev.arnv.bluke.requiredBluetoothPermissions())
+        ReflectionHelpers.setField(app, "bluetoothKeyboardManagerDelegate", lazyOf(manager))
+        shadowOf(adapter).setIsMultipleAdvertisementSupported(true)
+        checkNotNull(adapter.bluetoothLeAdvertiser)
+        val mouse = adapter.getRemoteDevice("00:11:22:33:44:67")
+        val other = adapter.getRemoteDevice("00:11:22:33:44:68")
+        shadowOf(mouse).setBluetoothClass(ReflectionHelpers.callConstructor(android.bluetooth.BluetoothClass::class.java,
+            ClassParameter.from(Int::class.javaPrimitiveType, 0x580)))
+        for (peer in listOf(mouse, other)) shadowOf(peer).setBondState(BluetoothDevice.BOND_BONDED)
+        shadowOf(adapter).setBondedDevices(setOf(device, mouse, other))
+        val receiver = ReflectionHelpers.getField<android.content.BroadcastReceiver>(manager, "bondStateReceiver")
+        fun event(action: String) = receiver.onReceive(app,
+            android.content.Intent(action).putExtra(BluetoothDevice.EXTRA_DEVICE, mouse))
+        val classic = checkNotNull(manager.forwardingTarget())
+        event(BluetoothDevice.ACTION_ACL_CONNECTED)
+        val first = checkNotNull(manager.recentAccessory.value)
+        assertFalse(app.prepareAccessory(manager, classic, false, null))
+        app.getSharedPreferences("app_prefs", 0).edit().putBoolean(dev.arnv.bluke.EXPERIMENTS, true).apply()
+        assertFalse(app.prepareAccessory(manager, classic, true, first)) // no known LE session
+        manager.pairingHistory.relayConnected(if (automatic) device.address else other.address)
+        manager.pairingHistory.connected(device.address)
+        event(BluetoothDevice.ACTION_ACL_DISCONNECTED)
+        assertFalse(app.prepareAccessory(manager, classic, true, first))
+        event(BluetoothDevice.ACTION_ACL_CONNECTED)
+        if (!automatic) assertFalse(app.prepareAccessory(manager, classic, true, manager.recentAccessory.value))
+        assertTrue(app.prepareAccessory(manager, classic, automatic, manager.recentAccessory.value))
+        assertNull(manager.inputEpoch())
+        val next = app.bluetoothKeyboardManager
+        try {
+            assertNotSame(manager, next)
+            val le = checkNotNull(next.relay)
+            assertTrue(next.isAppVisible())
+            le.resume()
+            val callback = checkNotNull(ReflectionHelpers.getField<android.bluetooth.BluetoothGattServerCallback?>(le, "session"))
+            val inputs = ReflectionHelpers.getField<Map<Int, android.bluetooth.BluetoothGattCharacteristic>>(callback, "inputs")
+            val descriptor = inputs.getValue(2).getDescriptor(java.util.UUID.fromString("00002902-0000-1000-8000-00805f9b34fb"))
+            fun subscribe(peer: BluetoothDevice) {
+                callback.onDescriptorWriteRequest(peer, 1, descriptor, false, false, 0,
+                    android.bluetooth.BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE)
+                shadowOf(android.os.Looper.getMainLooper()).idle()
+            }
+            callback.onConnectionStateChange(device, 0, BluetoothProfile.STATE_CONNECTED)
+            subscribe(other)
+            assertNull(next.inputEpoch())
+            subscribe(device)
+            val input = checkNotNull(next.forwardingTarget()) {
+                "status=${le.status} issue=${le.issue} supportsMouse=${le.supports(setOf(2))} bond=${device.bondState}"
+            }
+            assertEquals(device, input.host)
+            assertEquals(setOf(2), input.reports)
+            callback.onConnectionStateChange(mouse, 0, BluetoothProfile.STATE_DISCONNECTED)
+            shadowOf(android.os.Looper.getMainLooper()).idle()
+            assertEquals(input, next.forwardingTarget())
+            next.disconnectDevice()
+            subscribe(device)
+            assertNull(next.inputEpoch())
+        } finally { next.close() }
+    }
+
+    @Test fun handoffRetiresClassicOnceAndRejectsStaleCallbacksAndInput() {
+        val target = checkNotNull(manager.forwardingTarget())
+        val callback = checkNotNull(HidShadow.callback)
+        assertTrue(manager.retireClassicForAccessory(target))
+        assertFalse(manager.retireClassicForAccessory(target))
+        callback.onConnectionStateChanged(device, BluetoothProfile.STATE_CONNECTED)
+        assertNull(manager.inputEpoch())
+        assertFalse(manager.forwardInput(target.epoch) { error("Forwarded to retired Classic session") })
+        closeAndDrain()
+        assertEquals(1, HidShadow.unregisterCalls.get())
+    }
+
+    @Test fun lateAccessoryCannotRetireNewerOrPendingConnection() {
+        val target = checkNotNull(manager.forwardingTarget())
+        manager.releaseAllInputs()
+        assertFalse(manager.retireClassicForAccessory(target))
+        val fresh = checkNotNull(manager.forwardingTarget())
+        val other = adapter.getRemoteDevice("00:11:22:33:44:66")
+        shadowOf(other).setBondState(BluetoothDevice.BOND_BONDED)
+        manager.connectDevice(other, delayMs = 500)
+        assertFalse(manager.retireClassicForAccessory(fresh))
+        assertTrue(manager.hasPendingConnection.value)
+        assertEquals(0, HidShadow.unregisterCalls.get())
+    }
+
+    @Test fun releaseInvalidatesTheDisplayedForwardingDestinationEvenForTheSameDevice() {
+        val target = checkNotNull(manager.forwardingTarget())
+        assertEquals(device, target.host)
+        assertTrue(target.reports.containsAll(setOf(1, 2, 3)))
+        manager.releaseAllInputs()
+        assertNotEquals(target.epoch, manager.forwardingTarget()?.epoch)
+        assertFalse(manager.forwardInput(target.epoch) { error("Stale input reached the host") })
+    }
+
+    @Test fun pairingCancelRequiresAnAppOwnedCurrentRequestAndAndroid17() {
+        assertFalse(canCancelPairing(36, "A", "A", "A"))
+        assertFalse(canCancelPairing(37, "A", "A", null))
+        assertFalse(canCancelPairing(37, "A", "B", "A"))
+        assertFalse(canCancelPairing(37, "A", "A", "B"))
+        assertTrue(canCancelPairing(37, "A", "A", "A"))
+    }
+
+    @Test fun cancellingAQueuedSwitchPreservesCurrentHostAndRejectsLateSuccess() {
+        val other = adapter.getRemoteDevice("00:11:22:33:44:66")
+        shadowOf(other).setBondState(BluetoothDevice.BOND_BONDED)
+        manager.connectDevice(other, delayMs = 500)
+        assertNull(manager.cancelAction(device.address))
+        val cancel = checkNotNull(manager.cancelAction(other.address))
+        cancel()
+        assertFalse(manager.hasPendingConnection.value)
+        assertNull(manager.connectionTargetAddress.value)
+        HidShadow.states[other] = BluetoothProfile.STATE_CONNECTED
+        HidShadow.callback!!.onConnectionStateChanged(other, BluetoothProfile.STATE_CONNECTED)
+        assertEquals(device, manager.connectedDevice.value)
+        manager.connectDevice(other, delayMs = 500)
+        cancel()
+        assertTrue(manager.hasPendingConnection.value)
+        checkNotNull(manager.cancelAction(other.address))()
     }
 
     private fun closeAndDrain() {
@@ -163,7 +291,7 @@ class BluetoothManagerSessionTest {
         assertEquals(BluetoothState.BluetoothOff, manager.serviceState.value)
         assertEquals(HidLifecycleState.Idle, manager.lifecycleState.value)
         assertEquals(null, manager.inputEpoch())
-        assertEquals(false, manager.isScanning.value)
+        assertEquals(ScanProgress.IDLE, manager.scan.value)
         shadowOf(adapter).setState(BluetoothAdapter.STATE_ON)
         manager.checkBluetoothCapabilities()
         listener.onServiceDisconnected(BluetoothProfile.HID_DEVICE)
@@ -240,6 +368,49 @@ class BluetoothManagerSessionTest {
     }
 
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @Test fun compatibilityOverrideDoesNotChangeOnScreenGamepadOrApplyDeadZone() {
+        val epoch = checkNotNull(manager.inputEpoch())
+        HidShadow.events.clear()
+        val web = GamepadDpadOutputMode.WEB_BUTTONS
+        val native = GamepadDpadOutputMode.NATIVE_HAT
+        assertTrue(manager.forwardInput(epoch) {
+            sendGamepadReport(1, 8, .02f, -.01f, 0f, 0f, .25f, .75f, web)
+        })
+        manager.sendGamepadReport(1, 8, .02f, -.01f, 0f, 0f)
+        drainReports()
+        assertEquals(listOf(
+            "3=" + buildGamepadReport(1, 8, .02f, -.01f, 0f, 0f, web, .25f, .75f).joinToString(),
+            "3=" + buildGamepadReport(1, 8, .02f, -.01f, 0f, 0f, native).joinToString()
+        ), HidShadow.events.toList())
+    }
+
+    @Test fun motionFramesAndOutputRequestsStayWithTheirSession() {
+        val cb = checkNotNull(HidShadow.callback)
+        val epoch = checkNotNull(manager.inputEpoch())
+        HidShadow.events.clear()
+        manager.forwardGyro(epoch, floatArrayOf(1f, -1f, 0f))
+        drainReports()
+        assertEquals("6=0, 0, -128, 63, 0, 0, -128, -65, 0, 0, 0, 0", HidShadow.events.last())
+        manager.releaseForwardedInput(epoch)
+        drainReports()
+        HidShadow.events.clear()
+        manager.forwardGyro(epoch, floatArrayOf(2f, 0f, 0f))
+        cb.onSetReport(device, BluetoothHidDevice.REPORT_TYPE_OUTPUT, 5, byteArrayOf(1))
+        cb.onSetReport(device, BluetoothHidDevice.REPORT_TYPE_OUTPUT, 5, byteArrayOf(1,2,3))
+        drainReports()
+        assertEquals(listOf("status:4", "status:0"), HidShadow.events.toList())
+    }
+
+    @Test fun passthroughStopsWithoutReleasingANewerSession() {
+        val old = checkNotNull(manager.inputEpoch())
+        assertTrue(manager.forwardInput(old) { sendKey(4, true) })
+        manager.releaseForwardedInput(old)
+        val current = checkNotNull(manager.inputEpoch())
+        assertFalse(manager.forwardInput(old) { error("stale input") })
+        manager.releaseForwardedInput(old)
+        assertEquals(current, manager.inputEpoch())
+    }
+
     @Test fun staleDisconnectQuarantinesInputWithoutExtendingDeadlineOnDuplicates() {
         val old = checkNotNull(manager.inputEpoch())
         HidShadow.callback!!.onConnectionStateChanged(device, BluetoothProfile.STATE_DISCONNECTED)
@@ -315,7 +486,7 @@ class BluetoothManagerSessionTest {
         val events = HidShadow.events.toList()
         assertEquals("disconnect", events.last())
         assertTrue(events.contains("1=0, 0, 0, 0, 0, 0, 0, 0"))
-        assertTrue(events.contains("2=0, 0, 0, 0"))
+        assertTrue(events.contains("2=0, 0, 0, 0, 0"))
         assertTrue(events.any { it.startsWith("3=") })
         assertTrue(events.any { it.startsWith("4=") })
     }
@@ -323,6 +494,23 @@ class BluetoothManagerSessionTest {
     private fun drainReports() {
         ReflectionHelpers.getField<java.util.concurrent.ExecutorService>(manager, "reportExecutor")
             .submit {}.get(5, java.util.concurrent.TimeUnit.SECONDS)
+    }
+
+    @Test fun matchingReportHintsOnlyAffectCurrentHostAndRespectOverrides() {
+        val cb = checkNotNull(HidShadow.callback)
+        val input = BluetoothHidDevice.REPORT_TYPE_INPUT
+        cb.onGetReport(device, input, 2, 5)
+        cb.onGetReport(adapter.getRemoteDevice("00:11:22:33:44:66"), input, 3, 15)
+        assertFalse(manager.compactMouseState.value)
+        cb.onGetReport(device, input, 3, 15)
+        assertTrue(manager.compactMouseState.value)
+        assertTrue(manager.compactPadState.value)
+        manager.setCompactMouse(device.address, false)
+        cb.onGetReport(device, input, 2, 5)
+        assertFalse(manager.compactMouseState.value)
+        assertTrue(manager.compactPadState.value)
+        cb.onGetReport(device, input, 3, 16)
+        assertFalse(manager.compactPadState.value)
     }
 
     @Test fun reportReadsReflectCurrentHostAndNeverRepeatMouseMovement() {
@@ -334,13 +522,13 @@ class BluetoothManagerSessionTest {
         drainReports()
         HidShadow.events.clear()
         cb.onGetReport(device, input, 1, 0)
-        cb.onGetReport(device, input, 2, 4)
+        cb.onGetReport(device, input, 2, 5)
         cb.onGetReport(device, input, 3, 0)
         cb.onGetReport(device, input, 4, 0)
         cb.onSetReport(device, output, 1, byteArrayOf(1, 31))
         cb.onGetReport(device, output, 1, 1)
         assertEquals(listOf(
-            "reply:1:1=0, 0, 4, 0, 0, 0, 0, 0", "reply:1:2=1, 0, 0, 0",
+            "reply:1:1=0, 0, 4, 0, 0, 0, 0, 0", "reply:1:2=1, 0, 0, 0, 0",
             "reply:1:3=" + buildGamepadReport(0, 0, 0f, 0f, 0f, 0f).joinToString(),
             "reply:1:4=0, 0", "status:0", "reply:2:1=31"), HidShadow.events.toList())
         HidShadow.events.clear()
@@ -366,7 +554,7 @@ class BluetoothManagerSessionTest {
         cb.onSetProtocol(device, BluetoothHidDevice.PROTOCOL_REPORT_MODE)
         manager.sendMouseReport(1, 2, 3, 4)
         drainReports()
-        assertEquals("2=1, 2, 3, 4", HidShadow.events.last())
+        assertEquals("2=1, 2, 3, 4, 0", HidShadow.events.last())
     }
 
     @Test fun virtualCableRemovalRetiresInputBeforeAndroidDisconnects() {
@@ -407,6 +595,17 @@ class BluetoothManagerSessionTest {
         assertNull(manager.connectedDevice.value)
     }
 
+    @Test fun horizontalPanNeverEmitsKeyboardOrVerticalReports() {
+        HidShadow.events.clear()
+        manager.sendHorizontalScroll(4)
+        manager.sendHorizontalScroll(-3)
+        drainReports()
+        assertEquals(listOf("2=0, 0, 0, 0, 4", "2=0, 0, 0, 0, -3"), HidShadow.events.toList())
+        HidShadow.callback!!.onGetReport(device, BluetoothHidDevice.REPORT_TYPE_INPUT, 2, 5)
+        drainReports()
+        assertEquals("reply:1:2=0, 0, 0, 0, 0", HidShadow.events.last())
+    }
+
     @Test fun hostMouseAndPhoneInterleaveWithoutWarpingOrReplayingRelativeMotion() {
         // A host mouse is independent of HID Device. Model its displacement between each
         // pair of phone reports, with no host-side pointer acceleration.
@@ -422,7 +621,7 @@ class BluetoothManagerSessionTest {
                 manager.sendMouseReport(buttons.toByte(), dx.toByte(), dy.toByte(), 0)
                 drainReports()
                 val report = HidShadow.events.single().removePrefix("2=").split(", ").map { it.toInt() }
-                assertEquals(listOf(buttons, dx, dy, 0), report)
+                assertEquals(listOf(buttons, dx, dy, 0, 0), report)
                 x += report[1]
                 y += report[2]
                 HidShadow.events.clear()
@@ -437,7 +636,7 @@ class BluetoothManagerSessionTest {
         manager.sendKey(224, true)
         manager.sendMouseReport(1, 5, -4, 0)
         drainReports()
-        assertEquals("2=1, 5, -4, 0", HidShadow.events.last())
+        assertEquals("2=1, 5, -4, 0, 0", HidShadow.events.last())
         HidShadow.states[device] = BluetoothProfile.STATE_DISCONNECTED
         HidShadow.callback!!.onConnectionStateChanged(device, BluetoothProfile.STATE_DISCONNECTED)
         val count = HidShadow.events.size
@@ -511,6 +710,47 @@ class BluetoothManagerSessionTest {
         assertFalse(manager.hasPendingConnection.value)
     }
 
+    @Test fun pairingTimeoutClearsTargetAndAllowsIncomingConnection() {
+        manager.disconnectDevice()
+        awaitIdle()
+        val other = adapter.getRemoteDevice("00:11:22:33:44:66")
+        shadowOf(other).setBondState(BluetoothDevice.BOND_BONDING)
+        manager.connectDevice(other)
+        assertTrue(manager.hasPendingConnection.value)
+        clock.advanceTimeBy(30_000)
+        manager.connectDevice(other) // A second request must neither cancel nor restart the deadline.
+        assertTrue(manager.hasPendingConnection.value)
+        clock.advanceTimeBy(30_001)
+        assertFalse(manager.hasPendingConnection.value)
+        assertNull(manager.connectionTargetAddress.value)
+        assertEquals(HidLifecycleState.Error(HidFailure.CONNECTION_REJECTED), manager.lifecycleState.value)
+        HidShadow.states[other] = BluetoothProfile.STATE_CONNECTED
+        HidShadow.callback!!.onConnectionStateChanged(other, BluetoothProfile.STATE_CONNECTED)
+        assertEquals(other, manager.connectedDevice.value)
+    }
+
+    @Test fun missingDiscoveryCompletionDoesNotLeaveScanRunning() {
+        manager.startScanning()
+        assertEquals(ScanProgress.SEARCHING, manager.scan.value)
+        shadowOf(android.os.Looper.getMainLooper()).idleFor(31, java.util.concurrent.TimeUnit.SECONDS)
+        assertEquals(ScanProgress.ERROR, manager.scan.value)
+        manager.startScanning()
+        assertEquals(ScanProgress.SEARCHING, manager.scan.value)
+        manager.stopScanning()
+    }
+
+    @Test fun stoppedScanIgnoresLateResultsAndCompletion() {
+        manager.startScanning()
+        assertEquals(ScanProgress.SEARCHING, manager.scan.value)
+        manager.stopScanning()
+        val receiver = ReflectionHelpers.getField<android.content.BroadcastReceiver>(manager, "discoveryReceiver")
+        val app = RuntimeEnvironment.getApplication()
+        receiver.onReceive(app, android.content.Intent(BluetoothDevice.ACTION_FOUND).putExtra(BluetoothDevice.EXTRA_DEVICE, device))
+        receiver.onReceive(app, android.content.Intent(BluetoothAdapter.ACTION_DISCOVERY_FINISHED))
+        assertEquals(ScanProgress.IDLE, manager.scan.value)
+        assertTrue(manager.scannedDevices.value.isEmpty())
+    }
+
     @Test fun settingsConnectionAfterDisconnectIsAdopted() {
         manager.disconnectDevice()
         awaitIdle()
@@ -533,7 +773,7 @@ class BluetoothManagerSessionTest {
         assertEquals(HidLifecycleState.Connecting(other.address), manager.lifecycleState.value)
         HidShadow.states[other] = BluetoothProfile.STATE_DISCONNECTED
         HidShadow.callback!!.onConnectionStateChanged(other, BluetoothProfile.STATE_DISCONNECTED)
-        assertEquals(HidLifecycleState.Error(HidFailure.CONNECTION_REJECTED), manager.lifecycleState.value)
+        assertEquals(HidLifecycleState.Error(HidFailure.CONNECTION_REJECTED, other.address), manager.lifecycleState.value)
         assertEquals(0, HidShadow.connectCalls.get())
         assertEquals(1, HidShadow.disconnectCalls.get()) // Only the explicit setup disconnect.
         assertEquals(0, HidShadow.unregisterCalls.get())
@@ -572,6 +812,21 @@ class BluetoothManagerSessionTest {
         HidShadow.states.clear()
         HidShadow.callback!!.onConnectionStateChanged(device, BluetoothProfile.STATE_DISCONNECTED)
         assertNull(manager.connectedDevice.value)
+    }
+
+    @Test fun firstRegistrationRefusedByAnotherRemoteCanRetryWithoutClearingData() {
+        ReflectionHelpers.setField(manager, "previouslyRegistered", false)
+        HidShadow.registerAccepted = false
+        manager.restartHidService()
+        awaitIdle()
+        assertEquals(HidLifecycleState.Error(HidFailure.REGISTRATION_REJECTED), manager.lifecycleState.value)
+        assertEquals(BluetoothState.ReadyDisconnected, manager.serviceState.value)
+        assertNull(manager.inputEpoch())
+        HidShadow.registerAccepted = true
+        manager.restartHidService()
+        awaitIdle()
+        assertTrue(manager.serviceState.value is BluetoothState.PairingMode)
+        assertFalse(manager.hasPendingConnection.value)
     }
 
     @Test fun rejectedCleanupRemainsRecoverableInsteadOfClaimingReady() {

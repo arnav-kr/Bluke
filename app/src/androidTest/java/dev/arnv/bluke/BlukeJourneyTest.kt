@@ -91,9 +91,13 @@ class BlukeJourneyTest {
                 await(text(R.string.ui_caps_lock)).assertIsDisplayed()
                 ui.onNode(text(R.string.mod_keys)).performScrollTo().performClick()
                 await(text(R.string.mod_once)).performClick()
+                await(text(R.string.mod_once) and isSelected()).assertExists()
+                await(hasContentDescription(app.getString(R.string.ui_back))).performClick()
                 ui.waitForIdle()
                 ui.onNode(text(R.string.space_shortcut)).performScrollTo().performClick()
                 await(text(R.string.space_remote)).performClick()
+                await(text(R.string.space_remote) and isSelected()).assertExists()
+                await(hasContentDescription(app.getString(R.string.ui_back))).performClick()
                 ui.waitForIdle()
                 scenario.recreate()
                 ui.onNode(text(R.string.mod_once)).performScrollTo().assertIsDisplayed()
@@ -374,6 +378,26 @@ class BlukeJourneyTest {
         } finally {
             engine.changeSwitchType(original)
             engine.release()
+        }
+    }
+
+    @Test fun experimentsAreExplicitAndReversible() {
+        val prefs = app.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
+        val initial = prefs.experimentsEnabled()
+        try {
+            prefs.edit().remove(EXPERIMENTS).apply()
+            check(!prefs.experimentsEnabled())
+            for (expected in listOf(true, false)) {
+                ActivityScenario.launch(SettingsActivity::class.java).use {
+                    await(hasTestTag("settings_query")).performClick()
+                    await(hasSetTextAction() and isFocused()).performTextReplacement("passthrough")
+                    await(text(R.string.experiments_title) and hasClickAction()).performClick()
+                    ui.waitUntil(5000) { prefs.experimentsEnabled() == expected }
+                }
+                check(prefs.experimentsEnabled() == expected)
+            }
+        } finally {
+            prefs.edit().putBoolean(EXPERIMENTS, initial).apply()
         }
     }
 

@@ -13,10 +13,13 @@ android {
 
   defaultConfig {
     applicationId = "dev.arnv.bluke"
+    manifestPlaceholders["launcherLabel"] = "@string/app_name"
     minSdk = 28
     targetSdk = 37
-    versionCode = 10
-    versionName = "1.1.0"
+    // External tipping is enabled only for explicitly selected direct distribution builds.
+    buildConfigField("boolean", "DIRECT_SUPPORT", (providers.gradleProperty("blukeDirect").orNull == "true").toString())
+    versionCode = 11
+    versionName = "1.2.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -64,6 +67,11 @@ android {
       signingConfig = signingConfigs.getByName("release")
     }
     debug {
+      if (providers.gradleProperty("blukeLab").orNull == "true") {
+        applicationIdSuffix = ".lab"
+        buildConfigField("boolean", "DIRECT_SUPPORT", "true")
+        manifestPlaceholders["launcherLabel"] = "Bluke Lab"
+      }
     }
   }
   compileOptions {

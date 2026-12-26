@@ -195,8 +195,11 @@ data class KeyLayoutInfo(
     val y: Float = 0.0f,
     val keyCode: Int = 0,
     val physicalKeyCode: Int = keyCode,
-    val category: KeyColorCategory = KeyColorCategory.ALPHA
-)
+    val category: KeyColorCategory = KeyColorCategory.ALPHA,
+    val lowerInset: Float = 0f,
+) {
+    fun leftAt(row: Float): Float = if (row >= y + 1f) x + lowerInset else x
+}
 
 object KeyboardLayouts {
     // Local-only keycode. It is intercepted before HID keyboard reports are built.
@@ -328,6 +331,11 @@ object KeyboardLayouts {
             kotlin.math.abs(enter.y - slash.y - 1f) > 0.01f) return rows
         val iso = KEY_NONUS_BACKSLASH
         val extra = when (layout) {
+            KeyboardCharacterLayout.HUNGARIAN -> "í" to "Í"
+            KeyboardCharacterLayout.INSCRIPT -> "ॉ" to "ऑ"
+            KeyboardCharacterLayout.SPANISH, KeyboardCharacterLayout.ITALIAN,
+            KeyboardCharacterLayout.PORTUGUESE, KeyboardCharacterLayout.DANISH,
+            KeyboardCharacterLayout.NORWEGIAN, KeyboardCharacterLayout.SWEDISH,
             KeyboardCharacterLayout.FRENCH_AZERTY, KeyboardCharacterLayout.GERMAN_QWERTZ -> "<" to ">"
             KeyboardCharacterLayout.RUSSIAN_JCUKEN -> "/" to "|"
             else -> "\\" to "|"
@@ -337,7 +345,8 @@ object KeyboardLayouts {
                 key === shift -> listOf(shift.copy(widthRatio = shift.widthRatio - 1),
                     KeyLayoutInfo(extra.first, "$iso:0", extra.second, x = shift.x + shift.widthRatio - 1,
                         y = shift.y, keyCode = iso))
-                key === slash -> listOf(enter.copy(x = enter.x + 1, y = slash.y, widthRatio = enter.widthRatio - 1, heightRatio = 2f))
+                key === slash -> listOf(enter.copy(x = slash.x, y = slash.y, widthRatio = slash.widthRatio,
+                    heightRatio = 2f, lowerInset = (enter.x + 1 - slash.x).coerceAtLeast(0f)))
                 key === enter -> listOf(slash.copy(x = enter.x, y = enter.y, widthRatio = 1f,
                     keyCode = 0x32, physicalKeyCode = 0x32))
                 else -> listOf(key)
@@ -529,12 +538,15 @@ object KeyboardLayouts {
                     val pLegend = if (hasSub) mSublegend else mLegend
                     val pShifted = if (hasSub) mLegend else ""
                     
-                    val kCode = getKeycodeForLegend(pLegend)
+                    // Keep the original theme slot even when both Shift keys share a legend.
+                    val styleCode = getKeycodeForLegend(pLegend)
+                    val kCode = if (pLegend.equals("Shift", ignoreCase = true) &&
+                        currentRow.any { it.keyCode == MOD_LSHIFT }) MOD_RSHIFT else styleCode
                     val cat = getCategoryForLegend(pLegend)
                     
                     currentRow.add(
                         KeyLayoutInfo(
-                            styleId = "$kCode:${styleIdOccurrences.getOrDefault(kCode, 0)}",
+                            styleId = "$styleCode:${styleIdOccurrences.getOrDefault(styleCode, 0)}",
                             legend = pLegend,
                             shiftedLegend = pShifted,
                             widthRatio = keyW,
@@ -545,7 +557,7 @@ object KeyboardLayouts {
                             category = cat
                         )
                     )
-                    styleIdOccurrences[kCode] = styleIdOccurrences.getOrDefault(kCode, 0) + 1
+                    styleIdOccurrences[styleCode] = styleIdOccurrences.getOrDefault(styleCode, 0) + 1
                     
                     currentX += keyW
                     keyW = 1.0f

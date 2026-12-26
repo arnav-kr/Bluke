@@ -47,6 +47,14 @@ fun selectedBuiltInSound(preferences: android.content.SharedPreferences): Switch
         ?.let { stored -> SwitchType.entries.firstOrNull { it.name == stored } }
         ?: SwitchType.CHERRY_MX_BROWN
 
+// System sonification can follow the ringer. Match the sound pack preview on the media stream.
+@Suppress("DEPRECATION")
+internal fun keySoundAttributes(): AudioAttributes = AudioAttributes.Builder()
+    .setUsage(AudioAttributes.USAGE_MEDIA)
+    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+    .setFlags(AudioAttributes.FLAG_LOW_LATENCY)
+    .build()
+
 class KeyboardSoundSynthesizer(private val context: Context) {
     private class Bank(
         val profile: String, val name: String,
@@ -66,7 +74,7 @@ class KeyboardSoundSynthesizer(private val context: Context) {
     private val loadWaiters = ConcurrentHashMap<Int, CompletableFuture<Boolean>>()
     @Volatile private var trackLoadStatuses = false
     
-    @Volatile private var isMuted = false
+    @Volatile private var isMuted = !preferences.getBoolean(KEY_SOUND_ENABLED_PREFERENCE, true)
     @Volatile private var currentSwitchType = selectedBuiltInSound(preferences)
     private val sampleRate = 44100
     init {
@@ -77,12 +85,7 @@ class KeyboardSoundSynthesizer(private val context: Context) {
     @Suppress("DEPRECATION")
     private fun createSoundPool() {
         soundPool?.release()
-        val attrs = AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
-            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-            .setFlags(AudioAttributes.FLAG_LOW_LATENCY)
-            .build()
-            
+        val attrs = keySoundAttributes()
         val pool = SoundPool.Builder()
             .setMaxStreams(24) // Increase max streams to support fast typing roll-overs
             .setAudioAttributes(attrs)
@@ -122,16 +125,17 @@ class KeyboardSoundSynthesizer(private val context: Context) {
         customSoundPacks.selectedPackId()?.let(::customSoundProfileId)
             ?: builtInSoundProfileId(currentSwitchType)
 
-    fun cycleSoundProfile(enabledProfileIds: Set<String>) {
+    fun cycleSoundProfile(enabledProfileIds: Set<String>): List<String> {
         val profileIds = (SwitchType.entries.map(::builtInSoundProfileId) +
             customSoundPacks.listPacks().map { customSoundProfileId(it.id) })
             .filter(enabledProfileIds::contains)
-        if (profileIds.isEmpty()) return
+        if (profileIds.isEmpty()) return emptyList()
         val currentIndex = profileIds.indexOf(getSelectedSoundProfileId())
         selectSoundProfile(profileIds[(currentIndex + 1) % profileIds.size])
+        return profileIds
     }
 
-    private fun selectSoundProfile(profileId: String) {
+    internal fun selectSoundProfile(profileId: String) {
         when {
             profileId.startsWith(BUILT_IN_PROFILE_PREFIX) -> {
                 val switchName = profileId.removePrefix(BUILT_IN_PROFILE_PREFIX)

@@ -9,6 +9,13 @@ import org.junit.Test
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class HidConnectionCoordinatorTest {
+    @Test fun knownAlternateStopsAfterOneTimeout() = runTest {
+        val fake = FakeBluetooth()
+        fake.onConnect = { true }
+        assertEquals(ConnectionResult.TIMED_OUT, fake.prepare().connect("A", singleAttempt = true))
+        assertEquals(listOf("connect:A"), fake.commands)
+    }
+
     @Test fun automaticReconnectNeverDisconnectsSystemConnectedHost() = runTest {
         val fake = FakeBluetooth()
         val coordinator = fake.prepare()

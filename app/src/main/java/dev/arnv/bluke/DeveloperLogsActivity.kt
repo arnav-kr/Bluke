@@ -47,6 +47,7 @@ class DeveloperLogsActivity : BlukeActivity() {
         setContent {
             val uiResources = androidx.compose.ui.platform.LocalResources.current
             MyApplicationTheme {
+                val showNotice = dev.arnv.bluke.ui.rememberReadNotice(R.string.ui_developer_logs)
                 val context = LocalContext.current
                 val sharedPrefs = context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
                 val scope = rememberCoroutineScope()
@@ -102,9 +103,9 @@ class DeveloperLogsActivity : BlukeActivity() {
                                             val file = File(downloadsDir, "bluke_logs_$timeStamp.txt")
                                             val logText = filteredLogs.joinToString("\n") { "[${it.timestamp}] [${it.type}] [${it.tag}] ${it.message}" }
                                             FileWriter(file).use { it.write(logText) }
-                                            Toast.makeText(context, uiResources.getString(R.string.ui_saved_to_downloads_s, file.name), Toast.LENGTH_LONG).show()
+                                            showNotice(uiResources.getString(R.string.ui_saved_to_downloads_s, file.name))
                                         } catch (e: Exception) {
-                                            Toast.makeText(context, uiResources.getString(R.string.ui_failed_to_save_s, e.message), Toast.LENGTH_SHORT).show()
+                                            showNotice(uiResources.getString(R.string.ui_failed_to_save_s, e.message ?: e.javaClass.simpleName))
                                         }
                                     }
                                 }) {

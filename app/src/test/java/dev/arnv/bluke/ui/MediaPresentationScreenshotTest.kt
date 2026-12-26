@@ -92,6 +92,41 @@ class MediaPresentationScreenshotTest {
         }
     }
 
+    @Test @Config(qualifiers = "en-rUS-w731dp-h411dp-land-420dpi")
+    fun multimediaEmulator() = checkMediaColumns("emulator")
+
+    @Test @Config(qualifiers = "en-rUS-w568dp-h320dp-land-mdpi")
+    fun multimediaCompact() = checkMediaColumns("compact")
+
+    private fun checkMediaColumns(size: String) {
+        val prefs = context.getSharedPreferences("media-columns", Context.MODE_PRIVATE)
+        composeTestRule.setContent {
+            MyApplicationTheme {
+                MediaPresentationView(manager, {}, InputMode.MEDIA_PRESENTATION.id, {}, prefs,
+                    isConnected = false, postureOverride = MultimediaPosture.LANDSCAPE)
+            }
+        }
+        composeTestRule.onRoot().captureRoboImage(filePath = "src/test/screenshots/multimedia-$size.png")
+        fun bounds(id: Int) = composeTestRule.onNodeWithContentDescription(context.getString(id))
+            .assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val pad = composeTestRule.onNodeWithTag("multimedia_touchpad").fetchSemanticsNode().boundsInRoot
+        val root = composeTestRule.onRoot().fetchSemanticsNode().boundsInRoot
+        val bar = with(composeTestRule.density) { androidx.compose.ui.unit.Dp(38f).roundToPx() }
+        val navigation = bounds(R.string.ui_next_slide)
+        check(pad.top - bar == root.bottom - navigation.bottom)
+        check(pad.top - bar == root.right - navigation.right)
+        val first = bounds(R.string.ui_volume_down)
+        val right = bounds(R.string.ui_right)
+        val menu = bounds(R.string.ui_menu)
+        check(first.width == right.width && right.width == menu.width && right.left == menu.left)
+        composeTestRule.onNodeWithTag("led_numpad_toggle").performClick()
+        composeTestRule.mainClock.advanceTimeBy(600)
+        composeTestRule.onNodeWithTag("pad_key_0").assertIsDisplayed()
+        val last = composeTestRule.onNodeWithTag("pad_key_=").fetchSemanticsNode().boundsInRoot
+        check(pad.right - last.right <= with(composeTestRule.density) { 7.dp.toPx() })
+        composeTestRule.onRoot().captureRoboImage(filePath = "src/test/screenshots/multimedia-pad-$size.png")
+    }
+
     @Test
     fun multimediaMatchesLandscapeControlLayout() {
         val preferences = context.getSharedPreferences("multimedia-landscape-screenshot", Context.MODE_PRIVATE)
@@ -134,7 +169,7 @@ class MediaPresentationScreenshotTest {
     }
 
     @Test
-    fun manualRotationCyclesAllFourDirectionsAndReturnsToAuto() {
+    fun manualRotationSelectsBothDirectionsAndReturnsToAuto() {
         val prefs = context.getSharedPreferences("manual-rotation", Context.MODE_PRIVATE)
         composeTestRule.setContent {
             MyApplicationTheme {
@@ -142,13 +177,31 @@ class MediaPresentationScreenshotTest {
                     postureOverride = MultimediaPosture.LANDSCAPE)
             }
         }
-        repeat(4) {
+        fun choose(tag: String) {
             composeTestRule.onNodeWithTag("rotate_media").performClick()
-            composeTestRule.onNodeWithTag("auto_media").assertExists()
-            composeTestRule.onRoot().captureRoboImage(filePath = "src/test/screenshots/media-rotation-$it.png")
+            composeTestRule.onNodeWithTag(tag).performClick()
+            composeTestRule.mainClock.advanceTimeBy(600)
         }
-        composeTestRule.onNodeWithTag("auto_media").performClick()
+        for ((index, tag) in listOf("left_media", "left_media", "left_media", "right_media").withIndex()) {
+            choose(tag)
+            composeTestRule.onRoot().captureRoboImage(filePath = "src/test/screenshots/media-rotation-$index.png")
+        }
+        choose("flip_media")
+        choose("lock_media")
+        choose("auto_media")
         composeTestRule.onNodeWithTag("auto_media").assertDoesNotExist()
+    }
+
+    @Test @Config(qualifiers = "en-rUS-w412dp-h915dp-port-mdpi")
+    fun multimediaPortraitWindow() {
+        val prefs = context.getSharedPreferences("portrait-media", Context.MODE_PRIVATE)
+        composeTestRule.setContent {
+            MyApplicationTheme {
+                MediaPresentationView(manager, {}, InputMode.MEDIA_PRESENTATION.id, {}, prefs, false)
+            }
+        }
+        composeTestRule.onNodeWithTag("rotate_media").assertIsDisplayed()
+        composeTestRule.onRoot().captureRoboImage(filePath = "src/test/screenshots/multimedia-phone-portrait.png")
     }
 
     @Test
@@ -180,6 +233,9 @@ class MediaPresentationScreenshotTest {
     @Test
     fun touchpadModifierKeysOccupyDedicatedSideRail() {
         val preferences = context.getSharedPreferences("touchpad-screenshot", Context.MODE_PRIVATE)
+        preferences.edit().putString(PadSlots.preference,
+            ImeKeyBar.serialize(listOf(PadSlots.defaults.first(), listOf("f1", "f2", "f3", "f4", "f5", "f6"))))
+            .putInt("touchpad_click_layout", 2).commit()
         preferences.edit()
             .putString(TOUCHPAD_MODIFIER_POSITION_PREFERENCE, TouchpadModifierPosition.LEFT.preferenceValue)
             .commit()
@@ -203,5 +259,29 @@ class MediaPresentationScreenshotTest {
             .performSemanticsAction(SemanticsActions.OnClick)
         composeTestRule.mainClock.advanceTimeBy(600)
         composeTestRule.onRoot().captureRoboImage(filePath = "src/test/screenshots/touchpad-modifier-rails-off.png")
+        composeTestRule.onNodeWithTag("led_numpad_toggle").performSemanticsAction(SemanticsActions.OnClick)
+        composeTestRule.mainClock.advanceTimeBy(600)
+        val toggle = composeTestRule.onNodeWithTag("side_keys_toggle")
+        toggle.performSemanticsAction(SemanticsActions.OnClick)
+        composeTestRule.mainClock.advanceTimeBy(600)
+        composeTestRule.onNodeWithTag("pad_side_1_5").assertDoesNotExist()
+        composeTestRule.onRoot().captureRoboImage(filePath = "src/test/screenshots/edge-numpad-no-sides.png")
+        toggle.performSemanticsAction(SemanticsActions.OnClick)
+        composeTestRule.mainClock.advanceTimeBy(600)
+        fun assertAligned() {
+            val side = composeTestRule.onNodeWithTag("pad_side_1_5").fetchSemanticsNode().boundsInRoot
+            val mouse = composeTestRule.onNodeWithTag("mouse_2").fetchSemanticsNode().boundsInRoot
+            check(mouse.top == side.top && mouse.bottom == side.bottom) { "$mouse vs $side" }
+        }
+        assertAligned()
+        composeTestRule.onRoot().captureRoboImage(filePath = "src/test/screenshots/edge-numpad.png")
+        for (layout in TrackpadButtonMode.entries) {
+            composeTestRule.onNodeWithTag("pad_layout_switch").performSemanticsAction(SemanticsActions.OnClick)
+            composeTestRule.mainClock.advanceTimeBy(600)
+            composeTestRule.runOnIdle { check(preferences.clickLayout() == layout) }
+            if (layout != TrackpadButtonMode.CLICKPAD) assertAligned()
+            if (layout != TrackpadButtonMode.THREE_BUTTONS) composeTestRule.onRoot().captureRoboImage(
+                filePath = "src/test/screenshots/edge-numpad-${layout.name.lowercase()}.png")
+        }
     }
 }

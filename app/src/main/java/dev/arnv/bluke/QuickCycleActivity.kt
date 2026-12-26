@@ -33,7 +33,9 @@ class QuickCycleActivity : BlukeActivity() {
         setContent {
             val uiResources = androidx.compose.ui.platform.LocalResources.current
             MyApplicationTheme {
-                val modeIds = InputMode.entries.map { it.preferenceKey }
+                val apple = preferences.getBoolean(dev.arnv.bluke.bluetooth.APPLE_PROFILE, false)
+                val modes = InputMode.entries.filterNot { apple && it == InputMode.GAMEPAD }
+                val modeIds = modes.map { it.preferenceKey }
                 var selectedModes by remember {
                     // Through enabledInputModes, so any pending upgrade of an old default is applied
                     // before the user edits the set, not afterwards on top of their choice.
@@ -63,7 +65,7 @@ class QuickCycleActivity : BlukeActivity() {
                         )
                         SettingsCardGroup(
                             title = uiResources.getString(R.string.ui_input_modes),
-                            items = InputMode.entries.map { mode ->
+                            items = modes.map { mode ->
                                 SettingsItemData(
                                     title = uiResources.getString(when (mode) {
                                         InputMode.KEYBOARD -> R.string.ui_keyboard
@@ -72,17 +74,7 @@ class QuickCycleActivity : BlukeActivity() {
                                         InputMode.MEDIA_PRESENTATION -> R.string.ui_multimedia
                                         InputMode.PHONE_KEYBOARD -> R.string.ui_phone_keyboard
                                     }),
-                                    icon = {
-                                        if (mode == InputMode.TOUCHPAD) {
-                                            Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_touchpad), null,
-                                                tint = MaterialTheme.colorScheme.primary)
-                                        } else Icon(when (mode) {
-                                            InputMode.KEYBOARD -> Icons.Default.Keyboard
-                                            InputMode.PHONE_KEYBOARD -> Icons.Default.PhoneAndroid
-                                            InputMode.MEDIA_PRESENTATION -> Icons.Default.PlayCircle
-                                            else -> Icons.Default.SportsEsports
-                                        }, null, tint = MaterialTheme.colorScheme.primary)
-                                    },
+                                    icon = { dev.arnv.bluke.ui.ModeMark(mode, MaterialTheme.colorScheme.primary) },
                                     checked = mode.preferenceKey in selectedModes,
                                     enabled = mode.preferenceKey !in selectedModes || selectedModes.size > 1,
                                     action = {
@@ -94,7 +86,10 @@ class QuickCycleActivity : BlukeActivity() {
                                     },
                                     onCheckedChange = {
                                         selectedModes = toggledCycleSelection(selectedModes, mode.preferenceKey)
-                                        preferences.edit { putStringSet("cycle_connection_modes", selectedModes) }
+                                        val keepGamepad = apple && preferences.getStringSet("cycle_connection_modes", null)
+                                            ?.contains(InputMode.GAMEPAD.preferenceKey) == true
+                                        preferences.edit { putStringSet("cycle_connection_modes",
+                                            if (keepGamepad) selectedModes + InputMode.GAMEPAD.preferenceKey else selectedModes) }
                                     },
                                 )
                             },

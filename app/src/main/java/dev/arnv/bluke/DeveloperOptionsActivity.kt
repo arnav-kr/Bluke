@@ -59,7 +59,6 @@ class DeveloperOptionsActivity : BlukeActivity() {
                                     errorKeys.forEachIndexed { index, key -> putBoolean(key, index + 1 == selected) }
                                 }
                                 errorIndex = selected
-                                choosingError = false
                             },
                             onDismiss = { choosingError = false })
                         return@SettingsPages

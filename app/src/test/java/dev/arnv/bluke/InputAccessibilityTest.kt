@@ -117,12 +117,14 @@ class InputAccessibilityTest {
                 LocalLayoutDirection provides LayoutDirection.Rtl,
             ) {
                 MyApplicationTheme {
-                    NumpadLedGrid({ key, down -> strokes.add(key to down) }, HostLayouts.byId(null))
+                    PadNumbers(androidx.compose.runtime.remember { mutableMapOf() }, HostLayouts.byId(null),
+                        ScrollEdges.BOTH, EdgeAppearance(), true, true) { key, down -> strokes.add(key to down) }
                 }
             }
         }
         for (label in listOf("Num", "1", "0", "Enter")) {
-            compose.onNodeWithText(label).assertHasClickAction().assertIsDisplayed().performClick()
+            compose.onNodeWithTag("pad_key_$label").assertHasClickAction().assertIsDisplayed()
+                .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         }
         assertEquals(listOf(0x53, 0x59, 0x62, 0x58).flatMap { listOf(it to true, it to false) }, strokes)
     }

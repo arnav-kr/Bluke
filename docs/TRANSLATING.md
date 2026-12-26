@@ -2,6 +2,8 @@
 
 Bluke uses Android string resources. English lives in `app/src/main/res/values/strings.xml`. Russian uses `values-ru/strings.xml`. Spanish uses `values-es/strings.xml` and Portuguese uses `values-pt/strings.xml`. Simplified Chinese uses `values-b+zh+Hans/strings.xml` and Traditional Chinese uses `values-b+zh+Hant/strings.xml`. The Chinese translations were adapted from shui-tiao’s PR #56.
 
+French, German, Hindi, Italian and Japanese have initial machine-assisted translations with manual revisions. Native-speaker review is welcome, especially for Bluetooth diagnostics and keyboard terminology. Resource tests check regional selection and formatting, and the screenshot suite covers the landscape gamepad guide.
+
 ## Improve an existing language
 
 Edit its XML file and keep each string name identical to the English name. Translate the text between the tags. Preserve format placeholders such as `%1$s` and `%2$d`, including their numbers and types. Their positions in the sentence can change. Android XML requires escaped apostrophes and quotes, XML entities for ampersands, and backslash n for line breaks.

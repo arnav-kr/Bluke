@@ -10,7 +10,7 @@ internal const val GAMEPAD_SHARE_BUTTON_INDEX = 17
 internal const val GAMEPAD_TOUCHPAD_BUTTON_INDEX = 18
 internal const val GAMEPAD_BUTTON_COUNT = 19
 internal const val GAMEPAD_BUTTON_PADDING_BITS = 5
-internal const val GAMEPAD_REPORT_SIZE_BYTES = 14
+internal const val GAMEPAD_REPORT_SIZE_BYTES = 16
 private const val GAMEPAD_DPAD_BUTTON_MASK = 0x0F shl GAMEPAD_DPAD_FIRST_BUTTON_INDEX
 
 internal enum class GamepadDpadOutputMode(
@@ -81,6 +81,8 @@ internal fun buildGamepadReport(
     rightX: Float,
     rightY: Float,
     dpadOutputMode: GamepadDpadOutputMode = GamepadDpadOutputMode.NATIVE_HAT,
+    leftTrigger: Float? = null,
+    rightTrigger: Float? = null,
 ): ByteArray {
     val buttonsWithoutDpad = buttonMask and GAMEPAD_DPAD_BUTTON_MASK.inv()
     val encodedButtonMask = when (dpadOutputMode) {
@@ -110,5 +112,57 @@ internal fun buildGamepadReport(
         report[offset] = (axis and 0xFF).toByte()
         report[offset + 1] = ((axis ushr 8) and 0xFF).toByte()
     }
+    fun pressure(value: Float?, bit: Int): Byte {
+        val level = value ?: if ((buttonMask and (1 shl bit)) != 0) 1f else 0f
+        return (level.coerceIn(0f, 1f) * 255f + .5f).toInt().toByte()
+    }
+    report[14] = pressure(leftTrigger, 6)
+    report[15] = pressure(rightTrigger, 7)
     return report
+}
+
+internal data class MotorPulse(val weak: Int, val strong: Int, val durationMs: Long) {
+    companion object {
+        fun parse(data: ByteArray): MotorPulse? {
+            if (data.size != 3) return null
+            return MotorPulse(data[0].toInt() and 255, data[1].toInt() and 255,
+                ((data[2].toInt() and 255) * 10L).coerceAtMost(1000L))
+        }
+    }
+}
+
+
+/** Only the newest unsent position matters. Keep button, hat and trigger edges in order. */
+internal class PendingPadReport {
+    private var generation = -1L
+    private var tail: ByteArray? = null
+
+    @Synchronized fun barrier() { tail = null }
+    @Synchronized fun begin(report: ByteArray) {
+        if (tail === report) tail = null
+    }
+
+    @Synchronized fun replaceOrQueue(epoch: Long, bytes: ByteArray): Boolean {
+        val prior = tail
+        if (prior != null && generation == epoch && replaceablePose(prior, bytes)) {
+            bytes.copyInto(prior)
+            return true
+        }
+        generation = epoch
+        tail = bytes
+        return false
+    }
+}
+
+internal fun replaceablePose(a: ByteArray, b: ByteArray): Boolean {
+    if (a.size != GAMEPAD_REPORT_SIZE_BYTES || b.size != a.size) return false
+    for (i in 0..3) if (a[i] != b[i]) return false
+    // Preserve initial pressure, crossing half travel, full press and release.
+    fun zone(byte: Byte) = when (byte.toInt() and 255) {
+        0 -> 0
+        in 1..127 -> 1
+        in 128..254 -> 2
+        else -> 3
+    }
+    return zone(a[14]) == zone(b[14]) && zone(a[15]) == zone(b[15])
 }

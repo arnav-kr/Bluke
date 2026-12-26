@@ -1,6 +1,9 @@
 package dev.arnv.bluke.ui
 
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.*
@@ -17,7 +20,8 @@ import dev.arnv.bluke.R
 
 /** A dedicated target leaves Space, modifier chords and glide typing alone. */
 @Composable
-internal fun PhonePadSwitch(active: Boolean, toggle: () -> Unit, peek: (Boolean) -> Unit) {
+internal fun PhonePadSwitch(active: Boolean, toggle: () -> Unit, peek: (Boolean) -> Unit, summon: () -> Unit = toggle) {
+    val currentSummon by rememberUpdatedState(summon)
     val currentToggle by rememberUpdatedState(toggle)
     val currentPeek by rememberUpdatedState(peek)
     val haptic = LocalHapticFeedback.current
@@ -28,6 +32,24 @@ internal fun PhonePadSwitch(active: Boolean, toggle: () -> Unit, peek: (Boolean)
                 role = Role.Button
                 selected = active
                 onClick(hint) { currentToggle(); true }
+            }
+            // Observe only the toolbar target. No arbitration on printable keys.
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(false, PointerEventPass.Initial)
+                    val limit = minOf(450L, viewConfiguration.longPressTimeoutMillis)
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        val change = event.changes.singleOrNull() ?: break
+                        if (!change.pressed || change.id != down.id || change.uptimeMillis - down.uptimeMillis >= limit) break
+                        val delta = change.position - down.position
+                        if (delta.y >= 40f * density && delta.y > kotlin.math.abs(delta.x)) {
+                            change.consume()
+                            currentSummon()
+                            break
+                        }
+                    }
+                }
             }
             .pointerInput(Unit) {
                 detectTapGestures(

@@ -2,6 +2,7 @@ package dev.arnv.bluke
 
 import android.os.Build
 import android.os.Bundle
+import android.content.Intent
 import android.view.KeyEvent
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -23,7 +24,12 @@ interface RemoteVolumeKeyHost {
     fun setRemoteVolumeKeyHandler(handler: ((keyCode: Int, isPressed: Boolean) -> Unit)?)
 }
 
-class MainActivity : BlukeActivity(), RemoteVolumeKeyHost {
+// A private instance of Home keeps the paused dashboard and accessory selections on the back stack.
+class PassthroughHostActivity : MainActivity() {
+    companion object { const val PREVIOUS = "previous_host" }
+}
+
+open class MainActivity : BlukeActivity(), RemoteVolumeKeyHost {
     private lateinit var btManager: BluetoothKeyboardManager
     private lateinit var soundSynth: KeyboardSoundSynthesizer
     private var remoteVolumeKeyHandler: ((keyCode: Int, isPressed: Boolean) -> Unit)? = null
@@ -37,6 +43,21 @@ class MainActivity : BlukeActivity(), RemoteVolumeKeyHost {
         ensureBluetoothSessionService()
     }
 
+    private val tileRequest = androidx.compose.runtime.mutableStateOf(false)
+
+    private fun handleTile(intent: Intent) {
+        if (intent.action == ACTION_OPEN_KEYBOARD) {
+            tileRequest.value = true
+            intent.action = null
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleTile(intent)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         
@@ -44,15 +65,18 @@ class MainActivity : BlukeActivity(), RemoteVolumeKeyHost {
         migrateSoundPreferences(sharedPrefs)
         migrateKeyboardCustomizationPreferences(sharedPrefs)
         if (!sharedPrefs.getBoolean("has_seen_onboarding", false)) {
-            startActivity(android.content.Intent(this, OnboardingActivity::class.java))
+            startActivity(android.content.Intent(this, OnboardingActivity::class.java).setAction(intent.action))
             finish()
             return
         }
 
-        btManager = (application as BlukeApplication).bluetoothKeyboardManager
+        val app = application as BlukeApplication
+        btManager = app.bluetoothKeyboardManager
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                btManager.serviceState.collect { ensureBluetoothSessionService() }
+                btManager.serviceState.collect {
+                    ensureBluetoothSessionService()
+                }
             }
         }
         // Compose already renders a pending state. Never block the first frame on a Bluetooth callback.
@@ -62,12 +86,34 @@ class MainActivity : BlukeActivity(), RemoteVolumeKeyHost {
             permissionLauncher.launch(requiredBluetoothPermissions())
         }
 
+        handleTile(intent)
         enableEdgeToEdge()
         setContent {
             MyApplicationTheme {
                 HomeScreen(
                     btManager = btManager,
-                    soundSynth = soundSynth
+                    recoverConnection = { address ->
+                        if (!isFinishing && hasWindowFocus() &&
+                            lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) && app.fallback(btManager, address)) {
+                            stopService(Intent(this@MainActivity, BluetoothSessionService::class.java))
+                            startActivity(Intent(this@MainActivity, MainActivity::class.java).addFlags(
+                                Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+                        }
+                    },
+                    switchConnection = { enabled ->
+                        if (app.wirelessRelay != enabled && !isFinishing) {
+                            stopService(Intent(this@MainActivity, BluetoothSessionService::class.java))
+                            app.selectRelay(enabled)
+                            startActivity(Intent(this@MainActivity, MainActivity::class.java).addFlags(
+                                Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+                        }
+                    },
+                    soundSynth = soundSynth,
+                    openKeyboard = tileRequest.value,
+                    consumeKeyboardRequest = { tileRequest.value = false },
+                    pickingHost = this@MainActivity is PassthroughHostActivity,
+                    previousHost = intent.getStringExtra(PassthroughHostActivity.PREVIOUS),
+                    returnToDashboard = { finishAfterTransition() },
                 )
             }
         }
@@ -76,6 +122,7 @@ class MainActivity : BlukeActivity(), RemoteVolumeKeyHost {
     override fun onStart() {
         super.onStart()
         if (::btManager.isInitialized) {
+            btManager.relay?.resume()
             ensureBluetoothSessionService()
         }
     }
@@ -96,6 +143,7 @@ class MainActivity : BlukeActivity(), RemoteVolumeKeyHost {
     }
 
     private fun ensureBluetoothSessionService() {
+        if (::btManager.isInitialized && btManager.relay != null) return
         if (!::btManager.isInitialized || !btManager.isAppVisible()) return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
             checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) != android.content.pm.PackageManager.PERMISSION_GRANTED

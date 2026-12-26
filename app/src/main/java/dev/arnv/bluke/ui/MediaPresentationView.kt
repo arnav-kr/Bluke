@@ -4,13 +4,17 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.content.SharedPreferences
-import android.hardware.SensorManager
 import androidx.compose.material.icons.filled.ScreenRotation
+import androidx.compose.material.icons.filled.ScreenLockRotation
+import androidx.compose.material.icons.filled.RotateLeft
+import androidx.compose.material.icons.filled.RotateRight
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import android.view.KeyEvent
-import android.view.OrientationEventListener
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.WindowInsets
@@ -41,6 +45,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Mouse
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.OndemandVideo
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.filled.SkipNext
@@ -50,13 +55,11 @@ import androidx.compose.material.icons.filled.Vibration
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -74,15 +77,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.edit
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.arnv.bluke.QuickCycleActivity
 import dev.arnv.bluke.R
 import dev.arnv.bluke.RemoteVolumeKeyHost
 import dev.arnv.bluke.bluetooth.BluetoothKeyboardManager
 import dev.arnv.bluke.bluetooth.ConsumerControl
-import kotlin.math.abs
 import kotlin.math.min
 
 private val RemoteCanvasColor = Color(0xFF1D1D1D)
@@ -93,30 +92,10 @@ private val RemoteContentColor = Color(0xFFF4F4F6)
 internal enum class MultimediaPosture {
     LANDSCAPE, PORTRAIT_HELD, REVERSE_LANDSCAPE, REVERSE_PORTRAIT;
 
-    fun next() = entries[(ordinal + 1) % entries.size]
+    fun turned(steps: Int) = entries[(ordinal + steps).mod(entries.size)]
     val base get() = entries[ordinal % 2]
     val reversed get() = ordinal >= 2
 }
-
-internal fun multimediaPostureForDegrees(
-    degrees: Int,
-    current: MultimediaPosture,
-): MultimediaPosture {
-    if (degrees == OrientationEventListener.ORIENTATION_UNKNOWN) return current
-    val normalized = ((degrees % 360) + 360) % 360
-    fun distanceTo(target: Int): Int {
-        val direct = abs(normalized - target)
-        return min(direct, 360 - direct)
-    }
-    return MultimediaPosture.entries.firstOrNull { distanceTo((it.ordinal * 90 + 270) % 360) <= POSTURE_ENTRY_DEGREES }
-        ?: current
-}
-
-// OrientationEventListener measures from the natural top. Our canvas is already
-// rotated by Android, including reverse landscape and landscape-native tablets.
-internal fun relativeMediaAngle(degrees: Int, displayQuarterTurns: Int): Int =
-    if (degrees == OrientationEventListener.ORIENTATION_UNKNOWN) degrees
-    else (degrees + displayQuarterTurns * 90 + 270) % 360
 
 internal fun consumerControlForHardwareVolumeKey(keyCode: Int): ConsumerControl? = when (keyCode) {
     KeyEvent.KEYCODE_VOLUME_UP -> ConsumerControl.VOLUME_UP
@@ -134,15 +113,16 @@ internal fun MediaPresentationView(
     isConnected: Boolean,
     postureOverride: MultimediaPosture? = null,
     feedback: (() -> Unit)? = null,
+    onRotationLock: (Boolean) -> Unit = {},
 ) {
-    val context = LocalContext.current
-    val lifecycleOwner = LocalLifecycleOwner.current
-    var manual by rememberSaveable { mutableStateOf(false) }
-    var pending by remember { mutableStateOf<MultimediaPosture?>(null) }
-    var isForeground by remember {
-        mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
-    }
-    var posture by rememberSaveable { mutableStateOf(MultimediaPosture.LANDSCAPE) }
+    // One source of truth for Auto. Android owns the display rotation, including reverse
+    // orientations. The canvas only needs to know which axis is longer in this window.
+    val window = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize
+    val portrait = window.height > window.width
+    val automatic = postureOverride ?: if (portrait) MultimediaPosture.PORTRAIT_HELD else MultimediaPosture.LANDSCAPE
+    var pinned by remember { mutableStateOf<MultimediaPosture?>(null) }
+    val orientation = pinned ?: automatic
+    val resolvedPosture = orientation.base
     var sensitivity by remember {
         mutableFloatStateOf(sharedPrefs.getFloat("media_pointer_speed", 1f))
     }
@@ -161,63 +141,22 @@ internal fun MediaPresentationView(
         if (isVibrationEnabled) performFeedback()
     }
 
-    DisposableEffect(context, postureOverride, manual, isForeground) {
-        if (postureOverride != null || manual || !isForeground) {
-            onDispose {}
-        } else {
-            val listener = object : OrientationEventListener(context, SensorManager.SENSOR_DELAY_UI) {
-                override fun onOrientationChanged(orientation: Int) {
-                    val angle = relativeMediaAngle(orientation, view.display?.rotation ?: 0)
-                    pending = multimediaPostureForDegrees(angle, posture).takeUnless { it == posture }
-                }
-            }
-            if (listener.canDetectOrientation()) listener.enable()
-            onDispose { listener.disable(); pending = null }
+    val rotationControl: @Composable () -> Unit = {
+        RotationControl(pinned != null) { turn ->
+            pinned = turn?.let { orientation.turned(it) }
+            onRotationLock(pinned != null)
+            triggerVibration(15)
         }
     }
-    // A motionless phone can stop producing sensor events before the dwell expires.
-    LaunchedEffect(pending, manual, isForeground) {
-        val target = pending ?: return@LaunchedEffect
-        if (!manual && isForeground) {
-            kotlinx.coroutines.delay(POSTURE_STABILITY_MILLIS)
-            if (pending == target && !manual) posture = target
-        }
-    }
-
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            when (event) {
-                Lifecycle.Event.ON_START -> isForeground = true
-                Lifecycle.Event.ON_STOP -> isForeground = false
-                else -> Unit
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
-
-    val orientation = if (manual) posture else postureOverride ?: posture
-    val resolvedPosture = orientation.base
-    val rotate: () -> Unit = {
-        pending = null
-        manual = true
-        posture = orientation.next()
-        triggerVibration(15)
-    }
-    val cycleSensitivity = {
-        sensitivity = nextTouchpadSpeed(sensitivity)
+    val cycleSensitivity = { value: Float ->
+        sensitivity = value
         sharedPrefs.edit { putFloat("media_pointer_speed", sensitivity) }
         triggerVibration(15)
     }
-    val cycleScrollSensitivity = {
-        scrollSensitivity = nextTouchpadSpeed(scrollSensitivity)
+    val cycleScrollSensitivity = { value: Float ->
+        scrollSensitivity = value
         sharedPrefs.edit { putFloat("touchpad_scroll_sensitivity", scrollSensitivity) }
         triggerVibration(15)
-    }
-    val cycleMode = {
-        val enabled = sharedPrefs.enabledInputModes()
-        val index = enabled.indexOfFirst { it.id == launchMode }
-        onModeChange(enabled[(index + 1) % enabled.size].id)
     }
     val toggleVibration = {
         isVibrationEnabled = !isVibrationEnabled
@@ -226,6 +165,7 @@ internal fun MediaPresentationView(
     }
     val rootModifier = Modifier
         .fillMaxSize()
+        .then(if (portrait) Modifier.uprightMedia(90f) else Modifier)
         .mediaDirection(orientation)
         .background(RemoteCanvasColor)
         .testTag("media_presentation_view_root")
@@ -246,7 +186,7 @@ internal fun MediaPresentationView(
                     onScrollSensitivityChange = cycleScrollSensitivity,
                     isVibrationEnabled = isVibrationEnabled,
                     onToggleVibration = toggleVibration,
-                    rotationControl = { RotationControl(manual, rotate) { manual = false } },
+                    rotationControl = rotationControl,
                 )
                 MultimediaControlCanvas(
                     btManager = btManager,
@@ -262,7 +202,7 @@ internal fun MediaPresentationView(
                 MultimediaUprightBar(
                     btManager = btManager,
                     onClose = onClose,
-                    onModeChange = cycleMode,
+                    onModeChange = onModeChange,
                     isConnected = isConnected,
                     sensitivity = sensitivity,
                     onSensitivityChange = cycleSensitivity,
@@ -270,7 +210,7 @@ internal fun MediaPresentationView(
                     onScrollSensitivityChange = cycleScrollSensitivity,
                     isVibrationEnabled = isVibrationEnabled,
                     onToggleVibration = toggleVibration,
-                    rotationControl = { RotationControl(manual, rotate) { manual = false } },
+                    rotationControl = rotationControl,
                 )
                 MultimediaControlCanvas(
                     btManager = btManager,
@@ -297,31 +237,45 @@ private fun MultimediaControlCanvas(
     BoxWithConstraints(
         modifier = modifier.padding(
             start = if (posture == MultimediaPosture.LANDSCAPE) 32.dp else 24.dp,
-            top = if (posture == MultimediaPosture.LANDSCAPE) 4.dp else 28.dp,
+            top = if (posture == MultimediaPosture.LANDSCAPE) 13.dp else 28.dp,
             end = if (posture == MultimediaPosture.LANDSCAPE) 13.dp else 23.dp,
-            bottom = if (posture == MultimediaPosture.LANDSCAPE) 22.dp else 28.dp,
+            bottom = if (posture == MultimediaPosture.LANDSCAPE) 13.dp else 28.dp,
         ),
     ) {
-        val compact = maxHeight < 280.dp
-        val controlWidth = when {
-            posture == MultimediaPosture.PORTRAIT_HELD -> 48.5f.dp
-            compact -> 46.dp
-            else -> 52.dp
-        }
-        val controlHeight = when {
-            posture == MultimediaPosture.PORTRAIT_HELD -> 70.dp
-            compact -> 46.dp
-            else -> 52.dp
-        }
+        val portrait = posture == MultimediaPosture.PORTRAIT_HELD
+        val compact = maxHeight < 280.dp || maxWidth < 620.dp
+        val verticalGap = if (compact) 7.dp else 8.dp
+        val paneGap = if (compact) 18.dp else 24.dp
         val horizontalGap = when {
-            posture == MultimediaPosture.PORTRAIT_HELD -> 7.5f.dp
+            maxWidth < 560.dp -> 5.dp
+            portrait -> 7.5.dp
             compact -> 7.dp
             else -> 8.dp
         }
-        val verticalGap = if (compact) 7.dp else 8.dp
+        // Six columns, four inner gaps and a triple gap between the two groups.
+        // Calculate in pixels so rounding never takes space from the last button.
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        val available = constraints.maxWidth - with(density) { paneGap.roundToPx() }
+        val gaps = with(density) { 4 * horizontalGap.roundToPx() + (horizontalGap * 3).roundToPx() }
+        val preferred = when {
+            portrait -> 48.5.dp
+            compact -> 46.dp
+            else -> 52.dp
+        }
+        val cell = with(density) {
+            minOf(preferred.roundToPx(), ((available * .62f).toInt() - gaps) / 6).coerceAtLeast(1)
+        }
+        val controlWidth = with(density) { cell.toDp() }
+        val controlHeight = with(density) {
+            val limit = (constraints.maxHeight - 3 * verticalGap.roundToPx()) / 4
+            minOf(if (portrait) 70.dp.roundToPx() else cell, limit.coerceAtLeast(1)).toDp()
+        }
+        val gridWidth = with(density) {
+            maxOf(6 * cell + gaps, (available * (if (portrait) .48f else .5125f)).toInt()).toDp()
+        }
         Row(
             modifier = Modifier.fillMaxSize(),
-            horizontalArrangement = Arrangement.spacedBy(if (compact) 18.dp else 24.dp),
+            horizontalArrangement = Arrangement.spacedBy(paneGap),
         ) {
             MultimediaButtonDeck(
                 btManager = btManager,
@@ -332,7 +286,7 @@ private fun MultimediaControlCanvas(
                 verticalGap = verticalGap,
                 triggerVibration = triggerVibration,
                 modifier = Modifier
-                    .weight(if (posture == MultimediaPosture.LANDSCAPE) 1.025f else 1f)
+                    .width(gridWidth)
                     .fillMaxHeight(),
             )
             MultimediaPointerDeck(
@@ -343,7 +297,7 @@ private fun MultimediaControlCanvas(
                 triggerVibration = triggerVibration,
                 compact = compact,
                 modifier = Modifier
-                    .weight(if (posture == MultimediaPosture.LANDSCAPE) 0.975f else 1.08f)
+                    .weight(1f)
                     .fillMaxHeight(),
             )
         }
@@ -546,6 +500,8 @@ private fun MultimediaTouchpad(
                 buttonMode = TrackpadButtonMode.CLICKPAD,
                 triggerVibration = triggerVibration,
                 showNumpadLed = false,
+                hasSettings = false,
+                neutral = true,
             )
         }
     }
@@ -608,9 +564,9 @@ private fun MouseButtonRow(
 ) {
     val uiResources = androidx.compose.ui.platform.LocalResources.current
     Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(gap)) {
-        MouseHoldButton(uiResources.getString(R.string.ui_left_mouse_button), 0x01, btManager, Modifier.weight(1f).fillMaxHeight(), triggerVibration)
-        MouseHoldButton(uiResources.getString(R.string.ui_middle_mouse_button), 0x04, btManager, Modifier.weight(1f).fillMaxHeight(), triggerVibration)
-        MouseHoldButton(uiResources.getString(R.string.ui_right_mouse_button), 0x02, btManager, Modifier.weight(1f).fillMaxHeight(), triggerVibration)
+        MouseHoldButton(MouseButton.LEFT, btManager, Modifier.weight(1f).fillMaxHeight(), triggerVibration)
+        MouseHoldButton(MouseButton.MIDDLE, btManager, Modifier.weight(1f).fillMaxHeight(), triggerVibration)
+        MouseHoldButton(MouseButton.RIGHT, btManager, Modifier.weight(1f).fillMaxHeight(), triggerVibration)
     }
 }
 
@@ -623,22 +579,21 @@ private fun MouseButtonColumn(
 ) {
     val uiResources = androidx.compose.ui.platform.LocalResources.current
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(gap)) {
-        MouseHoldButton(uiResources.getString(R.string.ui_left_mouse_button), 0x01, btManager, Modifier.weight(1f).fillMaxWidth(), triggerVibration)
-        MouseHoldButton(uiResources.getString(R.string.ui_middle_mouse_button), 0x04, btManager, Modifier.weight(1f).fillMaxWidth(), triggerVibration)
-        MouseHoldButton(uiResources.getString(R.string.ui_right_mouse_button), 0x02, btManager, Modifier.weight(1f).fillMaxWidth(), triggerVibration)
+        MouseHoldButton(MouseButton.LEFT, btManager, Modifier.weight(1f).fillMaxWidth(), triggerVibration)
+        MouseHoldButton(MouseButton.MIDDLE, btManager, Modifier.weight(1f).fillMaxWidth(), triggerVibration)
+        MouseHoldButton(MouseButton.RIGHT, btManager, Modifier.weight(1f).fillMaxWidth(), triggerVibration)
     }
 }
 
 @Composable
 private fun MouseHoldButton(
-    label: String,
-    mask: Int,
+    button: MouseButton,
     btManager: BluetoothKeyboardManager,
     modifier: Modifier,
     triggerVibration: (Long) -> Unit,
 ) {
     RemoteHoldButton(
-        label = label,
+        label = androidx.compose.ui.res.stringResource(button.description),
         icon = null,
         modifier = modifier,
         fillHeight = true,
@@ -649,7 +604,7 @@ private fun MouseHoldButton(
         contentColor = RemoteContentColor,
         onPressFeedback = { triggerVibration(15) },
         onPressedChange = { pressed ->
-            btManager.sendMouseReport(if (pressed) mask.toByte() else 0, 0, 0, 0)
+            btManager.sendMouseReport(if (pressed) button.mask.toByte() else 0, 0, 0, 0)
         },
     )
 }
@@ -749,19 +704,18 @@ private val portraitHeldMediaRows @Composable get() = listOf(
 private fun MultimediaUprightBar(
     btManager: BluetoothKeyboardManager,
     onClose: () -> Unit,
-    onModeChange: () -> Unit,
+    onModeChange: (Int) -> Unit,
     isConnected: Boolean,
     sensitivity: Float,
-    onSensitivityChange: () -> Unit,
+    onSensitivityChange: (Float) -> Unit,
     scrollSensitivity: Float,
-    onScrollSensitivityChange: () -> Unit,
+    onScrollSensitivityChange: (Float) -> Unit,
     isVibrationEnabled: Boolean,
     onToggleVibration: () -> Unit,
     rotationControl: @Composable () -> Unit,
 ) {
     val uiResources = androidx.compose.ui.platform.LocalResources.current
     val context = LocalContext.current
-    val hostStatusDescription = if (isConnected) uiResources.getString(R.string.ui_host_connected) else uiResources.getString(R.string.ui_host_offline)
     val density = androidx.compose.ui.platform.LocalDensity.current
     val edge = with(density) {
         maxOf(WindowInsets.displayCutout.getLeft(this, androidx.compose.ui.unit.LayoutDirection.Ltr),
@@ -775,40 +729,38 @@ private fun MultimediaUprightBar(
                 ToolbarPill(hint = uiResources.getString(R.string.ui_close_multimedia), onClick = onClose) {
                     Icon(Icons.Default.Close, uiResources.getString(R.string.ui_close_multimedia), Modifier.size(ToolbarIconSize), Color.White)
                 }
-                ToolbarPill(hint = uiResources.getString(R.string.ui_next_input_mode), onClick = onModeChange, onLongClick = {
-                    context.startActivity(Intent(context, QuickCycleActivity::class.java))
-                }) {
-                    Icon(Icons.Default.PlayArrow, uiResources.getString(R.string.ui_switch_input_mode), Modifier.size(ToolbarIconSize), Color.White)
+                ModeChoice(InputMode.MEDIA_PRESENTATION.id, onModeChange) { tap ->
+                    ToolbarPill(hint = uiResources.getString(R.string.ui_next_input_mode), onClick = tap, onLongClick = {
+                        context.startActivity(Intent(context, QuickCycleActivity::class.java))
+                    }) {
+                        Icon(Icons.Default.OndemandVideo, uiResources.getString(R.string.ui_multimedia), Modifier.size(ToolbarIconSize), Color.White)
+                    }
                 }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(ToolbarGap), verticalAlignment = Alignment.CenterVertically) {
-                if (!compact) Box(Modifier.padding(horizontal = 4.dp).size(8.dp).clip(CircleShape)
-                    .background(if (isConnected) Color(0xFF39FF14) else Color(0xFFFF9800))
-                    .semantics { contentDescription = hostStatusDescription })
-                ReconnectHostButton(btManager, iconOnly = true)
+                HostControl(btManager, isConnected, "", onClose, compact = true)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(ToolbarGap), verticalAlignment = Alignment.CenterVertically) {
                 rotationControl()
                 MediaAdjustments(sensitivity, onSensitivityChange, scrollSensitivity, onScrollSensitivityChange,
                     isVibrationEnabled, onToggleVibration, compact)
+                ModeSettings(dev.arnv.bluke.BehaviorActivity::class.java)
             }
         }
     }
 }
 
-// The activity stays landscape. Rotate the measured child so Compose also maps every
+// Rotate the measured child so Compose also maps every
 // pointer (including scroll, drag and hit testing) into the visible control's axes.
 internal fun Modifier.mediaDirection(orientation: MultimediaPosture): Modifier =
     graphicsLayer { rotationZ = if (orientation.reversed) 180f else 0f }
 
-internal fun Modifier.uprightMedia(): Modifier = layout { measurable, bounds ->
+internal fun Modifier.uprightMedia(angle: Float = -90f): Modifier = layout { measurable, bounds ->
     val child = measurable.measure(Constraints(
         minWidth = bounds.minHeight, maxWidth = bounds.maxHeight,
         minHeight = bounds.minWidth, maxHeight = bounds.maxWidth,
     ))
     layout(child.height, child.width) {
         child.placeWithLayer((child.height - child.width) / 2, (child.width - child.height) / 2) {
-            rotationZ = -90f
+            rotationZ = angle
         }
     }
 }
@@ -822,9 +774,9 @@ private fun MultimediaTopBar(
     sharedPrefs: SharedPreferences,
     isConnected: Boolean,
     sensitivity: Float,
-    onSensitivityChange: () -> Unit,
+    onSensitivityChange: (Float) -> Unit,
     scrollSensitivity: Float,
-    onScrollSensitivityChange: () -> Unit,
+    onScrollSensitivityChange: (Float) -> Unit,
     isVibrationEnabled: Boolean,
     onToggleVibration: () -> Unit,
     rotationControl: @Composable () -> Unit,
@@ -837,7 +789,6 @@ private fun MultimediaTopBar(
     } catch (_: SecurityException) {
         if (isConnected) uiResources.getString(R.string.ui_host) else uiResources.getString(R.string.ui_no_host)
     }
-    val hostStatusDescription = uiResources.getString(if (isConnected) R.string.ui_host_connected else R.string.ui_host_offline)
     CompactInputToolbar {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -848,33 +799,18 @@ private fun MultimediaTopBar(
                 Spacer(Modifier.width(4.dp))
                 Text(uiResources.getString(R.string.ui_close), color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }
-            ToolbarPill(hint = uiResources.getString(R.string.ui_next_input_mode), onClick = {
-                    val enabled = sharedPrefs.enabledInputModes()
-                    val index = enabled.indexOfFirst { it.id == launchMode }
-                    onModeChange(enabled[(index + 1) % enabled.size].id)
-                },
-                onLongClick = {
-                    context.startActivity(Intent(context, QuickCycleActivity::class.java))
-                },
-            ) {
-                Icon(Icons.Default.PlayArrow, uiResources.getString(R.string.ui_switch_mode_action), tint = Color.White, modifier = Modifier.size(ToolbarIconSize))
-                Spacer(Modifier.width(4.dp))
-                Text(uiResources.getString(R.string.ui_multimedia), color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-            }
-            Box(
-                Modifier
-                    .size(7.dp)
-                    .clip(CircleShape)
-                    .background(if (isConnected) Color(0xFF39FF14) else Color(0xFFFF9800))
-                    .semantics {
-                        contentDescription = hostStatusDescription
+            ModeChoice(launchMode, onModeChange) { tap ->
+                ToolbarPill(hint = uiResources.getString(R.string.ui_next_input_mode), onClick = tap,
+                    onLongClick = {
+                        context.startActivity(Intent(context, QuickCycleActivity::class.java))
                     },
-            )
-            Text(hostLabel, modifier = Modifier.widthIn(max = 128.dp), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-            ReconnectHostButton(btManager, iconOnly = true)
-            if (!isConnected) {
-                Text(androidx.compose.ui.platform.LocalResources.current.getString(R.string.ui_offline_marker), color = Color.White.copy(alpha = 0.72f), fontSize = 9.sp)
+                ) {
+                    Icon(Icons.Default.OndemandVideo, uiResources.getString(R.string.ui_switch_mode_action), tint = Color.White, modifier = Modifier.size(ToolbarIconSize))
+                    Spacer(Modifier.width(4.dp))
+                    Text(uiResources.getString(R.string.ui_multimedia), color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                }
             }
+            HostControl(btManager, isConnected, hostLabel, onClose)
         }
 
         Row(
@@ -884,6 +820,7 @@ private fun MultimediaTopBar(
             rotationControl()
             MediaAdjustments(sensitivity, onSensitivityChange, scrollSensitivity, onScrollSensitivityChange,
                 isVibrationEnabled, onToggleVibration)
+            ModeSettings(dev.arnv.bluke.BehaviorActivity::class.java)
         }
     }
 }
@@ -891,24 +828,16 @@ private fun MultimediaTopBar(
 @Composable
 private fun MediaAdjustments(
     sensitivity: Float,
-    onSensitivityChange: () -> Unit,
+    onSensitivityChange: (Float) -> Unit,
     scrollSensitivity: Float,
-    onScrollSensitivityChange: () -> Unit,
+    onScrollSensitivityChange: (Float) -> Unit,
     isVibrationEnabled: Boolean,
     onToggleVibration: () -> Unit,
     compact: Boolean = false,
 ) {
     val uiResources = androidx.compose.ui.platform.LocalResources.current
-    ToolbarPill(hint = uiResources.getString(R.string.ui_pointer_sensitivity_sx, sensitivity.toString()), onClick = onSensitivityChange) {
-        Icon(Icons.Default.Speed, uiResources.getString(R.string.ui_pointer_sensitivity_sx, sensitivity.toString()),
-            Modifier.size(ToolbarIconSize), Color.White)
-        if (!compact) Text("${sensitivity}x", Modifier.padding(start = 4.dp), color = Color.White, fontSize = 11.sp)
-    }
-    ToolbarPill(hint = uiResources.getString(R.string.ui_scroll_sensitivity_sx, scrollSensitivity.toString()), onClick = onScrollSensitivityChange) {
-        Icon(Icons.Default.KeyboardArrowUp, uiResources.getString(R.string.ui_scroll_sensitivity_sx, scrollSensitivity.toString()),
-            Modifier.size(ToolbarIconSize), Color.White)
-        if (!compact) Text("${scrollSensitivity}x", Modifier.padding(start = 4.dp), color = Color.White, fontSize = 11.sp)
-    }
+    SpeedChoice(sensitivity, onSensitivityChange, false, compact)
+    SpeedChoice(scrollSensitivity, onScrollSensitivityChange, true, compact)
     ToolbarPill(hint = uiResources.getString(if (isVibrationEnabled) R.string.ui_disable_vibration else R.string.ui_enable_vibration), onClick = onToggleVibration) {
         VibrationIcon(isVibrationEnabled, Modifier.size(ToolbarIconSize))
     }
@@ -916,22 +845,33 @@ private fun MediaAdjustments(
 
 private const val KEY_APPLICATION = 0x65
 @Composable
-private fun RotationControl(manual: Boolean, rotate: () -> Unit, auto: () -> Unit) {
-    val label = androidx.compose.ui.res.stringResource(if (manual) R.string.media_rotate_locked else R.string.media_rotate)
-    ToolbarPill(hint = label, onClick = rotate, onLongClick = auto, selected = manual,
-        longClickLabel = androidx.compose.ui.res.stringResource(R.string.theme_auto), modifier = Modifier.testTag("rotate_media")) {
-        Icon(Icons.Default.ScreenRotation, label, Modifier.size(ToolbarIconSize), Color.White)
-    }
-    if (manual) {
-        val follow = androidx.compose.ui.res.stringResource(R.string.theme_auto)
-        ToolbarPill(hint = follow, onClick = auto, modifier = Modifier.testTag("auto_media")) {
-            Text(follow, color = Color.White, fontSize = 10.sp)
+private fun RotationControl(manual: Boolean, choose: (Int?) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val label = stringResource(if (manual) R.string.media_rotate_locked else R.string.media_rotate)
+    Box {
+        ToolbarPill(hint = label, onClick = { open = true }, onLongClick = { choose(null) },
+            longClickLabel = stringResource(R.string.theme_auto), modifier = Modifier.testTag("rotate_media")) {
+            Icon(if (manual) Icons.Default.ScreenLockRotation else Icons.Default.ScreenRotation,
+                label, Modifier.size(ToolbarIconSize), Color.White)
+        }
+        if (open) dev.arnv.bluke.ui.theme.MyApplicationTheme(forceDark = true) {
+            SettingsMenu(true, { open = false }) {
+                @Composable fun item(tag: String, title: Int, image: androidx.compose.ui.graphics.vector.ImageVector, steps: Int?) {
+                    MenuChoice(stringResource(title), if (manual) steps == 0 else steps == null,
+                        Modifier.testTag(tag), mark = { Icon(image, null) }) {
+                        open = false
+                        choose(steps)
+                    }
+                }
+                item("auto_media", R.string.theme_auto, Icons.Default.ScreenRotation, null)
+                item("lock_media", R.string.media_lock, Icons.Default.Lock, 0)
+                item("left_media", R.string.media_left, Icons.Default.RotateLeft, 1)
+                item("right_media", R.string.media_right, Icons.Default.RotateRight, -1)
+                item("flip_media", R.string.media_flip, Icons.Default.Sync, 2)
+            }
         }
     }
 }
-
-private const val POSTURE_ENTRY_DEGREES = 14
-internal const val POSTURE_STABILITY_MILLIS = 700L
 
 internal tailrec fun Context.findRemoteVolumeKeyHost(): RemoteVolumeKeyHost? = when (this) {
     is RemoteVolumeKeyHost -> this

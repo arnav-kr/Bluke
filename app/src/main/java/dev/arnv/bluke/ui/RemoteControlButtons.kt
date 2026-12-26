@@ -1,6 +1,7 @@
 package dev.arnv.bluke.ui
 
 import androidx.compose.material.icons.filled.Vibration
+import androidx.compose.material.icons.filled.Settings
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.hoverable
@@ -327,13 +328,20 @@ internal fun VibrationIcon(enabled: Boolean, modifier: Modifier = Modifier, tint
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-internal fun ControlHint(label: String?, hoverOnly: Boolean = false, content: @Composable () -> Unit) {
+internal fun ControlHint(label: String?, hoverOnly: Boolean = false, reveal: Any? = null, content: @Composable () -> Unit) {
     if (label == null) {
         content()
         return
     }
     val state = rememberTooltipState()
     val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    // Re-entering a layout must not replay a previous selection.
+    if (hoverOnly) {
+        val initialReveal = remember { reveal }
+        androidx.compose.runtime.LaunchedEffect(reveal) {
+            if (reveal != null && reveal !== initialReveal) state.show()
+        }
+    }
     if (hoverOnly) {
         val hovered by source.collectIsHoveredAsState()
         androidx.compose.runtime.LaunchedEffect(hovered) {
@@ -352,4 +360,18 @@ internal fun ControlHint(label: String?, hoverOnly: Boolean = false, content: @C
         modifier = if (hoverOnly) Modifier.hoverable(source) else Modifier,
         content = content,
     )
+}
+
+@Composable
+internal fun ModeSettings(destination: Class<*>, page: dev.arnv.bluke.KeyboardDialog? = null) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val label = androidx.compose.ui.res.stringResource(dev.arnv.bluke.R.string.ui_settings)
+    ToolbarPill(hint = label, onClick = {
+        context.startActivity(android.content.Intent(context, destination).apply {
+            page?.let { putExtra("keyboard_page", it.name) }
+        })
+    }) {
+        androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Default.Settings, label,
+            Modifier.size(ToolbarIconSize), Color.White)
+    }
 }

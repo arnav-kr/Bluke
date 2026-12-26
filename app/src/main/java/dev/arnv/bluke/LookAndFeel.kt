@@ -52,7 +52,7 @@ private fun appearanceChoice(
                         style = MaterialTheme.typography.labelLarge)
                     dev.arnv.bluke.ui.MenuChevron(expanded)
                 }
-                dev.arnv.bluke.ui.ChoiceMenu(expanded, { expanded = false }, values, selected, onSelect)
+                dev.arnv.bluke.ui.ChoiceMenu(expanded, { expanded = false }, values, selected, choose = onSelect)
             }
         },
         onClick = { expanded = true },

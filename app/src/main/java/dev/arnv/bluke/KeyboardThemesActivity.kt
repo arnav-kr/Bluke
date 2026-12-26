@@ -118,6 +118,7 @@ class KeyboardThemesActivity : BlukeActivity() {
         setContent {
             val uiResources = androidx.compose.ui.platform.LocalResources.current
             MyApplicationTheme {
+                val showNotice = dev.arnv.bluke.ui.rememberReadNotice(R.string.ui_keyboard_themes)
                 val repository = remember { KeyboardThemeRepository(this) }
                 val loadedThemes by androidx.compose.runtime.produceState<List<KeyboardThemeDefinition>?>(null, repository) {
                     value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { repository.listCustomThemes() }
@@ -131,9 +132,7 @@ class KeyboardThemesActivity : BlukeActivity() {
                         try {
                             operation()
                         } catch (_: java.io.IOException) {
-                            android.widget.Toast.makeText(this@KeyboardThemesActivity,
-                                getString(R.string.ui_failed_to_save_s, getString(R.string.ui_keyboard_themes)),
-                                android.widget.Toast.LENGTH_LONG).show()
+                            showNotice(getString(R.string.ui_failed_to_save_s, getString(R.string.ui_keyboard_themes)))
                         } finally {
                             writing = false
                         }
@@ -395,7 +394,7 @@ private fun KeyboardThemeCard(
         title = theme.name,
         selected = selected,
         onClick = onSelect,
-        icon = { KeyboardThemeSwatches(theme) },
+        icon = { dev.arnv.bluke.ui.ThemeSample(theme) },
         action = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val include = stringResource(R.string.ui_include_in_toolbar_cycle) + ", " + theme.name
@@ -447,20 +446,6 @@ private fun KeyboardThemeCard(
             }
         },
     ), index, count)
-}
-
-@Composable
-private fun KeyboardThemeSwatches(theme: KeyboardThemeDefinition) {
-    Row(horizontalArrangement = Arrangement.spacedBy((-7).dp)) {
-        KeyboardThemeCatalog.previewColors(theme).forEach { color ->
-            Box(
-                Modifier
-                    .size(28.dp)
-                    .clip(CircleShape)
-                    .background(color),
-            )
-        }
-    }
 }
 
 private enum class ThemeEditTarget(val label: Int) {

@@ -1,27 +1,44 @@
 # Bluke User Guide & Troubleshooting
 
-Bluke transforms your Android phone into a driverless, low-latency Bluetooth mechanical keyboard, touchpad, gamepad, and multimedia remote.
+Use your Android phone as a Bluetooth keyboard, touchpad, gamepad or media remote. The receiving device needs Bluetooth input support.
+
+### No sound when typing?
+
+1. Open **Settings → Keyboard → Key sound packs**. Turn on **Key sounds** and tap a preview. Previews work even with typing sounds off.
+2. Adjust **media volume** on this page. From 1.2.0, key sounds use media volume even in silent or vibrate mode. To type quietly, turn key sounds off. Older builds may follow the ringer.
+3. If sound comes from the wrong speaker, check Android’s media output. **Keep audio on this phone** attempts to prevent the receiving device taking over audio. It cannot unmute the phone.
+4. If only an imported pack is quiet, try a built-in pack. Some packs have no release sample or omit individual keys.
+
+### Release notes
+
+After an update, scroll through the highlights and tap **Got it**. Open **Settings → About → Changelogs** to see them again, including earlier release highlights. No internet connection is needed.
+
+### Optional controls in 1.2.0
+
+Enable **Settings → Experimental controls** to try input passthrough, the alternate Bluetooth connection or custom controller layouts. These are off by default. Confirm the destination, check inputs, then start forwarding. Stop before entering sensitive information. If the pointer stutters, compare it with forwarding stopped and try a wired accessory. Turning off experiments hides custom layouts without deleting them and ends an active alternate connection.
 
 ---
 
-## 1. Connecting to a Host
+## 1. Connect your first device
 
-Bluke communicates directly with your host device (PC, laptop, tablet, or phone) like any physical Bluetooth accessory—no companion apps, background computer software, or Wi-Fi setup needed.
+Turn on Bluetooth on both devices. Open Bluke and allow access to nearby devices. You do not need to install anything on the device you want to control.
 
-1. **Turn on Bluetooth** on both your phone and the computer/host device.
-2. **Make the host discoverable** in its operating system Bluetooth settings.
-3. **Open Bluke** and grant Bluetooth permissions when prompted.
-4. **Tap Scan** on Bluke's home screen, select your computer from the list, and confirm pairing on both screens.
-   - *Note:* If prompted for a 6-digit PIN on either screen, enter the matching PIN on both devices.
-5. Once the indicator dot turns green and displays your host's name, choose any input mode to start.
+**Already paired?** Tap **Connect** next to the device in Bluke. Wait for **Connected** before typing.
 
-> [!IMPORTANT]
-> **Pairing vs. Connecting:**
-> In Android, being listed as "Paired" in system Bluetooth settings only means the devices remember each other—it does **not** mean the input session is active. Normally start the connection through Bluke's in-app **Scan** or **Connect** button, rather than tapping your phone in your computer's Bluetooth menu.
+### Find the other device from Bluke
 
-> [!TIP]
-> **Connecting to a Linux Computer (Ubuntu, Fedora, Arch, etc.)?**
-> If your Linux desktop doesn't show the pairing or PIN confirmation popup when connecting from Bluke, use the [Host-Initiated Workaround](#linux-pairing-prompt-does-not-appear-on-the-computer): tap Scan in Bluke once (which makes your phone visible to Linux), then initiate pairing **from your Linux Bluetooth settings**.
+1. Open Bluetooth settings on the other device and keep that screen open.
+2. Tap **Scan** in Bluke. Find the device name and tap **Pair**.
+3. Check that both screens show the same code before accepting. Cancel if the codes differ or you do not recognize the device.
+4. If the device appears under **Paired devices**, tap **Connect**.
+
+### Find your phone from the other device
+
+1. On Bluke’s home screen, open the Bluetooth card’s three-dot menu, choose **Make phone visible** and allow Android’s temporary visibility request.
+2. On the other device, choose **Add device** or **Pair new device**. Look for the phone name shown in Bluke while the timer runs.
+3. Check the code on both screens and confirm. If needed, tap **Connect** in Bluke.
+
+If the list looks empty, tap **Show hidden** when available. Device names and categories can be misleading. You can try pairing a hidden device, but some accessories cannot accept keyboard input.
 
 ---
 
@@ -32,7 +49,7 @@ Every control surface in Bluke shares a consistent, unified top toolbar built ar
 * **Tap to Cycle:** Tapping any toolbar button quickly cycles through your active favorites (such as typing layouts, color themes, switch sound profiles, gamepad modes, or pointer speeds).
 * **Hold to Configure:** Long-pressing any toolbar button opens its full settings screen, allowing you to choose from the complete library or customize which options appear in your quick-cycle loop.
 
-The toolbar also displays your connection status (green for active, red/gray for offline), the connected device name, and buttons to return Home or disconnect.
+Tap **Connect** on the keyboard, gamepad, touchpad or multimedia toolbar to return to the device list. If you have a saved device, the reconnect button retries it directly.
 
 ---
 
@@ -51,17 +68,26 @@ An authentic mechanical typing surface featuring tactile haptics, realistic acou
 
 ---
 
-### Precision Touchpad
-A smooth pointer surface with multi-touch gestures and optional modifier keys.
+### Toolbar choices
+
+Open **Settings → Keyboard → Toolbar choices** to choose between **Tap to cycle** and **Open a menu**. In a menu, tap an option to select it and close the menu. The color strips preview keyboard themes, and the touchpad diagrams show the mouse button layout.
+
+For quick pointer access while typing, enable **Touchpad key beside Space** in Keyboard settings. Tap the key to open the touchpad. The keyboard returns after six seconds of inactivity.
+
+### Touchpad
+
+Bluke sends relative Bluetooth mouse movement. Pinching sends Ctrl + mouse wheel. Apps that support this shortcut zoom in steps. The app on your computer decides how large each step is. Windows sees a mouse, so Windows Precision Touchpad gestures, settings and host-driven haptics are unavailable.
 
 - **Tap-and-Drag:** Position your cursor over an item, **tap once, immediately touch down again nearby (within 180 ms), and move without lifting**. Lift your finger to drop.
   - *Tip:* Touching the screen with a 3rd finger immediately cancels an active drag.
 - **Multi-Touch Gestures:**
   - Two-finger drag: scroll vertically or horizontally.
   - Two-finger tap: right-click.
-  - Three-finger tap: middle-click.
+  - Three- or four-finger taps send a middle-click. Swiping with three or four fingers does not switch apps or desktops.
 - **Mouse buttons** — Choose Clickpad for the entire surface, or show two or three buttons. Hold a button and move a second finger on the pad to drag.
-- **Modifier Key Strips:** Add a strip of modifier keys (Ctrl, Alt, Shift, Meta) to the **Left**, **Right**, or turn it **Off** from the toolbar. This gives you easy access to shortcuts without covering the touchpad surface.
+- **Touchpad shortcuts:** Tap the side keys button in the toolbar to show or hide shortcuts. The touchpad in the keyboard views shares these shortcuts. Use its settings button to show or hide them. Hold the side keys button on the main touchpad to edit them, or open **Settings → Touchpad → Touchpad shortcuts**. Tap a slot to choose a key, drag to move it, or drop it outside the pad to remove it. Tap **Save** when finished.
+- **Modifier keys:** In **Settings → Touchpad**, choose **Hold**, **Auto-hold for one action**, or **Tap to turn on or off**. With auto-hold, you can tap Ctrl, move the pointer and click. Moving the pointer alone keeps Ctrl ready.
+- **Edge scrolling:** In **Settings → Touchpad**, select a direction and try the enabled edges in the preview. The preview stays local. Adjust the side, indicator style and length for your grip.
 - **Pointer & Scroll Speeds:** Adjust pointer and scrolling sensitivity from fine control (0.25x, 0.5x) to high speed (1.5x, 2.0x) from the toolbar.
 
 ---
@@ -178,26 +204,40 @@ Use **Search settings** to find a control by name. Try **Caps Lock**, **pointer 
 
 ### Connection & Pairing
 
-#### Phone says "Paired" in Bluetooth settings, but Bluke will not connect
-* **Cause:** Your phone and computer paired, but the computer did not open the input connection.
-* **Fix:** Unpair/forget Bluke on **both** devices. Turn Bluetooth off and on, open Bluke, and tap **Scan** to pair from inside the app.
+#### The devices are paired but controls do not work
 
-#### Controls or joysticks behave erratically after an app update
-* **Cause:** Computers remember old controller profiles for previously paired devices. When Bluke updates its controller layout, your computer may still expect the old layout.
-* **Fix:** Unpair/forget Bluke on **both** devices, then pair fresh using **Scan** in Bluke. (Clearing Bluke's app data is not required).
+Pairing lets the devices remember each other. A separate connection carries your input. Wake the other device, select **Connect** in Bluke and wait for **Connected**. If another Bluetooth remote app is running on your phone, close it and retry. Use **Help** to check which step failed.
 
-#### Pairing keeps failing or disconnecting immediately
-* **Cause:** One device forgot the pairing while the other still has it saved, causing a connection conflict.
-* **Fix:** Delete the pairing on both your phone and computer, restart Bluetooth, and pair again.
+#### Controls behave differently after an update
+
+Check the controller mode and keyboard layout first. If Bluke tells you the Bluetooth profile has changed, the other device may remember an older layout. Forget the pairing on both devices and pair again. You can keep your Bluke settings.
+
+#### Pairing keeps failing
+
+Check that you selected the right device and that the codes match. If only one device remembers the pairing, forget that entry and pair again. If Bluke cannot start its controls, follow the connection checks in Help before deleting any pairing.
+
+### Already paired for calls or another app?
+
+Try the saved device first. Keep Bluke open, wake the receiver and connect. Test a letter in a blank note and move the pointer. A saved phone connection alone does not show which controls the receiver accepts.
+
+- If everything works, keep the pairing. Switching keyboard colors, shortcuts or controller mappings does not require pairing again.
+- If no input works, check that the receiver supports Bluetooth keyboards. Retry with Bluetooth on and the receiving device awake. Restart Bluetooth if needed. This disconnects other accessories.
+- If only one control fails, check its mode, layout and support in the receiving app. A TV might accept navigation keys and ignore a gamepad.
+- If Bluke’s controls changed and reconnecting fails, forget the phone and receiver on both sides and pair again with Bluke open. You may need to reconnect calling or companion features. A new pairing cannot add input support to an incompatible receiver.
+
+### Can’t reconnect after Wireless relay?
+
+If you just want the on-screen controls, stop forwarding and return to Home. This keeps the Bluetooth LE connection.
+
+To switch back to Classic, stop forwarding and choose **Connect another way** in the Home menu. On the receiving device, try the saved phone entry in Bluetooth settings. Then try Connect in Bluke. If that fails, restart Bluetooth on each device and retry. This temporarily disconnects other accessories.
+
+If only one side remembers the pairing, or reconnecting still fails, remove just the phone and receiver from each other’s saved devices. Pair again in the mode you want to use. Leave your keyboard, mouse and controller paired with the phone.
+
+If some controls work, check the selected inputs and controller compatibility mode first. [Wireless relay](Customization.md#wireless-relay-experimental) uses a different Bluetooth connection from standard mode. A receiver can support only some of the inputs.
 
 #### Linux pairing prompt does not appear on the computer
-* **Cause:** Many Linux desktop systems (GNOME, KDE, Blueman) fail to show the pairing popup when a mobile keyboard initiates the connection.
-* **Fix:**
-  1. In Bluke, tap **Scan**, select your Linux computer, and attempt to pair once. (Even if no popup appears, your phone is now discovered by Linux).
-  2. On your Linux computer, open **Bluetooth Settings** (or Blueman). Your phone will now appear in the list of discovered devices.
-  3. Click your phone **from the computer** to start pairing from the Linux side.
-  4. If both screens show the same pairing code, confirm on both. If the codes differ, cancel and try again.
-  5. Once paired, return to Bluke and tap **Connect**.
+
+Choose **Make phone visible** from the Bluetooth card’s three-dot menu in Bluke. If a scan finds nothing, the option appears directly. In your computer’s Bluetooth settings, add the phone by name. Confirm matching codes and tap **Connect** in Bluke if necessary.
 
 #### Bluke connects to the wrong computer automatically
 * **Cause:** A previously paired host may reconnect while another host is nearby. Check the connected device name before typing.
@@ -264,7 +304,14 @@ Use **Search settings** to find a control by name. Try **Caps Lock**, **pointer 
 
 #### Mac, iPhone and iPad
 
-Apple host support is experimental. Pair Bluke from [Bluetooth settings on Mac](https://support.apple.com/en-euro/guide/mac-help/blth1004/27/mac/27) or [the Bluetooth device list on iPhone or iPad](https://support.apple.com/en-ph/111804), then try a short line in a blank note. Bluke uses Android’s Bluetooth HID Device profile. It handles host requests for keyboard, pointer, gamepad and media reports, lock indicators and protocol changes. A host that selects boot protocol gets keyboard and basic mouse input only. If you remove the pairing on the host, pair again before reconnecting. Match the host keyboard layout before sending symbols. Pairing, gamepad mappings, media keys and reconnect behavior still need verification on physical Apple devices.
+Apple host support is experimental.
+
+- **Mac** — If [Keyboard Setup Assistant](https://support.apple.com/guide/mac-help/specify-a-keyboard-type-mchlp2886/mac) appears, open the full keyboard in Bluke. On Compact 75%, press the key immediately beside the Shift key indicated on the Mac. On a US ANSI layout that is Z beside left Shift or / beside right Shift. ISO adds a key between left Shift and the Z position. Follow the key position even if the label differs. Select the matching physical type if asked. Bluke cannot read the setup prompt or automatically select the Mac’s input source.
+- **iPad** — Match the [hardware keyboard layout](https://support.apple.com/guide/ipad/ipad191d26a9/ipados) and test the pointer separately.
+- **iPhone** — For a pointer, turn on [AssistiveTouch](https://support.apple.com/guide/iphone/use-assistivetouch-iph96b21954/ios) under Accessibility → Touch.
+- **Apple compatibility** — Try this under Behavior if standard typing fails. It changes the standard Bluetooth profile for all receivers to keyboard, three-button mouse with vertical wheel, and media keys. It omits the controller. The touchpad sends mouse events, so native trackpad gestures are not advertised. Wireless relay has its own report map.
+
+Pair Bluke from [Bluetooth settings on Mac](https://support.apple.com/en-euro/guide/mac-help/blth1004/27/mac/27) or [the Bluetooth device list on iPhone or iPad](https://support.apple.com/en-ph/111804), then try a short line in a blank note. Bluke uses Android’s Bluetooth HID Device profile. It handles host requests for keyboard, pointer, gamepad and media reports, lock indicators and protocol changes. A host that selects boot protocol gets keyboard and basic mouse input only. If you remove the pairing on the host, pair again before reconnecting. Match the host keyboard layout before sending symbols. Pairing, gamepad mappings, media keys and reconnect behavior still need verification on physical Apple devices.
 
 In Bluke, open **Settings → Keyboard → Phone Keyboard → Extra keys**, tap a key or dotted slot, search for **Cmd**, pick a shortcut and tap **Save**. Use Cmd+A to select all, Cmd+C to copy and Cmd+V to paste the other device’s clipboard. **Phone clipboard** types the text copied on your phone into the focused app. Check the destination before using it. The other device owns the caret and selection. Moving the caret during a send redirects subsequent characters.
 

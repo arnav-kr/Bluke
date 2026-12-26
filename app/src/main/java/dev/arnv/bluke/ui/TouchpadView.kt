@@ -28,6 +28,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
@@ -36,6 +37,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.*
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.positionInRoot
@@ -51,14 +54,19 @@ import androidx.compose.ui.res.painterResource
 import androidx.core.content.edit
 import dev.arnv.bluke.R
 import dev.arnv.bluke.QuickCycleActivity
-import dev.arnv.bluke.data.KeyboardThemeRepository
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-enum class TrackpadButtonMode(val displayName: Int) {
-    CLICKPAD(R.string.ui_clickpad),
-    TWO_BUTTONS(R.string.ui_message_2_button_l_r),
-    THREE_BUTTONS(R.string.ui_message_3_button_l_m_r)
+enum class TrackpadButtonMode(val displayName: Int, val buttonMasks: List<Int>) {
+    CLICKPAD(R.string.ui_clickpad, emptyList()),
+    TWO_BUTTONS(R.string.ui_message_2_button_l_r, listOf(1, 2)),
+    THREE_BUTTONS(R.string.ui_message_3_button_l_m_r, listOf(1, 4, 2));
+
+    fun compactLabel(resources: android.content.res.Resources): String = when (this) {
+        CLICKPAD -> resources.getString(displayName)
+        TWO_BUTTONS -> "L | R"
+        THREE_BUTTONS -> "L | M | R"
+    }
 }
 
 @SuppressLint("MissingPermission")
@@ -76,24 +84,38 @@ fun TouchpadView(
     val context = LocalContext.current
     // Preferences & Config States
     var buttonMode by remember { mutableStateOf(sharedPrefs.clickLayout()) }
-    var showNumpadLed by rememberSaveable { mutableStateOf(false) }
+
     var isVibrationEnabled by remember {
         mutableStateOf(sharedPrefs.getBoolean("touchpad_vibration_enabled", true))
     }
     var sensitivity by remember {
-        mutableFloatStateOf(sharedPrefs.getFloat("touchpad_sensitivity", 1.5f))
+        mutableFloatStateOf(sharedPrefs.getFloat("touchpad_sensitivity", 1f))
     }
     var scrollSensitivity by remember {
         mutableFloatStateOf(sharedPrefs.getFloat("touchpad_scroll_sensitivity", 1.0f))
     }
-    var modifierPosition by remember {
-        mutableStateOf(
-            TouchpadModifierPosition.fromPreference(
-                sharedPrefs.getString(TOUCHPAD_MODIFIER_POSITION_PREFERENCE, null),
-            ),
-        )
+    androidx.compose.runtime.DisposableEffect(sharedPrefs) {
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { prefs, _ ->
+            buttonMode = prefs.clickLayout()
+            isVibrationEnabled = prefs.getBoolean("touchpad_vibration_enabled", true)
+            sensitivity = prefs.getFloat("touchpad_sensitivity", 1f)
+            scrollSensitivity = prefs.getFloat("touchpad_scroll_sensitivity", 1f)
+        }
+        sharedPrefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { sharedPrefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
-    val keyboardTheme = remember(context) { KeyboardThemeRepository(context).selectedTheme() }
+    var sideKeys by remember { mutableStateOf(PadSlots.load(sharedPrefs)) }
+    var showSides by remember { mutableStateOf(PadSlots.visible(sharedPrefs)) }
+    var showNumbers by rememberSaveable { mutableStateOf(false) }
+    androidx.lifecycle.compose.LifecycleResumeEffect(sharedPrefs) {
+        sideKeys = PadSlots.load(sharedPrefs)
+        showSides = PadSlots.visible(sharedPrefs)
+        onPauseOrDispose {}
+    }
+    fun editSides() {
+        context.startActivity(Intent(context, dev.arnv.bluke.KeyboardSettingsActivity::class.java)
+            .putExtra("keyboard_page", dev.arnv.bluke.KeyboardDialog.PAD_KEYS.name))
+    }
     // Haptic buzz function using Android's Vibrator
     @Suppress("DEPRECATION")
     val triggerVibration = { milliseconds: Long ->
@@ -107,17 +129,18 @@ fun TouchpadView(
         }
     }
 
-    // Capture standard top-row numeric inputs for keyboard emulation
+    val held = remember(btManager) { HeldKeyInput(btManager::sendKey) }
+    var behavior by remember { mutableStateOf(PadModifiers.read(sharedPrefs)) }
+    val host by btManager.connectedDevice.collectAsState()
+    val mods = remember(held, behavior, host) { PadModifiers(held, behavior) }
+    androidx.lifecycle.compose.LifecycleResumeEffect(mods) {
+        behavior = PadModifiers.read(sharedPrefs)
+        onPauseOrDispose { mods.clear() }
+    }
     val simulateKeyPress = { keyCode: Int, isPress: Boolean ->
-        run {
-            if (isPress) {
-                triggerVibration(15)
-                btManager.sendKey(keyCode, true)
-            } else {
-                btManager.sendKey(keyCode, false)
-            }
-        }
-        Unit
+        if (isPress) mods.begin()
+        held.update(keyCode, isPress)
+        if (!isPress && keyCode !in 0xe0..0xe7) mods.finish()
     }
 
     Box(
@@ -167,42 +190,37 @@ fun TouchpadView(
                     }
 
                     // Rotating Mode Switcher (cycles active connection modes)
-                    ControlHint(uiResources.getString(R.string.ui_next_input_mode), hoverOnly = true) {
-                        Row(
-                            modifier = Modifier
-                                .toolbarSurface()
-                                .combinedClickable(
-                                    onClickLabel = uiResources.getString(R.string.ui_next_input_mode),
-                                    onLongClickLabel = uiResources.getString(R.string.ui_configure_input_mode_cycle),
-                                    onClick = {
-                                        val enabledModes = sharedPrefs.enabledInputModes().map(InputMode::id)
-                                        val currentIndexInEnabled = enabledModes.indexOf(launchMode)
-                                        val nextIndex = (currentIndexInEnabled + 1) % enabledModes.size
-                                        val nextMode = enabledModes[nextIndex]
-                                        onModeChange(nextMode)
-                                        triggerVibration(25)
-                                    },
-                                    onLongClick = {
-                                        context.startActivity(Intent(context, QuickCycleActivity::class.java))
-                                    },
+                    ModeChoice(launchMode, { onModeChange(it); triggerVibration(25) }) { tap ->
+                        ControlHint(uiResources.getString(R.string.ui_next_input_mode), hoverOnly = true) {
+                            Row(
+                                modifier = Modifier
+                                    .toolbarSurface()
+                                    .combinedClickable(
+                                        onClickLabel = uiResources.getString(R.string.ui_next_input_mode),
+                                        onLongClickLabel = uiResources.getString(R.string.ui_configure_input_mode_cycle),
+                                        onClick = tap,
+                                        onLongClick = {
+                                            context.startActivity(Intent(context, QuickCycleActivity::class.java))
+                                        },
+                                    )
+                                    .padding(horizontal = ToolbarPillInset)
+                                    .testTag("touchpad_mode_cycle_btn"),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Mouse,
+                                    contentDescription = uiResources.getString(R.string.ui_switch_mode),
+                                    tint = Color.White,
+                                    modifier = Modifier.size(ToolbarIconSize)
                                 )
-                                .padding(horizontal = ToolbarPillInset)
-                                .testTag("touchpad_mode_cycle_btn"),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Mouse,
-                                contentDescription = uiResources.getString(R.string.ui_switch_mode),
-                                tint = Color.White,
-                                modifier = Modifier.size(ToolbarIconSize)
-                            )
-                            Text(
-                                text = uiResources.getString(R.string.ui_touchpad_mode),
-                                color = Color.White,
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.Bold
-                            )
+                                Text(
+                                    text = uiResources.getString(R.string.ui_touchpad),
+                                    color = Color.White,
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                         }
                     }
 
@@ -210,185 +228,54 @@ fun TouchpadView(
                     val connectedDevNow by btManager.connectedDevice.collectAsState()
                     val isConnected = connectedDevNow != null
                     val deviceName = (connectedDevNow ?: btManager.getReconnectTarget())?.name ?: uiResources.getString(R.string.ui_no_host)
-                    val statusLedColor = if (isConnected) Color(0xFF39FF14) else Color(0xFFFF9800)
-                    Box(
-                        modifier = Modifier
-                            .size(6.dp)
-                            .clip(CircleShape)
-                            .background(statusLedColor)
-                    )
-                    Text(
-                        text = deviceName,
-                        color = Color.White,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.SansSerif
-                    )
+                    HostControl(btManager, isConnected, deviceName, onClose)
                 }
 
-                ReconnectHostButton(btManager, iconOnly = true)
-
-                // Right side configurations: Trackpad Button layout, Numpad LED toggle, Case Color, Sensitivity, Vibration haptics
+                // Touchpad controls
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(ToolbarGap)
                 ) {
-                    ControlHint(uiResources.getString(R.string.ui_modifier_key_position)) {
-                        Row(
-                            modifier = Modifier
-                                .toolbarSurface()
-                                .clickable {
-                                    modifierPosition = modifierPosition.next()
-                                    sharedPrefs.edit {
-                                        putString(
-                                            TOUCHPAD_MODIFIER_POSITION_PREFERENCE,
-                                            modifierPosition.preferenceValue,
-                                        )
-                                    }
-                                    triggerVibration(15)
-                                }
-                                .padding(horizontal = ToolbarPillInset)
-                                .testTag("touchpad_modifier_position"),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Icon(Icons.Default.Keyboard, uiResources.getString(R.string.ui_modifier_key_position), tint = Color.White, modifier = Modifier.size(ToolbarIconSize))
-                            Text(
-                                uiResources.getString(modifierPosition.displayName),
-                                color = Color.White,
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.Bold,
-                            )
-                        }
-                    }
-
-                    ControlHint(uiResources.getString(R.string.ui_numpad)) {
-                        Row(
-                            modifier = Modifier
-                                .toolbarSurface()
-                                .clickable {
-                                    showNumpadLed = !showNumpadLed
-                                    triggerVibration(30)
-                                }
-                                .padding(horizontal = ToolbarPillInset)
-                                .testTag("led_numpad_toggle"),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            if (showNumpadLed) {
-                                Icon(
-                                    imageVector = Icons.Default.Dialpad,
-                                    contentDescription = uiResources.getString(R.string.ui_led_pad),
-                                    tint = Color.White,
-                                    modifier = Modifier.size(ToolbarIconSize)
-                                )
-                            } else {
-                                Icon(
-                                    painter = painterResource(id = R.drawable.ic_dialpad_off),
-                                    contentDescription = uiResources.getString(R.string.ui_led_pad),
-                                    tint = Color.White,
-                                    modifier = Modifier.size(ToolbarIconSize)
-                                )
+                    val sideLabel = uiResources.getString(R.string.pad_keys)
+                    ToolbarPill(onClick = {
+                        mods.clear()
+                        showSides = !showSides
+                        sharedPrefs.edit {
+                            if (showSides && sideKeys.all { it == PadSlots.blank }) {
+                                sideKeys = PadSlots.defaults
+                                putString(PadSlots.preference, ImeKeyBar.serialize(sideKeys))
                             }
-                            Text(
-                                text = uiResources.getString(R.string.ui_numpad),
-                                color = Color.White,
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.Bold
-                            )
+                            putBoolean(PadSlots.visibility, showSides)
                         }
+                        triggerVibration(15)
+                    }, onLongClick = ::editSides, longClickLabel = uiResources.getString(R.string.ui_edit_layout),
+                        hint = sideLabel, modifier = Modifier.testTag("side_keys_toggle").semantics { selected = showSides }) {
+                        SideKeysIcon(showSides, sideLabel)
                     }
-
-                    // Button Partition Mode selector
-                    ControlHint(uiResources.getString(R.string.ui_button_mode)) {
-                        Row(
-                            modifier = Modifier
-                                .toolbarSurface()
-                                .clickable {
-                                    val values = TrackpadButtonMode.entries
-                                    val nextMode = values[(buttonMode.ordinal + 1) % values.size]
-                                    buttonMode = nextMode
-                                    sharedPrefs.edit { putInt("touchpad_click_layout", nextMode.ordinal) }
-                                    triggerVibration(15)
-                                }
-                                .padding(horizontal = ToolbarPillInset),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Mouse,
-                                contentDescription = uiResources.getString(R.string.ui_button_mode),
-                                tint = Color.White,
-                                modifier = Modifier.size(ToolbarIconSize)
-                            )
-                            Text(
-                                text = uiResources.getString(buttonMode.displayName),
-                                color = Color.White,
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
+                    ToolbarPill(onClick = { showNumbers = !showNumbers; triggerVibration(15) },
+                        hint = uiResources.getString(R.string.ui_numpad),
+                        modifier = Modifier.testTag("led_numpad_toggle").semantics { selected = showNumbers }) {
+                        PadNumberIcon(showNumbers, uiResources.getString(R.string.ui_numpad), Modifier.size(ToolbarIconSize), Color.White)
                     }
-
-                    // Mouse Sensitivity pill rotation (1.0x, 1.5x, 2.0x, 2.5x)
-                    ControlHint(uiResources.getString(R.string.ui_sensitivity)) {
-                        Row(
-                            modifier = Modifier
-                                .toolbarSurface()
-                                .clickable {
-                                    val currentSens = nextTouchpadSpeed(sensitivity)
-                                    sensitivity = currentSens
-                                    sharedPrefs.edit { putFloat("touchpad_sensitivity", currentSens) }
-                                    triggerVibration(15)
-                                }
-                                .padding(horizontal = ToolbarPillInset),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Speed,
-                                contentDescription = uiResources.getString(R.string.ui_sensitivity),
-                                tint = Color.White,
-                                modifier = Modifier.size(ToolbarIconSize)
-                            )
-                            Text(
-                                text = "${sensitivity}x",
-                                color = Color.White,
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
+                    PadToolbarValue(
+                        uiResources.getString(R.string.ui_button_mode), Icons.Default.Mouse,
+                        TrackpadButtonMode.entries, buttonMode, { it.compactLabel(uiResources) }, tag = "pad_layout_switch",
+                        mark = { ButtonModeMark(it) }
+                    ) {
+                        buttonMode = it
+                        sharedPrefs.edit { putInt("touchpad_click_layout", it.ordinal) }
+                        triggerVibration(15)
                     }
-
-                    // Scroll Speed pill rotation (1.0x, 1.5x, 2.0x, 2.5x)
-                    ControlHint(uiResources.getString(R.string.ui_scroll_speed_title)) {
-                        Row(
-                            modifier = Modifier
-                                .toolbarSurface()
-                                .clickable {
-                                    val currentScroll = nextTouchpadSpeed(scrollSensitivity)
-                                    scrollSensitivity = currentScroll
-                                    sharedPrefs.edit { putFloat("touchpad_scroll_sensitivity", currentScroll) }
-                                    triggerVibration(15)
-                                }
-                                .padding(horizontal = ToolbarPillInset),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.KeyboardDoubleArrowUp,
-                                contentDescription = uiResources.getString(R.string.ui_scroll_speed_title),
-                                tint = Color.White,
-                                modifier = Modifier.size(ToolbarIconSize)
-                            )
-                            Text(
-                                text = "${scrollSensitivity}x",
-                                color = Color.White,
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
+                    SpeedChoice(sensitivity, {
+                        sensitivity = it
+                        sharedPrefs.edit { putFloat("touchpad_sensitivity", it) }
+                        triggerVibration(15)
+                    }, false)
+                    SpeedChoice(scrollSensitivity, {
+                        scrollSensitivity = it
+                        sharedPrefs.edit { putFloat("touchpad_scroll_sensitivity", it) }
+                        triggerVibration(15)
+                    }, true)
 
                     // Vibration Toggle
                     ControlHint(uiResources.getString(if (isVibrationEnabled) R.string.ui_disable_vibration else R.string.ui_enable_vibration)) {
@@ -409,292 +296,232 @@ fun TouchpadView(
                             VibrationIcon(isVibrationEnabled, Modifier.size(ToolbarIconSize))
                         }
                     }
+                    ModeSettings(dev.arnv.bluke.KeyboardSettingsActivity::class.java, dev.arnv.bluke.KeyboardDialog.TOUCHPAD)
                 }
             }
 
-            // 2. Large Glass-like Centered Touchpad Surface
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (modifierPosition == TouchpadModifierPosition.LEFT) {
-                    TouchpadModifierRail(
-                        modifier = Modifier.width(72.dp).fillMaxHeight(),
-                        rightHandKeys = false,
-                        theme = keyboardTheme,
-                        btManager = btManager,
-                        triggerVibration = triggerVibration,
-                    )
-                }
-
-                // Glass panel plate backing container with high-end polished styling
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .shadow(
-                            elevation = 4.dp,
-                            shape = RoundedCornerShape(10.dp),
-                            spotColor = Color.Black.copy(alpha = 0.5f),
-                            ambientColor = Color.Black
-                        )
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(Color(0xFF1E1E1E))
-                        .border(1.5.dp, Color.White.copy(alpha = 0.15f), RoundedCornerShape(10.dp))
-                        .testTag("glass_touch_surface")
-                ) {
-                    
-                    // Gesture and move touch capture layer
-                    TouchGestureLayer(
-                        btManager = btManager,
-                        sensitivity = sensitivity,
-                        scrollSensitivity = scrollSensitivity,
-                        buttonMode = buttonMode,
-                        triggerVibration = triggerVibration,
-                        showNumpadLed = showNumpadLed,
-                        neutral = true,
-                    )
-
-                    // Asus-Style backlit LED number keyboard overlay (absolutely drawn over the trackpad background area)
-                    androidx.compose.animation.AnimatedVisibility(
-                        visible = showNumpadLed,
-                        enter = fadeIn(),
-                        exit = fadeOut()
-                    ) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .fillMaxHeight()
-                                    .padding(12.dp)
-                            ) {
-                                NumpadLedGrid(onKeyPress = simulateKeyPress, layout = HostLayouts.byId(sharedPrefs.getString(HOST_LAYOUT_PREFERENCE, null)))
-                            }
+            val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+            val left = showSides && sideKeys[0].any { it != ImeKeyBar.GAP }
+            val right = showSides && sideKeys[1].any { it != ImeKeyBar.GAP }
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(8.dp).clip(RoundedCornerShape(PadFrameRadius))
+                .background(Color(0xFF101114))) {
+                val bottom = if (left || right) padRowHeight(maxHeight) else 52.dp
+                val startRail = padRail(sideKeys.first(), left, 54.dp, bottom)
+                val endRail = padRail(sideKeys.last(), right, 54.dp, bottom)
+                Box(Modifier.fillMaxSize()) {
+                    Box(Modifier.fillMaxSize().testTag("glass_touch_surface")) {
+                        TouchGestureLayer(btManager, sensitivity, scrollSensitivity, buttonMode,
+                            triggerVibration, showNumbers, padCorner = PadFrameRadius, neutral = true,
+                            toolbarNumbers = true, buttonHeight = bottom, sendPadKey = simulateKeyPress, modifiers = mods,
+                            leftRail = if (rtl) endRail else startRail, rightRail = if (rtl) startRail else endRail)
+                    }
+                    if (left) Box(Modifier.align(Alignment.TopStart).padding(start = PadInset, top = PadInset, bottom = PadInset)) {
+                        SideKeys(0, sideKeys[0], bottom, held, mods, triggerVibration)
+                    }
+                    if (right) Box(Modifier.align(Alignment.TopEnd).padding(end = PadInset, top = PadInset, bottom = PadInset)) {
+                        SideKeys(1, sideKeys[1], bottom, held, mods, triggerVibration)
                     }
                 }
-
-                if (modifierPosition == TouchpadModifierPosition.RIGHT) {
-                    TouchpadModifierRail(
-                        modifier = Modifier.width(72.dp).fillMaxHeight(),
-                        rightHandKeys = true,
-                        theme = keyboardTheme,
-                        btManager = btManager,
-                        triggerVibration = triggerVibration,
-                    )
-                }
             }
         }
     }
-}
-
-@Composable
-private fun TouchpadModifierRail(
-    modifier: Modifier,
-    rightHandKeys: Boolean,
-    theme: KeyboardThemeDefinition,
-    btManager: BluetoothKeyboardManager,
-    triggerVibration: (Long) -> Unit,
-) {
-    val keys = if (rightHandKeys) {
-        listOf("Ctrl" to 0xE4, "Shift" to 0xE5, "Alt" to 0xE6, "Meta" to 0xE7)
-    } else {
-        listOf("Ctrl" to 0xE0, "Shift" to 0xE1, "Alt" to 0xE2, "Meta" to 0xE3)
-    }
-    Column(
-        modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        keys.forEach { (label, keyCode) ->
-            MechanicalModifierKey(
-                label = label,
-                keyCode = keyCode,
-                style = if (label == "Meta") theme.accentStyle else theme.modifierStyle,
-                btManager = btManager,
-                triggerVibration = triggerVibration,
-            )
-        }
-    }
-}
-
-@Composable
-private fun MechanicalModifierKey(
-    label: String,
-    keyCode: Int,
-    style: KeyboardKeyStyle,
-    btManager: BluetoothKeyboardManager,
-    triggerVibration: (Long) -> Unit,
-) {
-    var isPressed by remember { mutableStateOf(false) }
-    DisposableEffect(btManager, keyCode) {
-        onDispose {
-            if (isPressed) btManager.sendKey(keyCode, false)
-        }
-    }
-    KeyCap(
-        legend = label,
-        shiftedLegend = "",
-        width = 68.dp,
-        height = 68.dp,
-        isPressed = isPressed,
-        keyBgColor = Color(style.backgroundArgb),
-        legendColor = Color(style.legendArgb),
-        legendScale = style.legendScale,
-        baseUnitWidth = 68.dp,
-        modifier = Modifier.semantics(mergeDescendants = true) {
-            role = Role.Button
-            contentDescription = label
-            selected = isPressed
-            onClick {
-                if (isPressed) false else {
-                    btManager.sendKey(keyCode, true)
-                    btManager.sendKey(keyCode, false)
-                    true
-                }
-            }
-        }.pointerInput(keyCode) {
-            detectTapGestures(
-                onPress = {
-                    isPressed = true
-                    triggerVibration(12)
-                    btManager.sendKey(keyCode, true)
-                    try {
-                        tryAwaitRelease()
-                    } finally {
-                        btManager.sendKey(keyCode, false)
-                        isPressed = false
-                    }
-                },
-            )
-        },
-    )
 }
 
 internal fun numpadStrokes(label: String, layout: HostLayouts.HostLayout): List<Pair<Int, Boolean>> {
-    val usage = when (label) {
-        "Num" -> 0x53
-        "/" -> 0x54
-        "*" -> 0x55
-        "-" -> 0x56
-        "+" -> 0x57
-        "Enter" -> 0x58
-        "0" -> 0x62
-        "." -> 0x63
-        "⌫" -> 0x2A
-        "%", "=" -> return HidCharMap.translate(label, layout).events.map { it.keyCode to it.isPress }
-        else -> 0x58 + label.toInt().also { require(it in 1..9) }
+    val keys = NumpadInput.keysFor(label, layout)
+    return keys.map { it to true } + keys.asReversed().map { it to false }
+}
+
+internal enum class ScrollEdges(val label: Int, val vertical: Boolean, val horizontal: Boolean) {
+    OFF(R.string.edge_none, false, false),
+    VERTICAL(R.string.edge_vertical, true, false),
+    HORIZONTAL(R.string.edge_horizontal, false, true),
+    BOTH(R.string.edge_both, true, true);
+
+    companion object {
+        const val KEY = "scroll_edges"
+        fun read(prefs: android.content.SharedPreferences) =
+            entries.firstOrNull { it.name == prefs.getString(KEY, null) } ?: VERTICAL
     }
-    return listOf(usage to true, usage to false)
 }
 
 @Composable
-fun NumpadLedGrid(onKeyPress: (Int, Boolean) -> Unit, layout: HostLayouts.HostLayout) {
-    fun tap(label: String) {
-        numpadStrokes(label, layout).forEach { (key, pressed) -> onKeyPress(key, pressed) }
+internal fun rememberScrollEdges(): ScrollEdges {
+    val prefs = androidx.compose.ui.platform.LocalContext.current.getSharedPreferences("app_prefs", 0)
+    var edges by remember(prefs) { mutableStateOf(ScrollEdges.read(prefs)) }
+    DisposableEffect(prefs) {
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { source, key ->
+            if (key == ScrollEdges.KEY || key == null) edges = ScrollEdges.read(source)
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
+    return edges
+}
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 32.dp, vertical = 8.dp)
-        ) {
-            val cols = listOf(
-                listOf("7", "4", "1", "0"),
-                listOf("8", "5", "2", "."),
-                listOf("9", "6", "3", "%"),
-                listOf("/", "*", "-", "+")
-            )
-            
-            cols.forEach { col ->
-                Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                    col.forEach { char ->
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxWidth()
-                                .clickable(role = androidx.compose.ui.semantics.Role.Button) { tap(char) },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = char,
-                                color = Color(0xFFD0D0D0),
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Medium,
-                                fontFamily = FontFamily.SansSerif
-                            )
+internal enum class EdgeStyle(val label: Int) {
+    FADE(R.string.edge_fade), DOTS(R.string.edge_dots), ARROWS(R.string.edge_arrows)
+}
+
+internal data class EdgeAppearance(val right: Boolean = false, val top: Boolean = false,
+    val style: EdgeStyle = EdgeStyle.FADE,
+    val verticalPercent: Int = 90, val horizontalPercent: Int = 90) {
+    fun save(prefs: android.content.SharedPreferences) {
+        prefs.edit {
+            putBoolean("edge_right", right)
+            putBoolean("edge_top", top)
+            putString("edge_style", style.name)
+            putInt("edge_vertical_length", verticalPercent)
+            putInt("edge_horizontal_length", horizontalPercent)
+        }
+    }
+}
+
+@Composable
+internal fun rememberEdgeAppearance(): EdgeAppearance {
+    val prefs = androidx.compose.ui.platform.LocalContext.current.getSharedPreferences("app_prefs", 0)
+    fun read() = EdgeAppearance(prefs.getBoolean("edge_right", false), prefs.getBoolean("edge_top", false),
+        EdgeStyle.entries.find { it.name == prefs.getString("edge_style", null) } ?: EdgeStyle.FADE,
+        prefs.getInt("edge_vertical_length", 90).coerceIn(25, 100),
+        prefs.getInt("edge_horizontal_length", 90).coerceIn(25, 100))
+    var appearance by remember(prefs) { mutableStateOf(read()) }
+    DisposableEffect(prefs) {
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == null || key.startsWith("edge_")) appearance = read()
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+    return appearance
+}
+
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.indicator(
+    start: Offset, end: Offset, brush: androidx.compose.ui.graphics.Brush, ink: Color, width: Float, style: EdgeStyle,
+) {
+    val delta = end - start
+    val length = delta.getDistance()
+    val axis = delta / length
+    val across = Offset(-axis.y, axis.x)
+    val cap = androidx.compose.ui.graphics.StrokeCap.Round
+    when (style) {
+        EdgeStyle.FADE -> drawLine(brush, start, end, width)
+        EdgeStyle.DOTS -> {
+            val count = (length / 6.dp.toPx()).toInt().coerceAtLeast(2)
+            for (i in 0..count) drawCircle(ink, width * .65f, start + delta * (i.toFloat() / count))
+        }
+        EdgeStyle.ARROWS -> {
+            val gap = axis * 9.dp.toPx()
+            drawLine(ink, start + gap, end - gap, width * .75f, cap)
+            val arm = across * 3.dp.toPx()
+            val step = axis * 3.dp.toPx()
+            for (sign in listOf(-1f, 1f)) {
+                drawLine(ink, start, start + step + arm * sign, 1.5.dp.toPx(), cap)
+                drawLine(ink, end, end - step + arm * sign, 1.5.dp.toPx(), cap)
+            }
+        }
+    }
+}
+
+// The painted rail and gesture start zone share the same ends. Leave the corners for taps.
+// Percentages refer to usable travel after reserving the corner controls.
+internal fun androidx.compose.ui.unit.Density.railRange(
+    length: Float, percent: Int, reserveTop: Boolean, cross: Boolean, reserveEnd: Boolean = false,
+): ClosedFloatingPointRange<Float> {
+    val end = if (reserveEnd) minOf(54.dp.toPx(), length * .45f) else minOf(if (cross) 34.dp.toPx() else 16.dp.toPx(), length * .24f)
+    val start = if (reserveTop) minOf(54.dp.toPx(), length * .54f) else end
+    val travel = (length - start - end).coerceAtLeast(0f)
+    val inset = (travel * (1f - percent.coerceIn(25, 100) / 100f) / 2f)
+        .coerceAtMost(((travel - 24.dp.toPx()) / 2).coerceAtLeast(0f))
+    return start + inset..length - end - inset
+}
+
+@Composable
+internal fun EdgePreview(edges: ScrollEdges, style: EdgeAppearance) {
+    val ink = MaterialTheme.colorScheme.primary
+    val surface = MaterialTheme.colorScheme.surfaceContainerHigh
+    val hint = androidx.compose.ui.res.stringResource(R.string.edge_try)
+    var active by remember(edges, style) { mutableStateOf<Boolean?>(null) }
+    var position by remember { mutableFloatStateOf(0f) }
+    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.widthIn(max = 460.dp).fillMaxWidth().aspectRatio(16f / 9f)
+            .testTag("edge_preview").clip(MaterialTheme.shapes.large).background(surface)
+            .pointerInput(edges, style) {
+                // Only touches starting on a live rail belong to the preview. Keep page scroll everywhere else.
+                awaitEachGesture {
+                    val down = awaitFirstDown(false, PointerEventPass.Initial)
+                    val point = down.position
+                    val both = edges == ScrollEdges.BOTH
+                    val vertical = edges.vertical &&
+                        (if (style.right) size.width - point.x else point.x) in 0f..32.dp.toPx() &&
+                        point.y in railRange(size.height.toFloat(), style.verticalPercent, false, both)
+                    val horizontal = edges.horizontal &&
+                        (if (style.top) point.y else size.height - point.y) in 0f..32.dp.toPx() &&
+                        point.x in railRange(size.width.toFloat(), style.horizontalPercent, false, both)
+                    if (!horizontal && !vertical) return@awaitEachGesture
+                    down.consume()
+                    active = vertical
+                    position = if (vertical) point.y else point.x
+                    try {
+                        while (true) {
+                            val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
+                            change.consume()
+                            if (!change.pressed) break
+                            position = if (vertical) change.position.y else change.position.x
                         }
+                    } finally { active = null }
+                }
+            }, contentAlignment = Alignment.Center) {
+            Text(hint, Modifier.padding(horizontal = 40.dp, vertical = 32.dp),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {
+                fun drawAxis(vertical: Boolean, length: Float, percent: Int) {
+                    val range = railRange(length, percent, false, edges == ScrollEdges.BOTH)
+                    val inset = 18.dp.toPx()
+                    fun point(v: Float) = if (vertical) Offset(if (style.right) size.width - inset else inset, v)
+                        else Offset(v, if (style.top) inset else size.height - inset)
+                    val start = point(range.start)
+                    val end = point(range.endInclusive)
+                    val brush = Brush.linearGradient(listOf(ink.copy(alpha = 0f), ink, ink.copy(alpha = 0f)), start, end)
+                    indicator(start, end, brush, ink, (if (active == vertical) 4.dp else 2.dp).toPx(), style.style)
+                    if (active == vertical) {
+                        val cursor = point(position.coerceIn(range))
+                        drawCircle(ink.copy(alpha = .16f), 14.dp.toPx(), cursor)
+                        drawCircle(ink, 5.dp.toPx(), cursor)
                     }
                 }
-            }
-            
-            // 5th Column (Backspace, Enter, =)
-            Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                val keys5th = listOf(
-                    "Num" to 1f,
-                    "⌫" to 1f,
-                    "Enter" to 1f,
-                    "=" to 1f
-                )
-                keys5th.forEach { (char, weight) ->
-                    Box(
-                        modifier = Modifier
-                            .weight(weight)
-                            .fillMaxWidth()
-                            .clickable(role = androidx.compose.ui.semantics.Role.Button) { tap(char) },
-                        contentAlignment = Alignment.Center
-                    ) { 
-                        Text(
-                            text = char,
-                            color = Color(0xFFD0D0D0),
-                            fontSize = if (char == "Enter") 12.sp else 16.sp,
-                            fontWeight = FontWeight.Medium,
-                            fontFamily = FontFamily.SansSerif
-                        )
-                    }
-                }
-            }
-        }
-
-        val lineColor = Color(0xFFD0D0D0).copy(alpha = 0.15f)
-        // Draw intersecting background lines (grid)
-        androidx.compose.foundation.Canvas(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 32.dp, vertical = 8.dp)
-        ) {
-            val strokeParams = 1.dp.toPx()
-            
-            // 4 vertical lines (1/5, 2/5, 3/5, 4/5)
-            for (i in 1..4) {
-                val x = size.width * (i / 5f)
-                drawLine(
-                    color = lineColor,
-                    start = Offset(x, 0f),
-                    end = Offset(x, size.height),
-                    strokeWidth = strokeParams
-                )
-            }
-            // 3 horizontal lines (1/4, 2/4, 3/4)
-            for (i in 1..3) {
-                val y = size.height * (i / 4f)
-                val endX = size.width
-                drawLine(
-                    color = lineColor,
-                    start = Offset(0f, y),
-                    end = Offset(endX, y),
-                    strokeWidth = strokeParams
-                )
+                if (edges.vertical) drawAxis(true, size.height, style.verticalPercent)
+                if (edges.horizontal) drawAxis(false, size.width, style.horizontalPercent)
             }
         }
     }
 }
 
 @Composable
-fun TouchGestureLayer(
+internal fun RailLengths(edges: ScrollEdges, style: EdgeAppearance, save: (EdgeAppearance) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Text(androidx.compose.ui.res.stringResource(R.string.rail_length), style = MaterialTheme.typography.titleSmall)
+        Spacer(Modifier.height(8.dp))
+        @Composable fun axis(title: Int, value: Int, tag: String, update: (Int) -> Unit) {
+            val label = androidx.compose.ui.res.stringResource(title)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                Text("$value%", style = MaterialTheme.typography.labelLarge)
+            }
+            Slider(value.toFloat(), { update(it.roundToInt()) }, modifier = Modifier.testTag(tag)
+                .semantics { contentDescription = label }, valueRange = 25f..100f, steps = 14)
+        }
+        if (edges.vertical) axis(R.string.edge_vertical, style.verticalPercent, "vertical_length") {
+            save(style.copy(verticalPercent = it))
+        }
+        if (edges.horizontal) axis(R.string.edge_horizontal, style.horizontalPercent, "horizontal_length") {
+            save(style.copy(horizontalPercent = it))
+        }
+    }
+}
+
+@Composable
+internal fun TouchGestureLayer(
     btManager: BluetoothKeyboardManager,
     sensitivity: Float,
     scrollSensitivity: Float,
@@ -703,8 +530,31 @@ fun TouchGestureLayer(
     showNumpadLed: Boolean,
     padCorner: androidx.compose.ui.unit.Dp = 10.dp,
     neutral: Boolean = false,
+    edges: ScrollEdges = rememberScrollEdges(),
+    appearance: EdgeAppearance = rememberEdgeAppearance(),
+    toolbarNumbers: Boolean = false,
+    buttonHeight: androidx.compose.ui.unit.Dp = 52.dp,
+    returnButton: Boolean = false,
+    hasSettings: Boolean = true,
+    modifiers: PadModifiers? = null,
+    leftRail: PadRail = PadRail(),
+    rightRail: PadRail = PadRail(),
+    sendPadKey: (Int, Boolean) -> Unit = btManager::sendKey,
+    zoom: (Byte) -> Unit = btManager::zoomByWheel,
+    sendPan: (Byte) -> Unit = btManager::sendHorizontalScroll,
     sendMouse: (Byte, Byte, Byte, Byte) -> Unit = btManager::sendMouseReport,
 ) {
+    val prefs = androidx.compose.ui.platform.LocalContext.current.getSharedPreferences("app_prefs", 0)
+    var accelerate by remember(prefs) { mutableStateOf(prefs.getBoolean("touchpad_acceleration", false)) }
+    DisposableEffect(prefs) {
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { source, key ->
+            if (key == null || key == "touchpad_acceleration") {
+                accelerate = source.getBoolean("touchpad_acceleration", false)
+            }
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
     // Tracking points and states for reliable swipe gesture translation
     var lastActivePointerId by remember { mutableStateOf<PointerId?>(null) }
     var accumulatedX by remember { mutableFloatStateOf(0f) }
@@ -712,39 +562,58 @@ fun TouchGestureLayer(
     var lastPointX by remember { mutableFloatStateOf(0f) }
     var lastPointY by remember { mutableFloatStateOf(0f) }
 
-    // Multi-touch tracking
-    var isTwoFingerActive by remember { mutableStateOf(false) }
-    var lastTwoFingerY by remember { mutableFloatStateOf(0f) }
-    var accumulatedScrollY by remember { mutableFloatStateOf(0f) }
-
     // Tap tracking
     val pointerDownInfo = remember { mutableMapOf<PointerId, Pair<Long, Offset>>() }
-    var scrollFinger by remember { mutableStateOf<Float?>(null) }
+    var activeHorizontal by remember { mutableStateOf<Boolean?>(null) }
     var buttonGesture by remember { mutableStateOf(false) }
     var maxPointersInTap by remember { mutableIntStateOf(0) }
     val gestureScope = rememberCoroutineScope()
     val currentVibration by rememberUpdatedState(triggerVibration)
-    val tapDrag = remember(btManager, sensitivity, scrollSensitivity, buttonMode, showNumpadLed) {
+    var localKeypad by rememberSaveable { mutableStateOf(false) }
+    val keypad = if (toolbarNumbers || showNumpadLed) showNumpadLed else localKeypad
+    val topRailOffset = if (returnButton && appearance.top) 48.dp else 0.dp
+    val cells = remember { mutableMapOf<String, androidx.compose.ui.layout.LayoutCoordinates>() }
+    val layout = remember(keypad) { NumpadInput.hostLayout(prefs) }
+    val keyAction by rememberUpdatedState(sendPadKey)
+    val lit = remember(keypad) { mutableStateOf<String?>(null) }
+    val pulse = remember(keypad, gestureScope) {
+        var clear: kotlinx.coroutines.Job? = null
+        fun feedback(label: String?) {
+            clear?.cancel()
+            if (label == null) {
+                clear = gestureScope.launch { kotlinx.coroutines.delay(100); lit.value = null }
+            } else {
+                lit.value = label
+                currentVibration(12)
+            }
+        }
+        ::feedback
+    }
+    var highlight by remember { mutableStateOf(prefs.getBoolean("pad_highlight", true)) }
+    androidx.lifecycle.compose.LifecycleResumeEffect(prefs) {
+        highlight = prefs.getBoolean("pad_highlight", true)
+        onPauseOrDispose {}
+    }
+    val tapDrag = remember(btManager, sensitivity, scrollSensitivity, buttonMode, keypad, modifiers) {
         TouchpadTapDragGesture(gestureScope,
-            sendButton = { sendMouse(it, 0, 0, 0) },
+            sendButton = {
+                if (it.toInt() != 0) modifiers?.begin()
+                sendMouse(it, 0, 0, 0)
+                if (it.toInt() == 0) modifiers?.finish()
+            },
             vibrate = { currentVibration(it) })
     }
-
-    // Rate limiting to prevent Bluetooth L2CAP packet flooding
-    var lastReportTime by remember { mutableLongStateOf(0L) }
 
     // Visual pointer (touchpad thumb) tracking states
     var isTouchActive by remember { mutableStateOf(false) }
     var activeTouchPoints by remember { mutableStateOf<List<Offset>>(emptyList()) }
     var touchCount by remember { mutableIntStateOf(0) }
     var activeMouseButton by remember { mutableStateOf<Byte>(0) }
-    val buttons = remember(buttonMode, showNumpadLed) {
-        when {
-            showNumpadLed || buttonMode == TrackpadButtonMode.CLICKPAD -> emptyList()
-            buttonMode == TrackpadButtonMode.TWO_BUTTONS -> listOf(1, 2)
-            else -> listOf(1, 4, 2)
-        }
-    }
+    val buttons = buttonMode.buttonMasks
+    val leftKeys = leftRail.width > 0.dp
+    val rightKeys = rightRail.width > 0.dp
+    val padContent = Modifier.fillMaxSize().absolutePadding(left = leftRail.width, right = rightRail.width)
+    val buttonSpace = if (buttons.isEmpty()) 0.dp else buttonHeight + PadInset * 2
     val hitBoxes = remember(buttons) { mutableMapOf<Int, androidx.compose.ui.geometry.Rect>() }
     val origin = remember { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
 
@@ -757,7 +626,7 @@ fun TouchGestureLayer(
     }
 
     val thumbActiveAlpha by animateFloatAsState(
-        targetValue = if (isTouchActive && !showNumpadLed) 0.85f else 0f,
+        targetValue = if (isTouchActive) 1f else 0f,
         animationSpec = spring(stiffness = Spring.StiffnessMedium),
         label = "thumbAlpha"
     )
@@ -770,15 +639,22 @@ fun TouchGestureLayer(
     val uiResources = androidx.compose.ui.platform.LocalResources.current
     fun clickButton(mask: Byte): Boolean {
         if (isTouchActive || btManager.inputEpoch() == null) return false
+        modifiers?.begin()
         sendMouse(mask, 0, 0, 0)
         sendMouse(0, 0, 0, 0)
+        modifiers?.finish()
         return true
     }
-    fun wheelAction(label: Int, amount: Byte) = CustomAccessibilityAction(
+    fun wheelAction(label: Int, amount: Byte, horizontal: Boolean = false) = CustomAccessibilityAction(
         uiResources.getString(R.string.scroll_rail) + " " + uiResources.getString(label)
     ) {
-        if (isTouchActive || scrollFinger != null || activeMouseButton.toInt() != 0 || btManager.inputEpoch() == null) false
-        else { sendMouse(0, 0, 0, amount); true }
+        if (isTouchActive || activeHorizontal != null || activeMouseButton.toInt() != 0 || btManager.inputEpoch() == null) false
+        else {
+            modifiers?.begin()
+            if (horizontal) sendPan(amount) else sendMouse(0, 0, 0, amount)
+            modifiers?.finish()
+            true
+        }
     }
     fun moveAction(label: Int, dx: Byte, dy: Byte) = CustomAccessibilityAction(uiResources.getString(label)) {
         if (isTouchActive || btManager.inputEpoch() == null) false else {
@@ -786,25 +662,33 @@ fun TouchGestureLayer(
             true
         }
     }
+    Box(Modifier.fillMaxSize()) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .then(if (showNumpadLed) Modifier else Modifier.semantics {
+            .then(if (keypad) Modifier else Modifier.semantics {
                 contentDescription = uiResources.getString(R.string.ui_touchpad_mode)
                 onClick(label = uiResources.getString(R.string.ui_left_mouse_button)) { clickButton(1) }
-                customActions = listOf(
+                customActions = listOfNotNull(
                     CustomAccessibilityAction(uiResources.getString(R.string.ui_right_mouse_button)) { clickButton(2) },
                     wheelAction(R.string.ui_up, 3), wheelAction(R.string.ui_down, -3),
+                    if (edges.horizontal) wheelAction(R.string.ui_left, -3, true) else null,
+                    if (edges.horizontal) wheelAction(R.string.ui_right, 3, true) else null,
                     moveAction(R.string.ui_left, -16, 0), moveAction(R.string.ui_right, 16, 0),
                     moveAction(R.string.ui_up, 0, -16), moveAction(R.string.ui_down, 0, 16),
                 )
             })
             .onGloballyPositioned { origin.value = it }
-            .pointerInput(sensitivity, scrollSensitivity, buttonMode, showNumpadLed) {
+            .pointerInput(sensitivity, scrollSensitivity, buttonMode, keypad, edges, appearance, accelerate, layout.id, modifiers, topRailOffset, buttonSpace, leftRail, rightRail) {
+                val candidate = PadKeyGesture(gestureScope, viewConfiguration.longPressTimeoutMillis,
+                    { code, down -> keyAction(code, down) }, pulse)
+                val pair = PadPairGesture(density)
+                var suppressTap = false
                 val held = mutableMapOf<PointerId, Int>()
                 var railOwner: PointerId? = null
                 var wheelRemainder = 0f
-                var railY = 0f
+                var railPosition = 0f
+                var horizontal = false
                 val tapSlopPx = TouchpadGesturePolicy.TAP_SLOP_DP.dp.toPx()
                 try {
                 awaitPointerEventScope {
@@ -815,31 +699,42 @@ fun TouchGestureLayer(
                         val event = awaitPointerEvent(PointerEventPass.Initial)
                         // Only a fresh first contact can claim the rail. Keep that ownership
                         // until all fingers lift, even when the thumb moves outside the strip.
-                        if (railOwner == null && !showNumpadLed && !isTouchActive && held.isEmpty()) {
+                        if (railOwner == null && !isTouchActive && held.isEmpty()) {
                             val down = event.changes.singleOrNull()
-                            val bottom = size.height - (if (buttons.isEmpty()) 12.dp else 68.dp).toPx()
-                            if (down != null && down.changedToDown() && down.position.x in 0f..32.dp.toPx() &&
-                                down.position.y in 12.dp.toPx()..bottom && size.width >= 180.dp.toPx()) {
-                                tapDrag.cancel()
-                                railOwner = down.id
-                                wheelRemainder = 0f
-                                railY = down.position.y
+                            val innerWidth = size.width - leftRail.width.roundToPx() - rightRail.width.roundToPx()
+                            if (down != null && down.changedToDown() && innerWidth >= 180.dp.toPx()) {
+                                val area = size.height - buttonSpace.toPx()
+                                val point = down.position.copy(x = down.position.x - leftRail.width.roundToPx())
+                                val verticalHit = edges.vertical && area >= 80.dp.toPx() &&
+                                    (if (appearance.right) innerWidth - point.x else point.x) in 0f..32.dp.toPx() && point.y in railRange(area, appearance.verticalPercent, !toolbarNumbers, edges.horizontal)
+                                val horizontalHit = edges.horizontal && area >= 80.dp.toPx() &&
+                                    (if (appearance.top) point.y - topRailOffset.toPx() else area - point.y) in 0f..32.dp.toPx() &&
+                                    point.x in railRange(innerWidth.toFloat(), appearance.horizontalPercent, !toolbarNumbers && appearance.top, edges.vertical, reserveEnd = hasSettings && !toolbarNumbers && appearance.top)
+                                if (verticalHit || horizontalHit) {
+                                    tapDrag.cancel()
+                                    horizontal = horizontalHit
+                                    railOwner = down.id
+                                    wheelRemainder = 0f
+                                    railPosition = if (horizontal) down.position.x else point.y
+                                }
                             }
                         }
                         if (railOwner != null) {
                             val owner = event.changes.firstOrNull { it.id == railOwner }
                             if (owner != null) {
-                                wheelRemainder += (owner.position.y - railY) * scrollSensitivity / 9.dp.toPx()
-                                railY = owner.position.y
+                                val position = if (horizontal) owner.position.x else owner.position.y
+                                wheelRemainder += (position - railPosition) * scrollSensitivity / 9.dp.toPx()
+                                railPosition = position
                                 val ticks = wheelRemainder.toInt().coerceIn(-127, 127)
                                 if (ticks != 0) {
-                                    sendMouse(0, 0, 0, ticks.toByte())
+                                    modifiers?.begin()
+                                    if (horizontal) sendPan(ticks.toByte()) else sendMouse(0, 0, 0, ticks.toByte())
                                     wheelRemainder -= ticks
                                 }
                             }
-                            scrollFinger = if (owner?.pressed == true) railY else null
+                            activeHorizontal = horizontal.takeIf { owner?.pressed == true }
                             event.changes.forEach { it.consume() }
-                            if (event.changes.none { it.pressed }) railOwner = null
+                            if (event.changes.none { it.pressed }) { railOwner = null; modifiers?.finish() }
                             continue
                         }
                         val changes = if (buttons.isEmpty()) event.changes else event.changes.filterNot { change ->
@@ -857,16 +752,32 @@ fun TouchGestureLayer(
                             val mask = held.values.fold(0) { bits, bit -> bits or bit }.toByte()
                             if (mask != activeMouseButton) {
                                 activeMouseButton = mask
+                                if (mask.toInt() != 0) modifiers?.begin()
                                 sendMouse(mask, 0, 0, 0)
+                                if (mask.toInt() == 0) modifiers?.finish()
                                 currentVibration(if (change.pressed) 25 else 15)
                             }
                             true
                         }
 
-                        if (showNumpadLed) {
-                            isTouchActive = false
-                            touchCount = 0
-                            continue
+                        if (keypad) {
+                            val change = changes.singleOrNull()
+                            if (change == null || buttonGesture || maxPointersInTap > 1) {
+                                candidate.cancel()
+                            } else if (change.changedToDown()) {
+                                val point = change.position + (origin.value?.positionInRoot() ?: Offset.Zero)
+                                val label = cells.entries.firstOrNull { (_, cell) ->
+                                    cell.isAttached && point in cell.boundsInRoot()
+                                }?.key
+                                if (label != null) candidate.begin(change.position, label, NumpadInput.keysFor(label, layout))
+                            } else if (candidate.pending) {
+                                if (candidate.moved(change.position, viewConfiguration.touchSlop)) {
+                                    candidate.cancel()
+                                    suppressTap = true
+                                } else if (!change.pressed) {
+                                    if (change.changedToUp()) candidate.commit() else candidate.cancel()
+                                }
+                            }
                         }
 
                         // Determine active pointers
@@ -874,7 +785,7 @@ fun TouchGestureLayer(
                         val downCount = pressedChanges.size
                         touchCount = downCount
                         isTouchActive = downCount > 0
-                        if (downCount > 0) activeTouchPoints = pressedChanges.map { it.position }
+                        if (highlight && downCount > 0) activeTouchPoints = pressedChanges.map { it.position }
                         if (downCount > maxPointersInTap) {
                             maxPointersInTap = downCount
                         }
@@ -884,7 +795,7 @@ fun TouchGestureLayer(
                             if (change.pressed && !change.previousPressed) {
                                 pointerDownInfo[change.id] = change.uptimeMillis to change.position
                                 
-                                if (pointerDownInfo.size == 1 && !buttonGesture) {
+                                if (!keypad && pointerDownInfo.size == 1 && !buttonGesture) {
                                     tapDrag.down(change.uptimeMillis, change.position.x, change.position.y)
                                 } else {
                                     tapDrag.cancel()
@@ -892,66 +803,55 @@ fun TouchGestureLayer(
                             }
                         }
 
+                        if (downCount != 2) pair.reset()
                         if (downCount == 1) {
-                            isTwoFingerActive = false
-                            accumulatedScrollY = 0f
                             val pointer = pressedChanges.first()
                             
-                            if (lastActivePointerId != pointer.id || !pointer.previousPressed) {
+                            if (candidate.pending || lastActivePointerId != pointer.id || !pointer.previousPressed) {
                                 lastActivePointerId = pointer.id
                                 accumulatedX = 0f
                                 accumulatedY = 0f
                                 lastPointX = pointer.position.x
                                 lastPointY = pointer.position.y
                             } else {
-                                accumulatedX += (pointer.position.x - lastPointX) * sensitivity
-                                accumulatedY += (pointer.position.y - lastPointY) * sensitivity
+                                val dx = pointer.position.x - lastPointX
+                                val dy = pointer.position.y - lastPointY
+                                val gain = if (accelerate) pointerGain(sensitivity,
+                                    kotlin.math.sqrt(dx * dx + dy * dy) / density,
+                                    pointer.uptimeMillis - pointer.previousUptimeMillis) else sensitivity
+                                accumulatedX += dx * gain
+                                accumulatedY += dy * gain
 
-                                val now = android.os.SystemClock.uptimeMillis()
-                                if (now - lastReportTime >= 10L) {
-                                    val sendX = accumulatedX.roundToInt().coerceIn(-127, 127)
-                                    val sendY = accumulatedY.roundToInt().coerceIn(-127, 127)
-
-                                    if (sendX != 0 || sendY != 0) {
-                                        if (tapDrag.move()) {
-                                            sendMouse(1, sendX.toByte(), sendY.toByte(), 0)
-                                        } else {
-                                            sendMouse(activeMouseButton, sendX.toByte(), sendY.toByte(), 0)
-                                        }
-                                        accumulatedX -= sendX
-                                        accumulatedY -= sendY
-                                        lastReportTime = now
-                                    }
+                                // Compose delivers frame-batched motion. A second 10 ms
+                                // gate skips frames at 120 Hz. Keep only subpixel residue.
+                                val sendX = accumulatedX.roundToInt()
+                                val sendY = accumulatedY.roundToInt()
+                                if (sendX != 0 || sendY != 0) {
+                                    val mask = if (tapDrag.move()) 1.toByte() else activeMouseButton
+                                    sendTouchpadDelta(mask, sendX, sendY, sendMouse)
+                                    accumulatedX -= sendX
+                                    accumulatedY -= sendY
                                 }
-
                                 lastPointX = pointer.position.x
                                 lastPointY = pointer.position.y
                             }
 
                         } else if (downCount == 2) {
-                            val pressedList = changes.filter { it.pressed }
-                            if (pressedList.size == 2) {
-                                val currentYAverage = (pressedList[0].position.y + pressedList[1].position.y) / 2f
-                                if (!isTwoFingerActive) {
-                                    isTwoFingerActive = true
-                                    accumulatedScrollY = 0f
-                                    lastTwoFingerY = currentYAverage
-                                } else {
-                                    accumulatedScrollY += (currentYAverage - lastTwoFingerY) * 0.06f * scrollSensitivity
-                                    val now = android.os.SystemClock.uptimeMillis()
-                                    if (now - lastReportTime >= 10L) {
-                                        val sendScroll = accumulatedScrollY.roundToInt().coerceIn(-127, 127)
-                                        if (sendScroll != 0) {
-                                            sendMouse(activeMouseButton, 0, 0, sendScroll.toByte())
-                                            accumulatedScrollY -= sendScroll
-                                            lastReportTime = now
-                                        }
-                                    }
-                                    lastTwoFingerY = currentYAverage
-                                }
-                            }
+                            // Rebase the remaining finger after a two-finger scroll.
+                            lastActivePointerId = null
+                            accumulatedX = 0f
+                            accumulatedY = 0f
+                            val result = pair.update(pressedChanges[0].position, pressedChanges[1].position, scrollSensitivity)
+                            if (pair.claimed) suppressTap = true
+                            if (result.scroll != 0 || result.pan != 0) modifiers?.begin()
+                            if (result.zoom != 0) {
+                                zoom(result.zoom.toByte())
+                                currentVibration(9)
+                            } else if (result.scroll != 0) {
+                                sendMouse(activeMouseButton, 0, 0, result.scroll.toByte())
+                            } else if (result.pan != 0) sendPan(result.pan.toByte())
+
                         } else {
-                            isTwoFingerActive = false
                             lastActivePointerId = null
                             
                             val sendX = accumulatedX.roundToInt().coerceIn(-127, 127)
@@ -964,13 +864,9 @@ fun TouchGestureLayer(
                                     sendMouse(activeMouseButton, sendX.toByte(), sendY.toByte(), 0)
                                 }
                             }
-                            val sendScroll = accumulatedScrollY.roundToInt().coerceIn(-127, 127)
-                            if (sendScroll != 0) {
-                                sendMouse(activeMouseButton, 0, 0, sendScroll.toByte())
-                            }
+
                             accumulatedX = 0f
                             accumulatedY = 0f
-                            accumulatedScrollY = 0f
                         }
 
                         // 3. Process Up Events for Taps (Clicks)
@@ -990,7 +886,7 @@ fun TouchGestureLayer(
                                         distanceSquaredPx = distanceSq,
                                         tapSlopPx = tapSlopPx,
                                     )) {
-                                        if (downCount == 0 && !buttonGesture) {
+                                        if (downCount == 0 && !buttonGesture && !suppressTap && (!keypad || maxPointersInTap > 1)) {
                                             triggerVibration(20)
 
                                             val clickButton = if (maxPointersInTap >= 3) 4 else if (maxPointersInTap == 2) 2 else 1
@@ -1001,6 +897,7 @@ fun TouchGestureLayer(
                                                 tapDrag.queueClick(change.uptimeMillis, change.position.x, change.position.y)
                                             } else {
                                                 // Multi-finger click (Right/Middle click): send immediately
+                                                modifiers?.begin()
                                                 sendMouse(clickButton.toByte(), 0, 0, 0)
                                                 sendMouse(0, 0, 0, 0)
                                             }
@@ -1011,55 +908,75 @@ fun TouchGestureLayer(
                         }
 
                         if (downCount == 0 && held.isEmpty()) {
+                            modifiers?.finish()
+                            suppressTap = false
                             maxPointersInTap = 0
                             buttonGesture = false
                         }
                     }
                 }
                 } finally {
+                    candidate.cancel()
                     // A cancelled pointer handler may remain composed (for example after
                     // changing sensitivity). Never leave a delayed click or held button behind.
                     tapDrag.cancel()
                     sendMouse(0, 0, 0, 0)
+                    modifiers?.finish()
                     activeMouseButton = 0
                     pointerDownInfo.clear()
-                    scrollFinger = null
+                    activeHorizontal = null
                     lastActivePointerId = null
                     buttonGesture = false
                     maxPointersInTap = 0
                     accumulatedX = 0f
                     accumulatedY = 0f
-                    accumulatedScrollY = 0f
-                    isTwoFingerActive = false
                     isTouchActive = false
                     touchCount = 0
                     activeTouchPoints = emptyList()
                 }
             }
     ) {
-        if (!showNumpadLed) {
-            val thickness by animateFloatAsState(if (scrollFinger == null) 3f else 9f,
-                spring(stiffness = Spring.StiffnessMedium), label = "Scroll rail width")
-            val railInk = if (neutral) Color.White else MaterialTheme.colorScheme.onSurface
-            androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-                val top = 12.dp.toPx()
-                val bottom = size.height - (if (buttons.isEmpty()) 12.dp else 68.dp).toPx()
-                if (size.width >= 180.dp.toPx() && bottom > top) {
-                    val x = 18.dp.toPx()
-                    drawLine(railInk.copy(alpha = .32f), Offset(x, top), Offset(x, bottom), 3.dp.toPx(), androidx.compose.ui.graphics.StrokeCap.Round)
-                    val length = minOf(24.dp.toPx(), (bottom - top) / 2)
-                    val y = (scrollFinger ?: (top + bottom) / 2).coerceIn(top + length, bottom - length)
-                    drawLine(railInk.copy(alpha = if (scrollFinger == null) .54f else .95f),
-                        Offset(x, y - length), Offset(x, y + length), thickness.dp.toPx(), androidx.compose.ui.graphics.StrokeCap.Round)
+        val restingColors = if (neutral) ButtonDefaults.buttonColors(containerColor = PadButtonFill)
+            else ButtonDefaults.filledTonalButtonColors()
+        val pressedColors = if (neutral) ButtonDefaults.buttonColors(containerColor = PadButtonDown)
+            else ButtonDefaults.buttonColors()
+        if (edges != ScrollEdges.OFF) {
+            val verticalWidth by animateFloatAsState(if (activeHorizontal == false) 4f else 2f,
+                spring(dampingRatio = 1f, stiffness = Spring.StiffnessMedium), label = "Vertical edge")
+            val horizontalWidth by animateFloatAsState(if (activeHorizontal == true) 4f else 2f,
+                spring(dampingRatio = 1f, stiffness = Spring.StiffnessMedium), label = "Horizontal edge")
+            val ink = if (neutral) Color(0xFFC1C2C6) else restingColors.contentColor
+            val stops = remember(ink) { listOf(0f, .44f, .68f, .44f, 0f).map { ink.copy(alpha = it) } }
+            Spacer(padContent.drawWithCache {
+                val area = size.height - buttonSpace.toPx()
+                if (size.width < 180.dp.toPx() || area < 80.dp.toPx()) return@drawWithCache onDrawBehind {}
+                val inset = 18.dp.toPx()
+                val railX = if (toolbarNumbers) inset else 24.dp.toPx()
+                val x = if (appearance.right) size.width - railX else railX
+                val y = if (appearance.top) inset + topRailOffset.toPx() else area - inset
+                val v = railRange(area, appearance.verticalPercent, !toolbarNumbers, edges.horizontal)
+                val h = railRange(size.width, appearance.horizontalPercent, !toolbarNumbers && appearance.top, edges.vertical, reserveEnd = hasSettings && !toolbarNumbers && appearance.top)
+                val top = Offset(x, v.start)
+                val bottom = Offset(x, v.endInclusive)
+                val left = Offset(h.start, y)
+                val right = Offset(h.endInclusive, y)
+                val verticalBrush = androidx.compose.ui.graphics.Brush.linearGradient(stops, top, bottom)
+                val horizontalBrush = androidx.compose.ui.graphics.Brush.linearGradient(stops, left, right)
+                onDrawBehind {
+                    if (edges.vertical) indicator(top, bottom, verticalBrush, ink.copy(alpha = .64f), verticalWidth.dp.toPx(), appearance.style)
+                    if (edges.horizontal) indicator(left, right, horizontalBrush, ink.copy(alpha = .64f), horizontalWidth.dp.toPx(), appearance.style)
                 }
-            }
+            })
         }
         if (buttons.isNotEmpty()) {
-            val inset = 6.dp
-            val outside = maxOf(GroupJoinRadius, padCorner - inset)
+            val inset = PadInset
+            val outside = maxOf(PadSeam, padCorner - inset)
             // Mouse buttons have physical left/right positions in every locale.
             Row(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(inset).height(52.dp),
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().absolutePadding(
+                    left = if (leftRail.bottom > 0.dp) leftRail.bottom + GroupGap else inset,
+                    right = if (rightRail.bottom > 0.dp) rightRail.bottom + GroupGap else inset,
+                    top = inset, bottom = inset).height(buttonHeight),
                 horizontalArrangement = Arrangement.Absolute.spacedBy(GroupGap),
             ) {
                 for (mask in buttons) {
@@ -1069,42 +986,58 @@ fun TouchGestureLayer(
                         else -> R.string.ui_middle_mouse_button
                     })
                     val pressed = activeMouseButton.toInt() and mask != 0
-                    FilledTonalButton(
-                        onClick = { clickButton(mask.toByte()) },
-                        modifier = Modifier.weight(1f).fillMaxHeight().testTag("mouse_$mask")
-                            .onGloballyPositioned { hitBoxes[mask] = it.boundsInRoot() }
-                            .semantics { contentDescription = label },
-                        contentPadding = PaddingValues(0.dp),
-                        shape = androidx.compose.foundation.shape.AbsoluteRoundedCornerShape(
-                            topLeft = GroupJoinRadius, topRight = GroupJoinRadius,
-                            bottomLeft = if (mask == 1) outside else GroupJoinRadius,
-                            bottomRight = if (mask == 2) outside else GroupJoinRadius,
-                        ),
-                        colors = when {
-                            neutral -> ButtonDefaults.buttonColors(
-                                containerColor = if (pressed) Color(0xFF868686) else Color(0xFF424242))
-                            pressed -> ButtonDefaults.buttonColors()
-                            else -> ButtonDefaults.filledTonalButtonColors()
-                        },
-                    ) {}
+                    val shape = androidx.compose.foundation.shape.AbsoluteRoundedCornerShape(
+                        topLeft = PadSeam, topRight = PadSeam,
+                        bottomLeft = if (mask == 1 && leftRail.bottom == 0.dp) outside else PadSeam,
+                        bottomRight = if (mask == 2 && rightRail.bottom == 0.dp) outside else PadSeam,
+                    )
+                    Box(Modifier.weight(1f).fillMaxHeight().testTag("mouse_$mask")
+                        .onGloballyPositioned { hitBoxes[mask] = it.boundsInRoot() }
+                        .clip(shape)
+                        .background(if (pressed) pressedColors.containerColor else restingColors.containerColor)
+                        .semantics { contentDescription = label }
+                        .clickable(role = androidx.compose.ui.semantics.Role.Button) { clickButton(mask.toByte()) })
                 }
             }
         }
-
-        // Keep the last coordinates through lift-off. Pointer motion only invalidates drawing.
-        val halo = if (neutral) Color(0xFF505050) else MaterialTheme.colorScheme.primaryContainer
-        val ink = if (neutral) Color.White else MaterialTheme.colorScheme.onPrimaryContainer
+        if (keypad) Box(padContent) { PadNumbers(cells, layout, edges, appearance, buttons.isNotEmpty(), neutral,
+            buttonSpace = buttonSpace, hasSettings = hasSettings, lit = lit.value, feedback = pulse,
+            embedded = !toolbarNumbers, leftKeys = leftKeys, rightKeys = rightKeys, returnButton = returnButton) { code, down ->
+            keyAction(code, down)
+        } }
+        val glow = if (neutral) Color.White else MaterialTheme.colorScheme.primary
         androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
             val opacity = thumbActiveAlpha.coerceIn(0f, 1f)
-            if (opacity > 0f && !showNumpadLed) {
-                val radius = 24.dp.toPx() * thumbScale
+            if (highlight && opacity > 0f) {
+                val radius = 12.dp.toPx() * thumbScale
                 activeTouchPoints.forEach { point ->
-                    drawCircle(halo, radius, point, alpha = opacity * .8f)
-                    drawCircle(ink, radius, point, alpha = opacity * .72f,
-                        style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
-                    drawCircle(ink, 4.dp.toPx(), point, alpha = opacity)
+                    drawCircle(glow, radius, point, alpha = opacity * .10f)
+                    drawCircle(glow, radius * .48f, point, alpha = opacity * .32f)
                 }
             }
         }
+    }
+    val startRail = if (androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl) rightRail else leftRail
+    if (!toolbarNumbers) ControlPadToggle(keypad, neutral, Modifier.align(Alignment.TopStart).padding(start = startRail.top)) {
+        localKeypad = !localKeypad
+        currentVibration(15)
+    }
+
+    }
+}
+
+internal fun sendTouchpadDelta(mask: Byte, x: Int, y: Int, send: (Byte, Byte, Byte, Byte) -> Unit) {
+    // Split long swipes along the same line. Bound work even for an invalid sensor sample.
+    val dx = x.coerceIn(-2032, 2032)
+    val dy = y.coerceIn(-2032, 2032)
+    val count = (maxOf(kotlin.math.abs(dx), kotlin.math.abs(dy)) + 126) / 127
+    var previousX = 0
+    var previousY = 0
+    for (index in 1..count) {
+        val nextX = dx * index / count
+        val nextY = dy * index / count
+        send(mask, (nextX - previousX).toByte(), (nextY - previousY).toByte(), 0)
+        previousX = nextX
+        previousY = nextY
     }
 }

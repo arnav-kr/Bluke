@@ -13,11 +13,11 @@ import androidx.compose.ui.platform.LocalContext
 import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamicColorScheme
 
-internal const val DefaultPaletteStyle = "Content"
+internal const val DefaultPaletteStyle = "Tonal Spot"
 
 internal fun palette(seed: Color, style: String, dark: Boolean, black: Boolean): androidx.compose.material3.ColorScheme {
     val name = style.replace(" ", "")
-    val variant = PaletteStyle.entries.firstOrNull { it.name == name } ?: PaletteStyle.Content
+    val variant = PaletteStyle.entries.firstOrNull { it.name == name } ?: PaletteStyle.TonalSpot
     val scheme = dynamicColorScheme(seedColor = seed, isDark = dark, style = variant)
     return if (dark && black) scheme.copy(surface = Color.Black, background = Color.Black) else scheme
 }

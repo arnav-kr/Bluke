@@ -1,5 +1,7 @@
 # Verifying Bluke
 
+Track release readiness, device runs and outstanding GitHub decisions in the [release tracker](Release.md).
+
 Use JDK 17 and the checked-in Gradle wrapper. Install Android platform 37.1, platform tools and the build tools requested by Gradle. The compile SDK, target API 37 and minimum API 28 are independent settings. Check the SDK with `android sdk list` or `sdkmanager --list_installed`. Keep Android Studio and the terminal on the same JDK. Run these commands one at a time from the repository root. Concurrent Gradle invocations can replace each other’s class files and test reports.
 
 ```sh

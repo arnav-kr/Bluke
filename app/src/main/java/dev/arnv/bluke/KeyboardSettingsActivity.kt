@@ -5,6 +5,8 @@ package dev.arnv.bluke
 import dev.arnv.bluke.ui.MenuChevron
 import dev.arnv.bluke.ui.touchpadSpeedSteps
 import dev.arnv.bluke.ui.TrackpadButtonMode
+import dev.arnv.bluke.ui.ScrollEdges
+import dev.arnv.bluke.ui.EdgeStyle
 import dev.arnv.bluke.ui.clickLayout
 
 import androidx.compose.ui.res.stringResource
@@ -15,13 +17,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Keyboard
@@ -41,6 +43,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -53,6 +56,7 @@ import androidx.core.content.edit
 import dev.arnv.bluke.ui.HOST_LAYOUT_PREFERENCE
 import dev.arnv.bluke.ui.HostLayouts
 import dev.arnv.bluke.ui.ImeKeyBar
+import dev.arnv.bluke.ui.PadSlots
 import dev.arnv.bluke.ui.ShortcutScreen
 import dev.arnv.bluke.ui.KEYBOARD_CHARACTER_LAYOUT_PREFERENCE
 import dev.arnv.bluke.ui.KeyboardCharacterLayout
@@ -71,9 +75,11 @@ class KeyboardSettingsActivity : BlukeActivity() {
         setContent {
             val uiResources = androidx.compose.ui.platform.LocalResources.current
             MyApplicationTheme {
+                var menus by remember { mutableStateOf(preferences.getBoolean(dev.arnv.bluke.ui.TOOLBAR_MENU, false)) }
+                var touchpadKey by remember { mutableStateOf(preferences.getBoolean(dev.arnv.bluke.ui.TOUCHPAD_KEY, false)) }
                 var keySensitivity by remember { mutableFloatStateOf(preferences.getFloat("key_sensitivity", 6f)) }
                 var modifiers by remember { androidx.compose.runtime.mutableIntStateOf(dev.arnv.bluke.ui.ModifierMode.read(preferences).ordinal) }
-                var shortcut by remember { androidx.compose.runtime.mutableIntStateOf(preferences.getInt("space_mode", 0)) }
+                var shortcut by remember { androidx.compose.runtime.mutableIntStateOf(preferences.getInt("space_mode", 1)) }
                 val modifierChoices = listOf(R.string.mod_hold, R.string.mod_once, R.string.mod_lock).map { uiResources.getString(it) }
                 val spaceChoices = listOf(R.string.space_local, R.string.space_remote).map { uiResources.getString(it) }
                 var lockSyncMode by remember { mutableStateOf(preferences.getString("lock_sync_mode", "host") ?: "host") }
@@ -107,6 +113,20 @@ class KeyboardSettingsActivity : BlukeActivity() {
                 val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
                 val pageScroll = rememberScrollState()
                 dev.arnv.bluke.ui.SettingsPages(dialog, null) { page ->
+                    if (page == KeyboardDialog.PAD_KEYS) {
+                        fun exitSides() {
+                            if (intent.getStringExtra("keyboard_page") == KeyboardDialog.PAD_KEYS.name) finish()
+                            else dialog = KeyboardDialog.TOUCHPAD
+                        }
+                        ShortcutScreen(remember { PadSlots.load(preferences) }, ::exitSides, padLayout = preferences.clickLayout()) { rows ->
+                            preferences.edit {
+                                putString(PadSlots.preference, ImeKeyBar.serialize(rows))
+                                putBoolean(PadSlots.visibility, rows.any { column -> column.any { it != dev.arnv.bluke.ui.ImeKeyBar.GAP } })
+                            }
+                            exitSides()
+                        }
+                        return@SettingsPages
+                    }
                     if (page == KeyboardDialog.EXTRA_KEYS) {
                         ShortcutScreen(keyBarRows, ::closeEditor) { rows ->
                             ImeKeyBar.save(preferences, rows)
@@ -196,6 +216,18 @@ class KeyboardSettingsActivity : BlukeActivity() {
                                 SettingsCardGroup(
                                     title = uiResources.getString(R.string.ui_customization),
                                     items = listOf(
+                                        compactChoice(stringResource(R.string.toolbar_action),
+                                            listOf(stringResource(R.string.toolbar_tap), stringResource(R.string.toolbar_pick)),
+                                            if (menus) 1 else 0, { index ->
+                                                menus = index == 1
+                                                preferences.edit { putBoolean(dev.arnv.bluke.ui.TOOLBAR_MENU, menus) }
+                                            }),
+                                        SettingsItemData(title = stringResource(R.string.keyboard_pad_key),
+                                            subtitle = stringResource(R.string.keyboard_pad_key_detail),
+                                            checked = touchpadKey, onCheckedChange = { value ->
+                                                touchpadKey = value
+                                                preferences.edit { putBoolean(dev.arnv.bluke.ui.TOUCHPAD_KEY, value) }
+                                            }),
                                         SettingsItemData(
                                             title = uiResources.getString(R.string.ui_layouts),
                                             subtitle = uiResources.getString(R.string.ui_choose_a_layout_and_toolbar_cycle_choices),
@@ -246,16 +278,22 @@ class KeyboardSettingsActivity : BlukeActivity() {
                         KeyboardDialog.TYPING_LAYOUT -> ChoiceScreen(
                             title = uiResources.getString(R.string.ui_typing_layout),
                             explanation = uiResources.getString(R.string.ui_select_the_matching_input_source_on_the_host_so_punctuation_and_symbols_),
-                            choices = KeyboardCharacterLayout.entries.map { it.displayName },
+                            choices = KeyboardCharacterLayout.entries.map {
+                                it.displayName + " · " + uiResources.getString(R.string.ui_host_input_source_s, it.hostLayoutName)
+                            },
                             selectedIndex = KeyboardCharacterLayout.entries.indexOf(characterLayout),
                             onSelect = { index ->
+                                val previous = characterLayout
                                 characterLayout = KeyboardCharacterLayout.entries[index]
-                                preferences.edit { putString(KEYBOARD_CHARACTER_LAYOUT_PREFERENCE, characterLayout.preferenceValue) }
-                                closeEditor()
+                                preferences.edit {
+                                    if (previous != characterLayout) putString(dev.arnv.bluke.ui.PREVIOUS_LAYOUT, previous.preferenceValue)
+                                    putString(KEYBOARD_CHARACTER_LAYOUT_PREFERENCE, characterLayout.preferenceValue)
+                                }
                             },
                             onDismiss = ::closeEditor,
                         )
                         KeyboardDialog.MODIFIERS -> ChoiceScreen(
+                            prompt = { dev.arnv.bluke.ui.KeyboardChord("Ctrl", "Alt", "mod_shift", "super") },
                             title = uiResources.getString(R.string.mod_keys),
                             explanation = uiResources.getString(R.string.mod_hint),
                             choices = modifierChoices,
@@ -263,29 +301,28 @@ class KeyboardSettingsActivity : BlukeActivity() {
                             onSelect = { index ->
                                 modifiers = index
                                 preferences.edit { putInt("modifier_mode", index) }
-                                closeEditor()
                             },
                             onDismiss = ::closeEditor,
                         )
                         KeyboardDialog.SPACE -> ChoiceScreen(
+                            prompt = { dev.arnv.bluke.ui.KeyboardChord("mod_shift", "space") },
                             title = uiResources.getString(R.string.space_shortcut),
                             explanation = uiResources.getString(R.string.space_hint),
                             choices = spaceChoices,
                             selectedIndex = shortcut,
                             onSelect = { index ->
                                 chooseShortcut(index)
-                                closeEditor()
                             },
                             onDismiss = ::closeEditor,
                         )
                         KeyboardDialog.CAPS_LOCK -> ChoiceScreen(
+                            prompt = { dev.arnv.bluke.ui.KeyboardChord(stringResource(R.string.ui_caps_lock)) },
                             title = uiResources.getString(R.string.ui_caps_lock),
                             explanation = uiResources.getString(R.string.ui_choose_where_lock_key_state_is_controlled),
                             choices = lockChoices,
                             selectedIndex = if (lockSyncMode == "host") 0 else 1,
                             onSelect = { index ->
                                 chooseLock(index)
-                                closeEditor()
                             },
                             onDismiss = ::closeEditor,
                         )
@@ -297,7 +334,6 @@ class KeyboardSettingsActivity : BlukeActivity() {
                             onSelect = { index ->
                                 hostLayout = HostLayouts.ALL[index]
                                 preferences.edit { putString(HOST_LAYOUT_PREFERENCE, hostLayout.id) }
-                                closeEditor()
                             },
                             onDismiss = ::closeEditor,
                         )
@@ -309,15 +345,28 @@ class KeyboardSettingsActivity : BlukeActivity() {
                             onSelect = { index ->
                                 unicodeMode = UnicodeEntry.UnicodeEntryMode.entries[index]
                                 preferences.edit { putString(UNICODE_ENTRY_MODE_PREFERENCE, unicodeMode.id) }
-                                closeEditor()
                             },
                             onDismiss = ::closeEditor,
                         )
                         KeyboardDialog.TOUCHPAD -> SettingsPage(stringResource(R.string.pad_settings), ::closeEditor) {
-                            var speed by remember { mutableFloatStateOf(preferences.getFloat("touchpad_sensitivity", 1.5f)) }
+                            var accelerate by remember { mutableStateOf(preferences.getBoolean("touchpad_acceleration", false)) }
+                            var speed by remember { mutableFloatStateOf(preferences.getFloat("touchpad_sensitivity", 1f)) }
                             var scroll by remember { mutableFloatStateOf(preferences.getFloat("touchpad_scroll_sensitivity", 1f)) }
+                            var padMods by remember { mutableStateOf(dev.arnv.bluke.ui.PadModifiers.read(preferences).ordinal) }
+                            var showTaps by remember { mutableStateOf(preferences.getBoolean("pad_highlight", true)) }
                             var mode by remember { mutableStateOf(preferences.clickLayout()) }
                             var haptic by remember { mutableStateOf(preferences.getBoolean("touchpad_vibration_enabled", true)) }
+                            val edges = dev.arnv.bluke.ui.rememberScrollEdges()
+                            val appearance = dev.arnv.bluke.ui.rememberEdgeAppearance()
+                            val pointerManager = (application as BlukeApplication).bluetoothKeyboardManager
+                            val connectedHost by pointerManager.connectedDevice.collectAsStateWithLifecycle()
+                            connectedHost?.takeUnless { pointerManager.pairingHistory.apple }?.let { host ->
+                                val compact by pointerManager.compactMouseState.collectAsStateWithLifecycle()
+                                SettingsCardGroup(title = try { host.name } catch (_: SecurityException) { null }
+                                    ?: stringResource(R.string.ui_host), items = listOf(compactMouseItem(compact) { enabled ->
+                                        pointerManager.setCompactMouse(host.address, enabled)
+                                    }))
+                            }
                             val labels = touchpadSpeedSteps.map { "${it}×" }
                             SettingsCardGroup(items = listOf(
                                 compactChoice(stringResource(R.string.ui_sensitivity), labels,
@@ -325,16 +374,40 @@ class KeyboardSettingsActivity : BlukeActivity() {
                                         speed = touchpadSpeedSteps[index]
                                         preferences.edit { putFloat("touchpad_sensitivity", speed) }
                                     }),
+                                SettingsItemData(stringResource(R.string.pad_acceleration),
+                                    subtitle = stringResource(R.string.pad_acceleration_hint),
+                                    checked = accelerate, onCheckedChange = {
+                                        accelerate = it
+                                        preferences.edit { putBoolean("touchpad_acceleration", it) }
+                                    }),
                                 compactChoice(stringResource(R.string.ui_scroll_speed_title), labels,
                                     touchpadSpeedSteps.indexOf(scroll), { index ->
                                         scroll = touchpadSpeedSteps[index]
                                         preferences.edit { putFloat("touchpad_scroll_sensitivity", scroll) }
                                     }),
+                            ))
+                            EdgeSettings(edges, appearance, { edge ->
+                                preferences.edit { putString(ScrollEdges.KEY, edge.name) }
+                            }) { it.save(preferences) }
+                            SettingsCardGroup(items = listOf(
+                                SettingsItemData(stringResource(R.string.pad_keys), navigation = true,
+                                    onClick = { dialog = KeyboardDialog.PAD_KEYS }),
+                                compactChoice(stringResource(R.string.mod_keys),
+                                    listOf(R.string.pad_hold, R.string.pad_once, R.string.mod_lock).map { stringResource(it) },
+                                    padMods, { index ->
+                                        padMods = index
+                                        preferences.edit { putInt(dev.arnv.bluke.ui.PadModifiers.PREF, index) }
+                                    }),
+                                SettingsItemData(stringResource(R.string.pad_highlight), checked = showTaps,
+                                    onCheckedChange = {
+                                        showTaps = it
+                                        preferences.edit { putBoolean("pad_highlight", it) }
+                                    }),
                                 compactChoice(stringResource(R.string.ui_button_mode),
                                     TrackpadButtonMode.entries.map { stringResource(it.displayName) }, mode.ordinal, { index ->
                                         mode = TrackpadButtonMode.entries[index]
                                         preferences.edit { putInt("touchpad_click_layout", index) }
-                                    }),
+                                    }, mark = { dev.arnv.bluke.ui.ButtonModeMark(TrackpadButtonMode.entries[it]) }),
                                 SettingsItemData(stringResource(R.string.ui_haptics_label), checked = haptic,
                                     onCheckedChange = {
                                         haptic = it
@@ -342,7 +415,7 @@ class KeyboardSettingsActivity : BlukeActivity() {
                                     }),
                             ))
                         }
-                        KeyboardDialog.EXTRA_KEYS, null -> Unit
+                        KeyboardDialog.PAD_KEYS, KeyboardDialog.EXTRA_KEYS, null -> Unit
                     }
                 }
             }
@@ -350,7 +423,7 @@ class KeyboardSettingsActivity : BlukeActivity() {
     }
 }
 
-internal enum class KeyboardDialog { MODIFIERS, SPACE, TYPING_LAYOUT, CAPS_LOCK, HOST_LAYOUT, UNICODE_ENTRY, EXTRA_KEYS, TOUCHPAD }
+internal enum class KeyboardDialog { MODIFIERS, SPACE, TYPING_LAYOUT, CAPS_LOCK, HOST_LAYOUT, UNICODE_ENTRY, EXTRA_KEYS, TOUCHPAD, PAD_KEYS }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -362,8 +435,10 @@ internal fun ChoiceScreen(
     onSelect: (Int) -> Unit,
     onDismiss: () -> Unit,
     leading: (@Composable (Int) -> Unit)? = null,
+    prompt: (@Composable () -> Unit)? = null,
 ) {
     SettingsPage(title, onDismiss) {
+        if (prompt != null) androidx.compose.foundation.layout.Box(Modifier.padding(horizontal = 24.dp)) { prompt() }
         if (explanation.isNotEmpty()) Text(explanation, Modifier.padding(horizontal = 24.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         SettingsCardGroup(items = choices.mapIndexed { index, choice ->
             SettingsItemData(
@@ -409,17 +484,55 @@ internal fun compactChoice(
     selected: Int,
     choose: (Int) -> Unit,
     summary: String = options.getOrElse(selected) { options.first() },
+    mark: (@Composable (Int) -> Unit)? = null,
 ): SettingsItemData {
     var expanded by remember { mutableStateOf(false) }
     return SettingsItemData(
         title = title,
         subtitle = summary,
-        onClick = { expanded = true },
+        icon = mark?.let { draw -> { draw(selected) } },
+        onClick = { expanded = !expanded },
         action = {
             androidx.compose.foundation.layout.Box {
                 MenuChevron(expanded)
-                dev.arnv.bluke.ui.ChoiceMenu(expanded, { expanded = false }, options, selected, choose)
+                dev.arnv.bluke.ui.ChoiceMenu(expanded, { expanded = false }, options, selected,
+                    mark = mark, choose = choose)
             }
         },
     )
+}
+
+
+@Composable
+internal fun compactMouseItem(checked: Boolean, change: (Boolean) -> Unit) =
+    SettingsItemData(stringResource(R.string.mouse_compact),
+        subtitle = stringResource(R.string.mouse_compact_detail), checked = checked, onCheckedChange = change)
+
+@Composable
+internal fun EdgeSettings(edges: ScrollEdges, appearance: dev.arnv.bluke.ui.EdgeAppearance,
+    select: (ScrollEdges) -> Unit, save: (dev.arnv.bluke.ui.EdgeAppearance) -> Unit) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(stringResource(R.string.edge_title), Modifier.padding(horizontal = 16.dp),
+            style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+        if (edges != ScrollEdges.OFF) dev.arnv.bluke.ui.EdgePreview(edges, appearance)
+        SettingsCardGroup(items = listOf(
+            compactChoice(stringResource(R.string.edge_axes),
+                ScrollEdges.entries.map { stringResource(it.label) },
+                edges.ordinal, { index ->
+                    select(ScrollEdges.entries[index])
+                }),
+            *listOfNotNull(
+                if (edges.vertical) compactChoice(stringResource(R.string.edge_vertical),
+                    listOf(stringResource(R.string.ui_left), stringResource(R.string.ui_right)),
+                    if (appearance.right) 1 else 0, { appearance.copy(right = it == 1).let(save) }) else null,
+                if (edges.horizontal) compactChoice(stringResource(R.string.edge_horizontal),
+                    listOf(stringResource(R.string.edge_bottom), stringResource(R.string.edge_top)),
+                    if (appearance.top) 1 else 0, { appearance.copy(top = it == 1).let(save) }) else null,
+                if (edges != ScrollEdges.OFF) compactChoice(stringResource(R.string.edge_style),
+                    EdgeStyle.entries.map { stringResource(it.label) }, appearance.style.ordinal,
+                    { appearance.copy(style = EdgeStyle.entries[it]).let(save) }) else null,
+            ).toTypedArray(),
+        ))
+        if (edges != ScrollEdges.OFF) dev.arnv.bluke.ui.RailLengths(edges, appearance, save)
+    }
 }

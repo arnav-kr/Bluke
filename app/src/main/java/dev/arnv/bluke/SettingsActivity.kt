@@ -1,6 +1,7 @@
 package dev.arnv.bluke
 
 import android.content.Intent
+import androidx.core.content.edit
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -99,6 +100,8 @@ private fun settingsSections(developer: Boolean) = listOf(
             Icons.Outlined.Palette, null),
     ),
     R.string.ui_controls_connection to listOf(
+        SettingLink(R.string.ui_behavior, R.string.ui_bluetooth_discovery_reconnect_and_remote_controls,
+            Icons.Outlined.Bluetooth, BehaviorActivity::class.java),
         SettingLink(R.string.ui_keyboard, R.string.ui_typing_behavior_layouts_themes_and_key_sounds,
             Icons.Outlined.Keyboard, KeyboardSettingsActivity::class.java),
         SettingLink(R.string.ui_touchpad, R.string.touchpad_summary,
@@ -107,8 +110,6 @@ private fun settingsSections(developer: Boolean) = listOf(
             Icons.Outlined.SportsEsports, ControllerSettingsActivity::class.java),
         SettingLink(R.string.ui_input_mode_cycle, R.string.cycle_summary,
             Icons.Outlined.SwapHoriz, QuickCycleActivity::class.java),
-        SettingLink(R.string.ui_behavior, R.string.ui_bluetooth_discovery_reconnect_and_remote_controls,
-            Icons.Outlined.Bluetooth, BehaviorActivity::class.java),
     ),
     R.string.ui_support to buildList {
         add(SettingLink(R.string.ui_help_troubleshooting, R.string.ui_pairing_repair_controller_setup_browser_games_and_limitations,
@@ -133,11 +134,14 @@ private fun searchableChildren(developer: Boolean) = buildList {
     addTo(R.string.ui_look_feel, Icons.Outlined.Palette, null, R.string.ui_palette_style)
     addTo(R.string.ui_behavior, Icons.Outlined.Bluetooth, BehaviorActivity::class.java,
         R.string.ui_reconnect_on_launch, R.string.ui_hide_unnamed_devices, R.string.ui_hide_unlikely_hosts,
-        R.string.ui_show_mac_addresses, R.string.ui_keep_audio_on_this_phone, R.string.ui_volume_buttons_control_host_volume)
+        R.string.ui_show_mac_addresses, R.string.apple_profile, R.string.sustain_latency, R.string.ui_keep_audio_on_this_phone, R.string.ui_volume_buttons_control_host_volume)
     addTo(R.string.ui_keyboard, Icons.Outlined.Keyboard, KeyboardLayoutsActivity::class.java, R.string.ui_keyboard_layouts)
     addTo(R.string.ui_keyboard, Icons.Outlined.Palette, KeyboardThemesActivity::class.java, R.string.ui_keyboard_themes)
     addTo(R.string.ui_keyboard, Icons.Outlined.GraphicEq, SoundPacksActivity::class.java, R.string.ui_key_sound_packs)
-    addTo(R.string.ui_keyboard, Icons.Outlined.TouchApp, KeyboardSettingsActivity::class.java, R.string.ui_key_touch_area)
+    addTo(R.string.ui_keyboard, Icons.Outlined.TouchApp, KeyboardSettingsActivity::class.java, R.string.ui_key_touch_area,
+        R.string.toolbar_action, R.string.keyboard_pad_key)
+    add(SettingLink(R.string.pad_keys, R.string.ui_touchpad, Icons.Outlined.Keyboard,
+        KeyboardSettingsActivity::class.java, page = KeyboardDialog.PAD_KEYS))
     addTo(R.string.ui_about, Icons.Outlined.Description, LicensesActivity::class.java, R.string.ui_licenses)
     if (developer) {
         addTo(R.string.ui_developer_options, Icons.Outlined.Code, DeveloperLogsActivity::class.java, R.string.ui_developer_logs)
@@ -149,7 +153,7 @@ private fun searchableChildren(developer: Boolean) = buildList {
         KeyboardSettingsActivity::class.java, phone = true))
     for (page in KeyboardDialog.entries) {
         val title = when (page) {
-            KeyboardDialog.TOUCHPAD -> continue
+            KeyboardDialog.TOUCHPAD, KeyboardDialog.PAD_KEYS -> continue
             KeyboardDialog.MODIFIERS -> R.string.mod_keys
             KeyboardDialog.CAPS_LOCK -> R.string.ui_caps_lock
             KeyboardDialog.SPACE -> R.string.space_shortcut
@@ -182,6 +186,33 @@ internal fun SettingsHome(developer: Boolean, back: () -> Unit, open: (SettingLi
     val resources = LocalResources.current
     val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales.toLanguageTags()
     val language = LanguagePreferences.get().nativeName
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val prefs = remember(context) { context.getSharedPreferences("app_prefs", 0) }
+    var experiments by remember { mutableStateOf(prefs.experimentsEnabled()) }
+    var confirm by remember { mutableStateOf(false) }
+    fun changeExperiments(on: Boolean) {
+        val app = context.applicationContext as BlukeApplication
+        if (!on && app.wirelessRelay && !confirm) {
+            confirm = true
+            return
+        }
+        prefs.edit { putBoolean(EXPERIMENTS, on) }
+        experiments = on
+        if (!on && app.wirelessRelay) {
+            app.selectRelay(false)
+            context.stopService(Intent(context, BluetoothSessionService::class.java))
+            context.startActivity(Intent(context, MainActivity::class.java).addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+        }
+        confirm = false
+    }
+    if (confirm) AlertDialog(onDismissRequest = { confirm = false },
+        title = { Text(stringResource(R.string.experiments_title)) },
+        text = { Text(stringResource(R.string.experiments_stop)) },
+        confirmButton = { TextButton({ changeExperiments(false) }) { Text(stringResource(R.string.ui_continue)) } },
+        dismissButton = { TextButton({ confirm = false }) { Text(stringResource(R.string.ui_cancel)) } })
+    val labRow = SettingsItemData(stringResource(R.string.experiments_title),
+        stringResource(R.string.experiments_info), checked = experiments, onCheckedChange = ::changeExperiments)
     val sections = remember(developer) { settingsSections(developer) }
     val groups = remember(sections, locale, language, resources, open) {
         sections.map { (section, links) ->
@@ -239,6 +270,7 @@ internal fun SettingsHome(developer: Boolean, back: () -> Unit, open: (SettingLi
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp))
             }
             items(groups, key = { it.first }) { (title, rows) -> SettingsCardGroup(title, rows) }
+            item { SettingsCardGroup(items = listOf(labRow)) }
         }
     }
     ExpandedFullScreenSearchBar(state = search, inputField = input) {
@@ -247,6 +279,10 @@ internal fun SettingsHome(developer: Boolean, back: () -> Unit, open: (SettingLi
                 val title = resources.getString(link.title)
                 val subtitle = resources.getString(link.summary)
                 val aliases = when (link.title) {
+                    R.string.ui_help_troubleshooting -> "pair connect bluetooth missing discoverable " +
+                        listOf(R.string.scan_empty, R.string.make_visible, R.string.ui_connect_a_new_host,
+                            R.string.ui_scan, R.string.visible_steps).joinToString(" ") { resources.getString(it) }
+                    R.string.ui_hide_unlikely_hosts -> "hidden filter missing " + resources.getString(R.string.scan_filtered)
                     R.string.ui_palette_style -> listOf(R.string.ui_tonal_spot, R.string.ui_vibrant,
                         R.string.ui_expressive, R.string.ui_rainbow, R.string.ui_fruit_salad, R.string.ui_fidelity,
                         R.string.ui_content, R.string.ui_neutral, R.string.ui_monochrome).joinToString(" ") { resources.getString(it) }
@@ -256,13 +292,17 @@ internal fun SettingsHome(developer: Boolean, back: () -> Unit, open: (SettingLi
                     R.string.ui_keyboard_themes -> listOf(R.string.ui_edit_keyboard_theme, R.string.ui_hex_color,
                         R.string.ui_key_color, R.string.ui_key_text_color, R.string.ui_keyboard_background,
                         R.string.ui_live_preview).joinToString(" ") { resources.getString(it) }
-                    R.string.ui_touchpad -> "trackpad mouse pointer speed " + listOf(R.string.pad_settings, R.string.ui_scroll_speed_title,
-                        R.string.ui_sensitivity, R.string.ui_button_mode, R.string.ui_clickpad, R.string.ui_haptics_label,
+                    R.string.ui_touchpad -> "trackpad mouse pointer speed " + listOf(R.string.pad_settings, R.string.rail_length, R.string.ui_numpad, R.string.ui_led_pad, R.string.ui_modifier_key_position, R.string.ui_scroll_speed_title,
+                        R.string.ui_sensitivity, R.string.pad_acceleration, R.string.edge_title, R.string.edge_vertical, R.string.edge_horizontal, R.string.ui_button_mode, R.string.ui_clickpad, R.string.ui_haptics_label,
                         R.string.ui_left_mouse_button).joinToString(" ") { resources.getString(it) }
+                    R.string.apple_profile -> "Apple iPhone iPad iOS iPadOS"
+                    R.string.sustain_latency -> "latency input lag delay gaming " + resources.getString(R.string.sustain_hint)
                     R.string.mod_keys -> resources.getString(R.string.mod_hint)
                     R.string.ui_extra_keys -> resources.getString(R.string.keys_edit)
                     R.string.ui_phone_keyboard -> resources.getString(R.string.assist_voice)
                     R.string.ui_controller -> resources.getString(R.string.ui_controller_compatibility) +
+                        " " + resources.getString(R.string.ui_layout) + " " +
+                        dev.arnv.bluke.ui.CONSOLES.joinToString(" ") { it.name } +
                         " " + resources.getString(R.string.controller_bindings) + " " + resources.getString(R.string.help_mixed_gamepad)
                     R.string.theme_mode_title -> "OLED AMOLED " + listOf(R.string.ui_dark_theme,
                         R.string.ui_high_contrast_dark_mode, R.string.ui_system, R.string.theme_auto,
@@ -275,10 +315,10 @@ internal fun SettingsHome(developer: Boolean, back: () -> Unit, open: (SettingLi
             }
         }
         val query = field.text.toString()
-        val matches = remember(entries, query) {
+        val matches = remember(entries, query, labRow) {
             val prefix = query.trim().searchKey()
             val words = prefix.split(Regex("\\s+"))
-            entries.filter { (_, keywords) -> words.all { it in keywords } }
+            (entries + (labRow to "${labRow.title} ${labRow.subtitle} beta lab relay ble".searchKey())).filter { (_, keywords) -> words.all { it in keywords } }
                 .sortedByDescending { (row, _) -> row.title.searchKey().startsWith(prefix) }
                 .map { it.first }
         }
@@ -288,6 +328,9 @@ internal fun SettingsHome(developer: Boolean, back: () -> Unit, open: (SettingLi
             contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (matches.isEmpty()) item {
                 Text(stringResource(R.string.no_settings_found), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                androidx.compose.material3.TextButton(onClick = { field.clearText() }) {
+                    Text(stringResource(R.string.clear_settings_search))
+                }
             }
             items(matches.size, key = { matches[it].title + ":" + it }) { index ->
                 dev.arnv.bluke.ui.SettingsSegment(matches[index], index, matches.size)

@@ -6,6 +6,11 @@ import java.util.Locale
 enum class AppLanguage(val storageValue: String, val nativeName: String? = null) {
     SYSTEM(""),
     ENGLISH("en", "English"),
+    FRENCH("fr", "Français"),
+    ITALIAN("it", "Italiano"),
+    JAPANESE("ja", "日本語"),
+    HINDI("hi", "हिन्दी"),
+    GERMAN("de", "Deutsch"),
     RUSSIAN("ru", "Русский"),
     SPANISH("es", "Español"),
     PORTUGUESE("pt", "Português"),

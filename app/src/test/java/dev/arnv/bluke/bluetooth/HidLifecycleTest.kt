@@ -11,15 +11,17 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HidLifecycleTest {
-    @Test
-    fun recoveryRejectionsDoNotInvalidateProvenSupport() {
-        for (failure in HidFailure.entries) {
-            assertFalse(shouldDiagnoseHidIncompatibility(failure, previouslyRegistered = true, appInForeground = true))
-            assertFalse(shouldDiagnoseHidIncompatibility(failure, previouslyRegistered = false, appInForeground = false))
+    @Test fun temporaryRefusalsRecoverWithoutEnablingInputOrBlockingThePhone() {
+        for (failure in listOf(HidFailure.BINDING_REJECTED, HidFailure.BINDING_TIMEOUT,
+            HidFailure.REGISTRATION_REJECTED, HidFailure.REGISTRATION_TIMEOUT)) {
+            val error = HidLifecycleState.Error(failure)
+            fun phase(state: BluetoothState) = sessionSnapshot(state, error, false, null, null, false, false)
+            val recovery = phase(BluetoothState.ReadyDisconnected)
+            assertEquals(SessionPhase.RECOVER, recovery.phase)
+            assertFalse(recovery.inputEnabled)
+            assertEquals(SessionPhase.BLOCKED, phase(BluetoothState.BluetoothOff).phase)
+            assertEquals(SessionPhase.BLOCKED, phase(BluetoothState.PermissionRequired).phase)
         }
-        assertTrue(shouldDiagnoseHidIncompatibility(HidFailure.REGISTRATION_REJECTED, false, true))
-        assertTrue(shouldDiagnoseHidIncompatibility(HidFailure.BINDING_REJECTED, false, true))
-        assertFalse(shouldDiagnoseHidIncompatibility(HidFailure.REGISTRATION_TIMEOUT, false, true))
     }
 
     @Test
@@ -29,44 +31,10 @@ class HidLifecycleTest {
         assertTrue(isRegistrationCallbackActionable(registered = false, registrationCommandAccepted = false))
     }
 
-    @Test
-    fun terminalIncompatibilityAndActiveChecksBlockOperationalUiStates() {
-        assertTrue(
-            shouldBlockServiceStatePublication(
-                incompatibleVerdictLatched = true,
-                publishingIncompatibleVerdict = false,
-                capabilityCheckRunning = false,
-                currentStateIsCapabilityCheck = false,
-                publishingOperationalState = true,
-            )
-        )
-        assertTrue(
-            shouldBlockServiceStatePublication(
-                incompatibleVerdictLatched = false,
-                publishingIncompatibleVerdict = false,
-                capabilityCheckRunning = true,
-                currentStateIsCapabilityCheck = true,
-                publishingOperationalState = true,
-            )
-        )
-        assertFalse(
-            shouldBlockServiceStatePublication(
-                incompatibleVerdictLatched = true,
-                publishingIncompatibleVerdict = true,
-                capabilityCheckRunning = false,
-                currentStateIsCapabilityCheck = false,
-                publishingOperationalState = false,
-            )
-        )
-    }
-
-    @Test
-    fun onlySynchronousProfileRejectionsIndicateLikelyIncompatibility() {
-        assertEquals(true, HidFailure.BINDING_REJECTED.indicatesLikelyDeviceIncompatibility())
-        assertEquals(true, HidFailure.REGISTRATION_REJECTED.indicatesLikelyDeviceIncompatibility())
-        assertEquals(false, HidFailure.BINDING_TIMEOUT.indicatesLikelyDeviceIncompatibility())
-        assertEquals(false, HidFailure.REGISTRATION_TIMEOUT.indicatesLikelyDeviceIncompatibility())
-        assertEquals(false, HidFailure.CONNECTION_REJECTED.indicatesLikelyDeviceIncompatibility())
+    @Test fun activeCapabilityChecksBlockOnlyPrematureOperationalStates() {
+        assertTrue(shouldBlockServiceStatePublication(true, true, true))
+        assertFalse(shouldBlockServiceStatePublication(true, true, false))
+        assertFalse(shouldBlockServiceStatePublication(false, true, true))
     }
 
     @Test

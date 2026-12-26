@@ -59,80 +59,12 @@ import dev.arnv.bluke.bluetooth.GamepadDpadOutputMode
 import dev.arnv.bluke.bluetooth.GamepadModeSwitchState
 import dev.arnv.bluke.data.LayoutRepository
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 import kotlin.time.Duration.Companion.milliseconds
 
-// ── Console configuration ──
-
-private data class ButtonDef(
-    val label: String,
-    val mappingId: Int,
-    val color: Color = Color(0xFF3A3D42)
-)
-
-private data class ConsoleConfig(
-    val id: String,
-    val name: String,
-    val faceTop: ButtonDef,
-    val faceRight: ButtonDef,
-    val faceBottom: ButtonDef,
-    val faceLeft: ButtonDef,
-    val leftBumper: ButtonDef,
-    val rightBumper: ButtonDef,
-    val leftTrigger: ButtonDef,
-    val rightTrigger: ButtonDef,
-    val selectButton: ButtonDef,
-    val startButton: ButtonDef,
-    val guideButton: ButtonDef,
-    val shareButton: ButtonDef = ButtonDef("SHARE", GAMEPAD_SHARE_BUTTON_INDEX),
-    val leftStickAboveDpad: Boolean = true,
-    val hasTouchpad: Boolean = false,
-    val touchpadMappingId: Int = -1
-)
-
 private const val GAMEPAD_REPORT_INTERVAL_MILLIS = 8L
-
-private val CONSOLES = listOf(
-    ConsoleConfig(
-        id = "xbox_series",
-        name = "Xbox Series",
-        faceTop = ButtonDef("Y", 3, Color(0xFFFFCA28)),
-        faceRight = ButtonDef("B", 1, Color(0xFFEF5350)),
-        faceBottom = ButtonDef("A", 0, Color(0xFF66BB6A)),
-        faceLeft = ButtonDef("X", 2, Color(0xFF42A5F5)),
-        leftBumper = ButtonDef("LB", 4),
-        rightBumper = ButtonDef("RB", 5),
-        leftTrigger = ButtonDef("LT", 6),
-        rightTrigger = ButtonDef("RT", 7),
-        selectButton = ButtonDef("VIEW", 8),
-        startButton = ButtonDef("MENU", 9),
-        guideButton = ButtonDef("XBOX", GAMEPAD_GUIDE_BUTTON_INDEX, Color(0xFF2E7D32)),
-        shareButton = ButtonDef("SHARE", GAMEPAD_SHARE_BUTTON_INDEX),
-        leftStickAboveDpad = true
-    ),
-    ConsoleConfig(
-        id = "playstation_5",
-        name = "PlayStation 5",
-        faceTop = ButtonDef("△", 3, Color(0xFF4DB6AC)),
-        faceRight = ButtonDef("◯", 1, Color(0xFFEF5350)),
-        faceBottom = ButtonDef("✕", 0, Color(0xFF9FA8FF)),
-        faceLeft = ButtonDef("☐", 2, Color(0xFFEC407A)),
-        leftBumper = ButtonDef("L1", 4),
-        rightBumper = ButtonDef("R1", 5),
-        leftTrigger = ButtonDef("L2", 6),
-        rightTrigger = ButtonDef("R2", 7),
-        selectButton = ButtonDef("CREATE", 8),
-        startButton = ButtonDef("OPTIONS", 9),
-        guideButton = ButtonDef("PS", GAMEPAD_GUIDE_BUTTON_INDEX, Color(0xFF1565C0)),
-        shareButton = ButtonDef("SHARE", GAMEPAD_SHARE_BUTTON_INDEX),
-        leftStickAboveDpad = false,
-        hasTouchpad = true,
-        touchpadMappingId = GAMEPAD_TOUCHPAD_BUTTON_INDEX
-    )
-)
 
 // ── Main View ──
 
@@ -145,7 +77,8 @@ fun GamepadView(
     launchMode: Int,
     onModeChange: (Int) -> Unit,
     sharedPrefs: SharedPreferences,
-    @Suppress("UNUSED_PARAMETER") caseBrush: Brush
+    @Suppress("UNUSED_PARAMETER") caseBrush: Brush,
+    reportSaveFailure: (String) -> Unit = rememberReadNotice(R.string.ui_layout),
 ) {
     val uiResources = androidx.compose.ui.platform.LocalResources.current
     val context = LocalContext.current
@@ -153,8 +86,10 @@ fun GamepadView(
     val layoutRepository = remember(context) { LayoutRepository(context) }
     val pendingLayoutValues = remember { mutableMapOf<String, Float>() }
 
-    var selectedIndex by rememberSaveable { mutableIntStateOf(0) }
-    val config = CONSOLES[selectedIndex]
+    // The saved layout ID also changes from Controller settings while this screen is paused.
+    var layouts by remember(sharedPrefs) { mutableStateOf(sharedPrefs.layoutsForPad()) }
+    var layout by remember(sharedPrefs) { mutableStateOf(sharedPrefs.activePad(layouts)) }
+    val config = layout.base
 
     var isEditMode by rememberSaveable { mutableStateOf(false) }
 
@@ -172,6 +107,11 @@ fun GamepadView(
 
     DisposableEffect(sharedPrefs) {
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { preferences, key ->
+            if (key == null || key == DECKS) layouts = preferences.layoutsForPad()
+            if (key == null || key == DECKS || key == CONSOLE_PREF || key == ACTIVE_DECK) {
+                layout = preferences.activePad(layouts)
+                if (layout.custom != null) isEditMode = false
+            }
             if (key == null || key.startsWith(GamepadBindings.PREFIX)) {
                 bindings = GamepadBindings.load(preferences)
             }
@@ -202,9 +142,7 @@ fun GamepadView(
                 try {
                     change()
                 } catch (_: java.io.IOException) {
-                    android.widget.Toast.makeText(context,
-                        uiResources.getString(R.string.ui_failed_to_save_s, uiResources.getString(R.string.ui_layout)),
-                        android.widget.Toast.LENGTH_LONG).show()
+                    reportSaveFailure(uiResources.getString(R.string.ui_failed_to_save_s, uiResources.getString(R.string.ui_layout)))
                 }
             }
         }
@@ -216,7 +154,7 @@ fun GamepadView(
         Unit
     }
 
-    // Positions & Scales loaded dynamically per console layout (Xbox Series / PlayStation 5)
+    // Each layout owns its geometry. Logical button bindings are shared.
     var dpadOffsetX by remember(config.id) { mutableFloatStateOf(sharedPrefs.getFloat("${config.id}_dpad_x", if (config.id == "playstation_5") -24f else 32f)) }
     var dpadOffsetY by remember(config.id) { mutableFloatStateOf(sharedPrefs.getFloat("${config.id}_dpad_y", if (config.id == "playstation_5") 0f else 20f)) }
     var dpadScale by remember(config.id) { mutableFloatStateOf(sharedPrefs.getFloat("${config.id}_dpad_scale", 1f)) }
@@ -488,16 +426,16 @@ fun GamepadView(
     val stickPulses = remember { StickPulses() }
     var buttonMask by remember { mutableIntStateOf(0) }
     var dpadMask by remember { mutableIntStateOf(0) }
-    var isGamepadDirty by remember { mutableStateOf(false) }
+    val pacer = remember(btManager, scope) { StickPacer(scope, android.os.SystemClock::uptimeMillis) }
     
     var leftStickX by remember { mutableFloatStateOf(0f) }
     var leftStickY by remember { mutableFloatStateOf(0f) }
     var rightStickX by remember { mutableFloatStateOf(0f) }
     var rightStickY by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(modeSwitchBusy, config.id, isEditMode, dpadOutputMode, connectedDevNow, bindings) {
+    LaunchedEffect(modeSwitchBusy, layout, isEditMode, dpadOutputMode, connectedDevNow, bindings) {
         stickPulses.clear()
         if (modeSwitchBusy || buttonMask != 0 || dpadMask != 0 ||
-            leftStickX != 0f || leftStickY != 0f || rightStickX != 0f || rightStickY != 0f || isGamepadDirty) {
+            leftStickX != 0f || leftStickY != 0f || rightStickX != 0f || rightStickY != 0f || pacer.pending) {
             btManager.sendGamepadReport(0, 0, 0f, 0f, 0f, 0f)
             buttonMask = 0
             dpadMask = 0
@@ -505,41 +443,16 @@ fun GamepadView(
             leftStickY = 0f
             rightStickX = 0f
             rightStickY = 0f
-            isGamepadDirty = false
+            pacer.cancel()
         }
     }
 
+    val sendLatest by rememberUpdatedState {
+        btManager.sendGamepadReport(bindings.report(buttonMask), dpadMask,
+            leftStickX, leftStickY, rightStickX, rightStickY)
+    }
     val transmitGamepadState = { force: Boolean ->
-        if (force) {
-            btManager.sendGamepadReport(
-                bindings.report(buttonMask),
-                dpadMask,
-                leftStickX,
-                leftStickY,
-                rightStickX,
-                rightStickY
-            )
-            isGamepadDirty = false
-        } else {
-            isGamepadDirty = true
-        }
-    }
-
-    LaunchedEffect(btManager) {
-        while (isActive) {
-            delay(GAMEPAD_REPORT_INTERVAL_MILLIS.milliseconds)
-            if (isGamepadDirty) {
-                btManager.sendGamepadReport(
-                    bindings.report(buttonMask),
-                    dpadMask,
-                    leftStickX,
-                    leftStickY,
-                    rightStickX,
-                    rightStickY
-                )
-                isGamepadDirty = false
-            }
-        }
+        pacer.submit(force) { sendLatest() }
     }
 
     val inputLifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
@@ -553,7 +466,7 @@ fun GamepadView(
                 leftStickY = 0f
                 rightStickX = 0f
                 rightStickY = 0f
-                isGamepadDirty = false
+                pacer.cancel()
                 btManager.sendGamepadReport(0, 0, 0f, 0f, 0f, 0f)
             }
         }
@@ -562,8 +475,7 @@ fun GamepadView(
             stickPulses.clear()
             commitLayoutPrefs()
             inputLifecycleOwner.lifecycle.removeObserver(observer)
-            // Do not leave the host with a sampled stick/button state after this UI and its
-            // 8 ms ticker are disposed. Release reports are safety-critical and bypass sampling.
+            pacer.cancel()
             btManager.sendGamepadReport(0, 0, 0f, 0f, 0f, 0f)
         }
     }
@@ -622,37 +534,31 @@ fun GamepadView(
                     }
 
                     // Mode cycle
-                    ControlHint(uiResources.getString(R.string.ui_next_input_mode), hoverOnly = true) {
-                        Row(
-                            modifier = Modifier
-                                .toolbarSurface()
-                                .combinedClickable(
-                                    onClickLabel = uiResources.getString(R.string.ui_next_input_mode),
-                                    onLongClickLabel = uiResources.getString(R.string.ui_configure_input_mode_cycle),
-                                    onClick = {
-                                        val enabledModes = sharedPrefs.enabledInputModes().map(InputMode::id)
-                                        val idx = enabledModes.indexOf(launchMode)
-                                        onModeChange(enabledModes[(idx + 1) % enabledModes.size])
-                                        triggerVibration(25)
-                                    },
-                                    onLongClick = {
-                                        context.startActivity(Intent(context, QuickCycleActivity::class.java))
-                                    },
-                                )
-                                .padding(horizontal = ToolbarPillInset)
-                                .testTag("gamepad_mode_cycle_btn"),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Icon(Icons.Default.SportsEsports, uiResources.getString(R.string.ui_switch_mode), tint = Color.White, modifier = Modifier.size(ToolbarIconSize))
-                            Text(stringResource(R.string.ui_gamepad_mode), color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    ModeChoice(launchMode, onModeChange) { tap ->
+                        ControlHint(uiResources.getString(R.string.ui_next_input_mode), hoverOnly = true) {
+                            Row(
+                                modifier = Modifier
+                                    .toolbarSurface()
+                                    .combinedClickable(
+                                        onClickLabel = uiResources.getString(R.string.ui_next_input_mode),
+                                        onLongClickLabel = uiResources.getString(R.string.ui_configure_input_mode_cycle),
+                                        onClick = tap,
+                                        onLongClick = {
+                                            context.startActivity(Intent(context, QuickCycleActivity::class.java))
+                                        },
+                                    )
+                                    .padding(horizontal = ToolbarPillInset)
+                                    .testTag("gamepad_mode_cycle_btn"),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(Icons.Default.SportsEsports, uiResources.getString(R.string.ui_switch_mode), tint = Color.White, modifier = Modifier.size(ToolbarIconSize))
+                                Text(stringResource(R.string.ui_gamepad), color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
 
-                    // Connection status
-                    Box(Modifier.size(6.dp).clip(CircleShape).background(if (isConnected) Color(0xFF39FF14) else Color(0xFFFF9800)))
-                    Text(deviceName, modifier = Modifier.widthIn(max = 128.dp), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.SansSerif)
-                    ReconnectHostButton(btManager, iconOnly = true)
+                    HostControl(btManager, isConnected, deviceName, onClose)
                 }
 
                 Row(
@@ -661,43 +567,51 @@ fun GamepadView(
                 ) {
                     // Output profile selector. All profiles share one descriptor, so
                     // Native, Android and Web switch live without HID re-registration.
-                    ControlHint(uiResources.getString(R.string.ui_switch_controller_compatibility), hoverOnly = true) {
-                        Row(
-                            modifier = Modifier
-                                .toolbarSurface()
-                                .combinedClickable(
-                                    enabled = !modeSwitchBusy,
-                                    onClickLabel = uiResources.getString(R.string.ui_switch_controller_compatibility),
-                                    onLongClickLabel = uiResources.getString(R.string.ui_configure_controller_compatibility),
-                                    onClick = {
-                                        val newMode = dpadOutputMode.next()
-                                        if (btManager.changeGamepadMode(newMode)) triggerVibration(15)
+                    ToolbarChoice({
+                        if (!modeSwitchBusy && btManager.changeGamepadMode(dpadOutputMode.next())) triggerVibration(15)
+                    }, { close ->
+                        GamepadDpadOutputMode.entries.forEach { mode ->
+                            ToolbarOption(stringResource(mode.labelResource), mode == dpadOutputMode) {
+                                close()
+                                if (!modeSwitchBusy && mode != dpadOutputMode && btManager.changeGamepadMode(mode)) triggerVibration(15)
+                            }
+                        }
+                    }) { tap ->
+                        ControlHint(uiResources.getString(R.string.ui_switch_controller_compatibility), hoverOnly = true) {
+                            Row(
+                                modifier = Modifier
+                                    .toolbarSurface()
+                                    .combinedClickable(
+                                        enabled = !modeSwitchBusy,
+                                        onClickLabel = uiResources.getString(R.string.ui_switch_controller_compatibility),
+                                        onLongClickLabel = uiResources.getString(R.string.ui_configure_controller_compatibility),
+                                        onClick = tap,
+                                        onLongClick = {
+                                            context.startActivity(Intent(context, ControllerSettingsActivity::class.java))
+                                        },
+                                    )
+                                    .padding(horizontal = ToolbarPillInset)
+                                    .testTag("dpad_output_mode_toggle"),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = when (dpadOutputMode) {
+                                        GamepadDpadOutputMode.WEB_BUTTONS -> Icons.Default.Language
+                                        GamepadDpadOutputMode.ANDROID -> Icons.Default.Android
+                                        GamepadDpadOutputMode.NATIVE_HAT -> Icons.Default.Gamepad
                                     },
-                                    onLongClick = {
-                                        context.startActivity(Intent(context, ControllerSettingsActivity::class.java))
-                                    },
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(ToolbarIconSize)
                                 )
-                                .padding(horizontal = ToolbarPillInset)
-                                .testTag("dpad_output_mode_toggle"),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Icon(
-                                imageVector = when (dpadOutputMode) {
-                                    GamepadDpadOutputMode.WEB_BUTTONS -> Icons.Default.Language
-                                    GamepadDpadOutputMode.ANDROID -> Icons.Default.Android
-                                    GamepadDpadOutputMode.NATIVE_HAT -> Icons.Default.Gamepad
-                                },
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(ToolbarIconSize)
-                            )
-                            Text(
-                                text = uiResources.getString(dpadOutputMode.labelResource),
-                                color = Color.White,
-                                style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold
-                            )
+                                Text(
+                                    text = uiResources.getString(dpadOutputMode.labelResource),
+                                    color = Color.White,
+                                    style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                         }
                     }
 
@@ -719,53 +633,62 @@ fun GamepadView(
                         }
                     }
 
-                    // Edit Layout toggle
-                    ControlHint(uiResources.getString(if (isEditMode) R.string.ui_done else R.string.ui_edit_layout)) {
-                        Row(
-                            modifier = Modifier
-                                .toolbarSurface()
-                                .clickable {
-                                    commitLayoutPrefs()
-                                    isEditMode = !isEditMode
-                                    triggerVibration(30)
-                                }
-                                .padding(horizontal = ToolbarPillInset)
-                                .testTag("edit_layout_toggle_btn"),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Icon(
-                                imageVector = if (isEditMode) Icons.Default.Check else Icons.Default.Edit,
-                                contentDescription = uiResources.getString(R.string.ui_edit_layout),
-                                tint = Color.White,
-                                modifier = Modifier.size(ToolbarIconSize)
-                            )
-                            Text(
-                                text = if (isEditMode) uiResources.getString(R.string.ui_done) else uiResources.getString(R.string.ui_edit_layout),
-                                color = Color.White,
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.Bold
-                            )
+                    if (layout.custom == null) {
+                        // Built-in layouts use the original inline editor.
+                        ControlHint(uiResources.getString(if (isEditMode) R.string.ui_done else R.string.ui_edit_layout)) {
+                            Row(
+                                modifier = Modifier
+                                    .toolbarSurface()
+                                    .clickable {
+                                        commitLayoutPrefs()
+                                        isEditMode = !isEditMode
+                                        triggerVibration(30)
+                                    }
+                                    .padding(horizontal = ToolbarPillInset)
+                                    .testTag("edit_layout_toggle_btn"),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (isEditMode) Icons.Default.Check else Icons.Default.Edit,
+                                    contentDescription = uiResources.getString(R.string.ui_edit_layout),
+                                    tint = Color.White,
+                                    modifier = Modifier.size(ToolbarIconSize)
+                                )
+                                Text(
+                                    text = if (isEditMode) uiResources.getString(R.string.ui_done) else uiResources.getString(R.string.ui_edit_layout),
+                                    color = Color.White,
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                         }
                     }
 
-                    // Console layout selector
-                    ControlHint(uiResources.getString(R.string.ui_consoles)) {
-                        Row(
-                            modifier = Modifier
-                                .toolbarSurface()
-                                .clickable {
-                                    commitLayoutPrefs()
-                                    selectedIndex = (selectedIndex + 1) % CONSOLES.size
-                                    triggerVibration(15)
+                    fun chooseLayout(next: PadLayout) {
+                        if (layout == next) return
+                        commitLayoutPrefs()
+                        next.select(sharedPrefs)
+                        triggerVibration(15)
+                    }
+                    ToolbarChoice(cycle = { chooseLayout(layouts[(layouts.indexOf(layout) + 1) % layouts.size]) },
+                        choices = { close ->
+                            layouts.forEach { option ->
+                                ToolbarOption(option.name, layout == option, mark = { PadBadge(option.base.faceBottom) }) {
+                                    close()
+                                    chooseLayout(option)
                                 }
-                                .padding(horizontal = ToolbarPillInset)
-                                .testTag("console_selector_pill"),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(Icons.Default.SportsEsports, uiResources.getString(R.string.ui_consoles), tint = Color.White, modifier = Modifier.size(ToolbarIconSize))
-                            Spacer(Modifier.width(4.dp))
-                            Text(config.name, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }) { tap ->
+                        ControlHint(uiResources.getString(R.string.ui_consoles)) {
+                            Row(Modifier.toolbarSurface().clickable(onClick = tap)
+                                .padding(horizontal = ToolbarPillInset).testTag("console_selector_pill"),
+                                verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.SportsEsports, uiResources.getString(R.string.ui_consoles), tint = Color.White, modifier = Modifier.size(ToolbarIconSize))
+                                Spacer(Modifier.width(4.dp))
+                                Text(layout.name, Modifier.widthIn(max = 110.dp), color = Color.White, fontSize = 9.sp,
+                                    fontWeight = FontWeight.Bold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            }
                         }
                     }
 
@@ -786,11 +709,24 @@ fun GamepadView(
                             VibrationIcon(isVibrationEnabled, Modifier.size(ToolbarIconSize))
                         }
                     }
+                    ModeSettings(ControllerSettingsActivity::class.java)
                 }
             }
 
-            // ── Main Controls Body ──
-            Box(
+            // Recreate gesture owners on profile changes, even for two decks with the same base.
+            val custom = layout.custom
+            if (custom != null) key(custom) {
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    LiveDeck(custom, buttonMask, pressButton, releaseButton, move = { left, x, y ->
+                        if (left) { leftStickX = x; leftStickY = y } else { rightStickX = x; rightStickY = y }
+                        transmitGamepadState(x == 0f && y == 0f)
+                    }, hat = { mask ->
+                        dpadMask = mask
+                        transmitGamepadState(true)
+                        if (mask != 0) triggerVibration(15)
+                    }, tapStick = ::tapStick)
+                }
+            } else Box(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
@@ -824,7 +760,7 @@ fun GamepadView(
                                 label = "L",
                                 isClicked = { (buttonMask and (1 shl 10)) != 0 },
                                 isHeld = { (buttonMask and (1 shl 10)) != 0 && !stickPulses.active(10) },
-                                onMove = { x, y -> leftStickX = x; leftStickY = y; transmitGamepadState(false) },
+                                onMove = { x, y -> leftStickX = x; leftStickY = y; transmitGamepadState(x == 0f && y == 0f) },
                                 onStickClick = { tapStick(10) },
                                 onToggleHold = { hold -> holdStick(10, hold) }
                             )
@@ -1013,7 +949,7 @@ fun GamepadView(
                                 label = "R",
                                 isClicked = { (buttonMask and (1 shl 11)) != 0 },
                                 isHeld = { (buttonMask and (1 shl 11)) != 0 && !stickPulses.active(11) },
-                                onMove = { x, y -> rightStickX = x; rightStickY = y; transmitGamepadState(false) },
+                                onMove = { x, y -> rightStickX = x; rightStickY = y; transmitGamepadState(x == 0f && y == 0f) },
                                 onStickClick = { tapStick(11) },
                                 onToggleHold = { hold -> holdStick(11, hold) }
                             )
@@ -1061,7 +997,7 @@ fun GamepadView(
                                 label = "L",
                                 isClicked = { (buttonMask and (1 shl 10)) != 0 },
                                 isHeld = { (buttonMask and (1 shl 10)) != 0 && !stickPulses.active(10) },
-                                onMove = { x, y -> leftStickX = x; leftStickY = y; transmitGamepadState(false) },
+                                onMove = { x, y -> leftStickX = x; leftStickY = y; transmitGamepadState(x == 0f && y == 0f) },
                                 onStickClick = { tapStick(10) },
                                 onToggleHold = { hold -> holdStick(10, hold) }
                             )
@@ -1231,7 +1167,7 @@ fun GamepadView(
                                 label = "R",
                                 isClicked = { (buttonMask and (1 shl 11)) != 0 },
                                 isHeld = { (buttonMask and (1 shl 11)) != 0 && !stickPulses.active(11) },
-                                onMove = { x, y -> rightStickX = x; rightStickY = y; transmitGamepadState(false) },
+                                onMove = { x, y -> rightStickX = x; rightStickY = y; transmitGamepadState(x == 0f && y == 0f) },
                                 onStickClick = { tapStick(11) },
                                 onToggleHold = { hold -> holdStick(11, hold) }
                             )
@@ -1486,7 +1422,6 @@ private fun Color.gpLighter(factor: Float = 0.25f): Color {
 @Composable
 private fun GamepadFaceButton(
     button: ButtonDef,
-    isXboxStyle: Boolean,
     modifier: Modifier = Modifier,
     externalIsPressed: Boolean = false
 ) {
@@ -1588,61 +1523,14 @@ private fun GamepadFaceButton(
                     .offset { androidx.compose.ui.unit.IntOffset(0, (if (isPressed) 0.dp else (-0.6).dp).roundToPx()) },
                 contentAlignment = Alignment.Center
             ) {
-                if (isXboxStyle) {
-                    Text(
-                        text = button.label,
-                        color = labelColor,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Black,
-                        fontFamily = FontFamily.SansSerif,
-                        textAlign = TextAlign.Center,
-                        style = androidx.compose.ui.text.TextStyle(
-                            platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false)
-                        )
-                    )
-                } else {
-                    Canvas(modifier = Modifier.fillMaxSize().padding(12.dp)) {
-                        val cx = size.width / 2f
-                        val cy = size.height / 2f
-                        val strokeW = 2.8.dp.toPx()
-                        val radius = 6.5.dp.toPx()
-                        
-                        when (button.label) {
-                            "△" -> {
-                                val path = androidx.compose.ui.graphics.Path().apply {
-                                    moveTo(cx, cy - radius)
-                                    lineTo(cx + radius, cy + radius * 0.5f)
-                                    lineTo(cx - radius, cy + radius * 0.5f)
-                                    close()
-                                }
-                                drawPath(path, labelColor, style = Stroke(width = strokeW))
-                            }
-                            "◯" -> {
-                                drawCircle(labelColor, radius = radius, center = Offset(cx, cy), style = Stroke(width = strokeW))
-                            }
-                            "✕" -> {
-                                drawLine(labelColor, start = Offset(cx - radius, cy - radius), end = Offset(cx + radius, cy + radius), strokeWidth = strokeW)
-                                drawLine(labelColor, start = Offset(cx + radius, cy - radius), end = Offset(cx - radius, cy + radius), strokeWidth = strokeW)
-                            }
-                            "☐" -> {
-                                val side = radius * 1.5f
-                                drawRect(
-                                    labelColor,
-                                    topLeft = Offset(cx - side/2f, cy - side/2f),
-                                    size = androidx.compose.ui.geometry.Size(side, side),
-                                    style = Stroke(width = strokeW)
-                                )
-                            }
-                        }
-                    }
-                }
+                PadMark(button, labelColor, large = true)
             }
         }
     }
 }
 
 @Composable
-private fun FaceButtonsDiamond(
+internal fun FaceButtonsDiamond(
     config: ConsoleConfig,
     @Suppress("UNUSED_PARAMETER") isXboxStyle: Boolean,
     onPress: (Int) -> Unit,
@@ -1698,9 +1586,10 @@ private fun FaceButtonsDiamond(
         activePressedButtons.removeAll(toRemove.toSet())
     }
 
+    val faceResources = androidx.compose.ui.platform.LocalResources.current
     fun Modifier.faceAction(button: ButtonDef) = semantics(mergeDescendants = true) {
         role = Role.Button
-        contentDescription = button.label
+        contentDescription = button.name(faceResources)
         selected = button.mappingId in activePressedButtons
         onClick {
             if (button.mappingId in activePressedButtons) false else {
@@ -1751,10 +1640,10 @@ private fun FaceButtonsDiamond(
             },
         contentAlignment = Alignment.Center
     ) {
-        GamepadFaceButton(config.faceTop, isXboxStyle, Modifier.faceAction(config.faceTop).offset(y = -spacing), externalIsPressed = activePressedButtons.contains(config.faceTop.mappingId))
-        GamepadFaceButton(config.faceRight, isXboxStyle, Modifier.faceAction(config.faceRight).offset(x = spacing), externalIsPressed = activePressedButtons.contains(config.faceRight.mappingId))
-        GamepadFaceButton(config.faceBottom, isXboxStyle, Modifier.faceAction(config.faceBottom).offset(y = spacing), externalIsPressed = activePressedButtons.contains(config.faceBottom.mappingId))
-        GamepadFaceButton(config.faceLeft, isXboxStyle, Modifier.faceAction(config.faceLeft).offset(x = -spacing), externalIsPressed = activePressedButtons.contains(config.faceLeft.mappingId))
+        GamepadFaceButton(config.faceTop, Modifier.faceAction(config.faceTop).offset(y = -spacing), externalIsPressed = activePressedButtons.contains(config.faceTop.mappingId))
+        GamepadFaceButton(config.faceRight, Modifier.faceAction(config.faceRight).offset(x = spacing), externalIsPressed = activePressedButtons.contains(config.faceRight.mappingId))
+        GamepadFaceButton(config.faceBottom, Modifier.faceAction(config.faceBottom).offset(y = spacing), externalIsPressed = activePressedButtons.contains(config.faceBottom.mappingId))
+        GamepadFaceButton(config.faceLeft, Modifier.faceAction(config.faceLeft).offset(x = -spacing), externalIsPressed = activePressedButtons.contains(config.faceLeft.mappingId))
     }
 }
 
@@ -1803,7 +1692,7 @@ private fun GamepadCenterButton(
                 }
                 .clip(CircleShape)
                 .gamepadButtonTouch(
-                    name = button.label, held = isPressed,
+                    name = button.name(uiResources), held = isPressed,
                     onPress = { onPress(button.mappingId) },
                     onRelease = { onRelease(button.mappingId) },
                     onPressedStateChange = { isPressed = it }
@@ -1861,50 +1750,7 @@ private fun GamepadCenterButton(
                     .offset { androidx.compose.ui.unit.IntOffset(0, (if (isPressed) 0.dp else (-0.6).dp).roundToPx()) },
                 contentAlignment = Alignment.Center
             ) {
-                if (button.label == "VIEW" || button.label == "CREATE") {
-                    Canvas(modifier = Modifier.size(11.dp)) {
-                        val w = size.width
-                        val h = size.height
-                        val strokeW = 1.5.dp.toPx()
-                        
-                        // Back window
-                        drawRect(
-                            color = Color.White.copy(alpha = 0.75f),
-                            topLeft = Offset(w * 0.25f, 0f),
-                            size = androidx.compose.ui.geometry.Size(w * 0.75f, h * 0.75f),
-                            style = Stroke(strokeW)
-                        )
-                        // Front window
-                        drawRect(
-                            color = Color.White.copy(alpha = 0.75f),
-                            topLeft = Offset(0f, h * 0.25f),
-                            size = androidx.compose.ui.geometry.Size(w * 0.75f, h * 0.75f),
-                            style = Stroke(strokeW)
-                        )
-                    }
-                } else if (button.label == "SHARE") {
-                    Icon(
-                        imageVector = Icons.Default.IosShare,
-                        contentDescription = uiResources.getString(R.string.ui_share),
-                        tint = Color.White.copy(alpha = 0.75f),
-                        modifier = Modifier.size(11.dp)
-                    )
-                } else {
-                    Column(
-                        modifier = Modifier.size(10.dp),
-                        verticalArrangement = Arrangement.SpaceBetween,
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        repeat(3) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(1.6.dp)
-                                    .background(Color.White.copy(alpha = 0.75f))
-                            )
-                        }
-                    }
-                }
+                PadMark(button, Color.White.copy(alpha = .85f))
             }
         }
     }
@@ -2345,7 +2191,7 @@ private fun GamepadStickHoldButton(
 }
 
 @Composable
-private fun GamepadAnalogStick(
+internal fun GamepadAnalogStick(
     label: String,
     isClicked: () -> Boolean,
     modifier: Modifier = Modifier,
@@ -2591,7 +2437,7 @@ private fun GamepadAnalogStick(
 }
 
 @Composable
-private fun GamepadDpad(
+internal fun GamepadDpad(
     @Suppress("UNUSED_PARAMETER") isXboxStyle: Boolean,
     onDpadChange: (Int) -> Unit,
     modifier: Modifier = Modifier
@@ -3027,5 +2873,39 @@ private fun EditableComponentWrapper(
                 )
             }
         }
+    }
+}
+
+
+/** Main-thread only. Sample the latest absolute pose, never delay button edges or centering. */
+internal class StickPacer(
+    private val scope: kotlinx.coroutines.CoroutineScope,
+    private val now: () -> Long,
+) {
+    private var next = 0L
+    private var trailing: kotlinx.coroutines.Job? = null
+    val pending get() = trailing != null
+
+    fun submit(force: Boolean, sendLatest: () -> Unit) {
+        val time = now()
+        if (force || time >= next) {
+            cancel()
+            next = time + GAMEPAD_REPORT_INTERVAL_MILLIS
+            sendLatest()
+        } else if (trailing == null) {
+            trailing = scope.launch {
+                val remaining = next - now()
+                if (remaining > 0) delay(remaining)
+                trailing = null
+                next = now() + GAMEPAD_REPORT_INTERVAL_MILLIS
+                sendLatest()
+            }
+        }
+    }
+
+    fun cancel() {
+        trailing?.cancel()
+        trailing = null
+        next = 0L
     }
 }

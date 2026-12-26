@@ -3,10 +3,14 @@
 All notable user-facing changes and improvements to Bluke are documented in this file.
 For detailed usage instructions, see the [Usage Guide](docs/USAGE.md).
 
-## [Unreleased]
+## [1.2.0] - Release candidate
+
+- Key previews and typing use media volume, including in vibrate and silent modes. Turn off Key sounds to mute typing.
+- Touchpad keypad digits and operators send keypad usages. Try the keyboard Quick Settings tile and Nintendo controller layout.
+- Optional passthrough, alternate Bluetooth connections and custom controller layouts are under Experimental controls. Bluetooth mouse motion can be uneven and some receivers may require setup again.
 
 ### Added
-- **Phone Keyboard Mode:** Type on the host with the phone's own keyboard app. Keys go straight to the host as raw keystrokes, with no text box on the phone that could fall out of step with the host's text or cursor. A screenkey-style line shows the keystrokes as they are sent, and the arrow keys sit together as their own block.
+- **Phone Keyboard Mode:** Type on the host with the phone's own keyboard app. Type live or edit a draft locally before sending. The phone cannot read the remote cursor position. A screenkey-style line shows the keystrokes as they are sent, and the arrow keys sit together as their own block.
 - **Clipboard to Host:** *Paste* in the Phone Keyboard toolbar, or the keyboard app's own paste, types the phone's clipboard on the computer, with progress and *Stop* for long clips.
 - **Configurable Extra Keys:** Arrange rows of keys a phone keyboard lacks (Ctrl, Alt, Shift and Super as tap-to-latch modifiers, Esc, Tab, arrows, F-keys, symbols, host shortcuts) under Settings > Keyboard > Phone Keyboard.
 - **Host Keyboard Layouts & Unicode Entry:** Phone Keyboard and clipboard typing translate characters for the computer's layout (US, UK, German, Hungarian, French, Italian, Spanish, Swedish, Norwegian, Danish), with optional Linux, Windows and macOS Unicode entry for characters a layout cannot type.

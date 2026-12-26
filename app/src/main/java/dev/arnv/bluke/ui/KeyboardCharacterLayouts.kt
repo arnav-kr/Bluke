@@ -12,7 +12,17 @@ enum class KeyboardCharacterLayout(
     GERMAN_QWERTZ("de_qwertz", "QWERTZ", "German"),
     DVORAK("dvorak", "Dvorak", "Dvorak"),
     COLEMAK("colemak", "Colemak", "Colemak"),
-    RUSSIAN_JCUKEN("ru_jcuken", "ЙЦУКЕН", "Russian");
+    RUSSIAN_JCUKEN("ru_jcuken", "ЙЦУКЕН", "Russian"),
+    UK("uk", "UK", "English (UK)"),
+    ITALIAN("it", "Italiano", "Italian"),
+    SPANISH("es", "Español", "Spanish (Spain)"),
+    SWEDISH("se", "SV / FI", "Swedish / Finnish"),
+    NORWEGIAN("no", "Norsk", "Norwegian"),
+    DANISH("dk", "Dansk", "Danish"),
+    HUNGARIAN("hu", "Magyar", "Hungarian"),
+    PORTUGUESE("pt", "PT", "Portuguese (Portugal)"),
+    JAPANESE("jp", "日本語", "Japanese (JIS, Romaji)"),
+    INSCRIPT("hi", "हिन्दी", "Devanagari InScript");
 
     companion object {
         fun fromPreference(value: String?): KeyboardCharacterLayout =
@@ -48,6 +58,25 @@ internal fun List<List<KeyLayoutInfo>>.withCharacterLayout(
 
 private fun KeyboardCharacterLayout.legendOverrides(): Map<Int, KeyLegend> = when (this) {
     KeyboardCharacterLayout.US_QWERTY -> emptyMap()
+    KeyboardCharacterLayout.UK, KeyboardCharacterLayout.ITALIAN, KeyboardCharacterLayout.SPANISH,
+    KeyboardCharacterLayout.SWEDISH, KeyboardCharacterLayout.NORWEGIAN,
+    KeyboardCharacterLayout.DANISH, KeyboardCharacterLayout.HUNGARIAN -> hostLegends(preferenceValue)
+    KeyboardCharacterLayout.PORTUGUESE -> rowLegends(
+        "1 2 3 4 5 6 7 8 9 0 - = [ ] BS ; ' GR , . /",
+        "1 2 3 4 5 6 7 8 9 0 ' « + ´ ~ Ç º \\ , . -",
+        "! \" # $ % & / ( ) = ? » * ` ^ · ª | ; : _",
+    )
+    // Shared keys only. Dedicated conversion keys require a separate JIS geometry.
+    KeyboardCharacterLayout.JAPANESE -> rowLegends(
+        "2 6 7 8 9 0 - = [ ] BS ; ' GR",
+        "2 6 7 8 9 0 - ^ @ [ ] ; : 半角",
+        "\" & ' ( ) · = ~ ` { } + * 全角",
+    )
+    KeyboardCharacterLayout.INSCRIPT -> rowLegends(
+        "1 2 3 4 5 6 7 8 9 0 - = Q W E R T Y U I O P [ ] BS A S D F G H J K L ; ' GR Z X C V B N M , . /",
+        "1 2 3 4 5 6 7 8 9 0 - ृ ौ ै ा ी ू ब ह ग द ज ड ़ ॉ ो े ् ि ु प र क त च ट ॊ ॆ ं म न व ल स , . य",
+        "ऍ ॅ ्र र् ज्ञ त्र क्ष श्र ( ) ः ऋ औ ऐ आ ई ऊ भ ङ घ ध झ ढ ञ ऑ ओ ए अ इ उ फ ऱ ख थ छ ठ ऒ ऎ ँ ण ऩ ऴ ळ श ष । य़",
+    )
     KeyboardCharacterLayout.GERMAN_QWERTZ -> hostLegends("de") + mapOf(
         KeyboardLayouts.KEY_GRAVE to KeyLegend("^", "°"),
         KeyboardLayouts.KEY_EQUAL to KeyLegend("´", "`"),
@@ -173,5 +202,27 @@ private fun hostLegends(id: String): Map<Int, KeyLegend> {
             put(stroke.keyCode, if (alphabetic) KeyLegend(normal.uppercase())
                 else KeyLegend(normal.toString(), shifted?.toString().orEmpty()))
         }
+    }
+}
+
+// US reference positions map to USB usages independently of the displayed script.
+private fun rowLegends(positions: String, normal: String, shifted: String): Map<Int, KeyLegend> {
+    val keys = positions.split(" ")
+    val base = normal.split(" ")
+    val upper = shifted.split(" ")
+    require(keys.size == base.size && base.size == upper.size)
+    val punctuation = listOf("-", "=", "[", "]", "BS", "ISO", ";", "'", "GR", ",", ".", "/")
+    return keys.indices.associate { index ->
+        val position = keys[index]
+        val usage = when (position) {
+            "BS", "GR" -> KeyboardLayouts.KEY_MINUS + punctuation.indexOf(position)
+            else -> when (val c = position.single()) {
+                in 'A'..'Z' -> KeyboardLayouts.KEY_A + (c - 'A')
+                in '1'..'9' -> KeyboardLayouts.KEY_1 + (c - '1')
+                '0' -> KeyboardLayouts.KEY_0
+                else -> KeyboardLayouts.KEY_MINUS + punctuation.indexOf(position).also { require(it >= 0) }
+            }
+        }
+        usage to KeyLegend(base[index], upper[index].removePrefix("·"))
     }
 }

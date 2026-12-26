@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - bluke-deterministic-replay
+      - bluke-customization-lab
     tags:
       - 'v*'
   pull_request:
@@ -31,6 +32,11 @@ jobs:
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb
+
+      - name: Check release inventory and controller mappings
+        run: |
+          node tools/release-check.mjs
+          node --test tools/controller-check.test.cjs
 
       - name: Check website assets and navigation
         run: node website/check.mjs
@@ -161,7 +167,7 @@ jobs:
       contents: write
     name: Build & Publish Release
     runs-on: ubuntu-latest
-    needs: build
+    needs: [build, emulator]
     if: startsWith(github.ref, 'refs/tags/v')
 
     steps:
@@ -196,7 +202,8 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          ./gradlew assembleRelease
+          test "$GITHUB_REF_NAME" = "v${{ steps.get_version.outputs.version }}"
+          ./gradlew -PblukeDirect=true :app:assembleRelease
 
       - name: Rename Release APK
         run: |

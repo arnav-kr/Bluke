@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Bluke Lab · Controller check</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#111318;color:#ebecf5;font:16px/1.48 system-ui,sans-serif}
+main{max-width:680px;margin:auto;padding:clamp(18px,5vw,52px) 18px}
+h1,h2,p{margin:0}h1{font-size:clamp(28px,6vw,40px);font-weight:550;letter-spacing:-.04em}
+h2{font-size:20px;font-weight:560}p{color:#c4c7d4;margin:8px 0 20px}
+b{color:#b7c7ff;font-weight:600}section{background:#20242c;padding:22px;border-radius:26px;margin:10px 0}
+header,footer{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+button{cursor:pointer;min-height:44px;font:inherit;font-weight:550;background:#bdcaff;color:#0d214d;border:0;padding:10px 18px;border-radius:40px}
+button:disabled{opacity:.4;cursor:default}button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+footer button,#close{background:#3d455c;color:#e2e7ff}label{display:grid;grid-template-columns:28px 1fr 64px;align-items:center;gap:6px;min-height:40px}
+progress{width:100%;accent-color:#b4c4ff}output{font-variant-numeric:tabular-nums;text-align:right}
+footer{margin-top:16px}small{display:block;color:#c4c7d4;margin-top:14px;overflow-wrap:anywhere}
+#axes{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:16px}
+#axes span{background:#303645;padding:14px 8px;border-radius:14px;text-align:center}
+#axes output{display:block;text-align:center;font-size:20px}
+</style>
+<main>
+<header><b>Bluke Lab</b><button id="close" disabled>Disconnect</button></header>
+<h1>Controller check</h1>
+<p>Open Gamepad or start controller passthrough on your phone. Choose the paired Bluke device for each check. Some systems list motion separately.</p>
+<section>
+<header><h2>Triggers</h2><button id="pad">Connect gamepad</button></header>
+<small id="padStatus" role="status">Press each trigger slowly and watch its range.</small>
+<label>L2 <progress max="255" value="0"></progress><output>0%</output></label>
+<label>R2 <progress max="255" value="0"></progress><output>0%</output></label>
+<footer><button id="weak" disabled>Light pulse</button><button id="strong" disabled>Strong pulse</button></footer>
+<small id="feedback" role="status">For a 200 ms pulse, enable vibration in Lab before starting.</small>
+</section>
+<section>
+<header><h2>Report timing</h2><button id="measure" disabled>Start check</button></header>
+<small>Keep this page visible and circle a stick continuously for five seconds. Pauses between reports include any time you stop moving.</small>
+<small id="timing" role="status">Connect the gamepad first. This measures arrival gaps, not end-to-end delay.</small>
+</section>
+<section>
+<header><h2>Motion</h2><button id="motion">Connect gyro</button></header>
+<small id="motionStatus" role="status">Enable Gyroscope in Lab, then tilt the controller. Rates are in rad/s.</small>
+<div id="axes"><span>X<output>—</output></span><span>Y<output>—</output></span><span>Z<output>—</output></span></div>
+</section>
+<small id="notice" role="status">Use desktop Chrome or Edge. This page processes controller data locally.</small>
+</main>
+<script>
+const el = id => document.getElementById(id)
+const slots = new Map()
+const bars = document.querySelectorAll('progress')
+const pressure = document.querySelectorAll('label output')
+const axes = document.querySelectorAll('#axes output')
+function padBits(device) {
+  const report = device.collections
+    .filter(c => c.usagePage === 1 && c.usage === 5)
+    .flatMap(c => c.inputReports).find(r => r.reportId === 3)
+  return report?.items.reduce((n,i)=>n+i.reportSize*i.reportCount,0)
+}
+function supports(device, role) {
+  return role === 'pad' ? [112,128].includes(padBits(device)) :
+    device.collections.some(c => c.usagePage === 0xff00 && c.usage === 6 && c.inputReports.some(r => r.reportId === 6))
+}
+function feedbackSupported(device) {
+  return device?.collections.some(c => c.usagePage === 1 && c.usage === 5 &&
+    c.outputReports.some(r => r.reportId === 5 && r.items.reduce((n,i)=>n+i.reportSize*i.reportCount,0) === 24))
+}
+let sample
+function finish(message) {
+  clearTimeout(sample?.timer)
+  sample = undefined
+  el('timing').textContent = message
+  refresh()
+}
+el('measure').onclick = () => {
+  const start = performance.now()
+  sample = {start, count:0, last:start, largest:0, timer:setTimeout(() => {
+    const {count,last,largest} = sample
+    const gap = Math.round(Math.max(largest, start+5000-last))
+    finish(count ? count+' reports in 5 s · Longest gap '+gap+' ms (including start and end).'
+      : 'No reports. Check the connection and try moving the stick again.')
+  },5000)}
+  el('timing').textContent = 'Keep circling the stick…'
+  refresh()
+}
+document.addEventListener('visibilitychange', () => {
+  if(document.hidden && sample) finish('Check interrupted. Keep this tab visible and try again.')
+})
+function received({device,reportId,data}) {
+  if (reportId === 3 && slots.get('pad') === device) {
+    const now = performance.now()
+    if(sample && now < sample.start+5000) {
+      sample.largest = Math.max(sample.largest, now-sample.last)
+      sample.last = now
+      sample.count++
+    }
+  }
+  if (reportId === 3 && data.byteLength === 16 && slots.get('pad') === device) {
+    for(let i=0;i<2;i++) {
+      const v = data.getUint8(14+i)
+      bars[i].value = v
+      pressure[i].textContent = Math.round(v*100/255)+'%'
+    }
+  }
+  if (reportId === 6 && data.byteLength === 12 && slots.get('motion') === device) {
+    for(let i=0;i<3;i++) {
+      const rate = data.getFloat32(4*i,true)
+      axes[i].textContent = Number.isFinite(rate) ? rate.toFixed(2) : '—'
+    }
+  }
+}
+function refresh() {
+  for(const role of ['pad','motion']) el(role).disabled = slots.has(role)
+  el('close').disabled = !slots.size
+  el('measure').disabled = !slots.has('pad') || !!sample
+  el('weak').disabled = el('strong').disabled = !feedbackSupported(slots.get('pad'))
+}
+async function connect(role) {
+  el(role).disabled = true
+  try {
+    const [device] = await navigator.hid.requestDevice({filters:[role === 'pad'
+      ? {usagePage:1,usage:5} : {usagePage:0xff00,usage:6}]})
+    if(!device)return
+    if(!supports(device,role))throw Error('No matching Lab reports. Check the selected device and pairing.')
+    if(!device.opened)await device.open()
+    slots.set(role,device)
+    if(role === 'pad') {
+      el('feedback').textContent = feedbackSupported(device) ? 'Enable vibration in Lab before testing.' : 'This pairing has no rumble output.'
+      el('timing').textContent = 'Ready to check report arrivals.'
+    }
+    device.addEventListener('inputreport',received)
+    el(role+'Status').textContent = 'Connected · '+device.productName
+    if(role === 'pad') {
+      if(padBits(device) === 112) {
+        el('padStatus').textContent = 'Older controller layout detected (14 bytes). Timing works. If you already paired again, report this result with both device models.'
+        pressure.forEach(o => o.textContent='—')
+      } else {
+        el('padStatus').textContent += ' · Trigger pressure supported'
+      }
+    }
+  } catch(error) { el(role+'Status').textContent = error.message }
+  finally { refresh() }
+}
+function disconnect(device) {
+  for(const [role,source] of slots) if(source === device) {
+    slots.delete(role)
+    el(role+'Status').textContent = 'Disconnected'
+    if(role === 'pad') {
+      finish('Connect the gamepad to check report arrivals.')
+      bars.forEach(b => b.value=0)
+      pressure.forEach(o => o.textContent='0%')
+    } else axes.forEach(o => o.textContent='—')
+  }
+  device.removeEventListener('inputreport',received)
+  if(device.opened)device.close().catch(()=>{})
+  refresh()
+}
+async function pulse(weak,strong){
+  const pad=slots.get('pad')
+  if(!feedbackSupported(pad))return
+  try {
+    await pad.sendReport(5,new Uint8Array([weak,strong,20]))
+    el('feedback').textContent='Pulse sent. Check whether the controller vibrated.'
+  } catch(error) {el('feedback').textContent=error.message}
+}
+if(navigator.hid){
+  for(const role of ['pad','motion']) el(role).onclick=()=>connect(role)
+  el('weak').onclick=()=>pulse(100,0)
+  el('strong').onclick=()=>pulse(0,210)
+  el('close').onclick=()=>new Set(slots.values()).forEach(disconnect)
+  navigator.hid.addEventListener('disconnect',({device})=>{if([...slots.values()].includes(device))disconnect(device)})
+  window.addEventListener('pagehide',el('close').onclick)
+} else {
+  el('notice').textContent='WebHID is unavailable. Open this local page in a supported desktop browser.'
+  el('motion').disabled=el('pad').disabled=true
+}
+</script>
+</html>

@@ -1,0 +1,5 @@
+• Type live or edit a draft with your phone keyboard.
+• Customize touchpad shortcuts and use keypad keys.
+• Key sounds now follow media volume, even in silent mode. Turn them off in Key sound packs.
+• Read release notes in Settings → About.
+• Optional experimental controls include input passthrough, alternate Bluetooth connections and custom controller layouts.

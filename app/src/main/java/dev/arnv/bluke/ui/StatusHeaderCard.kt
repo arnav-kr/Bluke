@@ -1,5 +1,6 @@
 package dev.arnv.bluke.ui
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.ui.res.stringResource
 import dev.arnv.bluke.R
 import dev.arnv.bluke.bluetooth.SessionSnapshot
@@ -19,8 +20,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bluetooth
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.IconButton
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
@@ -70,6 +73,13 @@ internal fun StatusHeaderCard(
     onToggleScan: () -> Unit,
     onRestartHid: () -> Unit,
     session: SessionSnapshot? = null,
+    explainPairing: Boolean = false,
+    showingWaitingGuide: Boolean = false,
+    guidance: PairingHint? = null,
+    visibility: PhoneVisibility? = null,
+    endVisibility: (() -> Unit)? = null,
+    options: (@Composable () -> Unit)? = null,
+    primaryAction: (@Composable () -> Unit)? = null,
 ) {
     val uiResources = androidx.compose.ui.platform.LocalResources.current
     val label = when (session?.phase) {
@@ -77,8 +87,9 @@ internal fun StatusHeaderCard(
         SessionPhase.CHECKING_LINK -> R.string.ui_checking_link
         SessionPhase.STARTING -> R.string.ui_starting_hid
         SessionPhase.BUSY -> if (session.target != null) R.string.ui_connecting else R.string.ui_updating_connection
-        SessionPhase.READY -> R.string.ui_ready
-        SessionPhase.RECOVER, SessionPhase.FAILED -> R.string.ui_offline
+        // FAILED describes the last host attempt. Registration and radio are still ready.
+        SessionPhase.READY, SessionPhase.FAILED -> R.string.ui_ready
+        SessionPhase.RECOVER -> R.string.ui_offline
         else -> hidStatusLabel(bluetoothState, hidLifecycleState)
     }
     val blocked = session?.let { !it.canOpenControls } ?: (
@@ -88,25 +99,36 @@ internal fun StatusHeaderCard(
     val title = when {
         blocked -> label
         isScanning -> R.string.ui_scanning
-        session?.phase == SessionPhase.FAILED -> R.string.ui_offline
+        guidance != null -> guidance.title
         session?.inputEnabled == true -> R.string.ui_connected
         else -> R.string.ui_ready_to_scan
     }
     val device = (bluetoothState as? BluetoothState.Connected)?.deviceName
         ?.takeIf { session?.inputEnabled == true && !isScanning && it.isNotBlank() }
-    val showStatus = device != null || title != label
+    val visible = visibility?.visible == true
+    val showStatus = options != null || device != null || title != label
+    val waiting = explainPairing && session?.phase == SessionPhase.BUSY
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
     ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+        Column(modifier = Modifier.fillMaxWidth().animateContentSize().padding(16.dp)) {
             val stacked = androidx.compose.ui.platform.LocalWindowInfo.current.containerDpSize.width < 350.dp ||
                 androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.15f
-            val scan: @Composable () -> Unit = {
+            val separateDetail = stacked && (options != null || waiting)
+            val detail = stringResource(when {
+                guidance == PairingHint.EMPTY -> R.string.pair_reverse
+                guidance != null -> guidance.detail
+                explainPairing && session?.phase == SessionPhase.BUSY && session.target != null -> session.waitDetail
+                blocked -> R.string.ui_wait_for_bluetooth
+                session?.inputEnabled == true && !isScanning -> R.string.ui_controls_ready
+                else -> R.string.ui_scan_nearby_devices
+            })
+            val scan: @Composable () -> Unit = primaryAction ?: {
                 Button(
                     onClick = onToggleScan,
-                    enabled = !blocked || (isScanning && !bluetoothState.blocksInputLaunch()),
+                    enabled = visibility?.requesting != true && (!blocked || (isScanning && !bluetoothState.blocksInputLaunch())),
                     shape = RoundedCornerShape(20.dp),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                     colors = ButtonDefaults.buttonColors(
@@ -115,7 +137,7 @@ internal fun StatusHeaderCard(
                     )
                 ) {
                     Icon(
-                        imageVector = if (isScanning) Icons.Default.Close else Icons.Default.PlayArrow,
+                        imageVector = if (isScanning) Icons.Default.Close else Icons.Default.Search,
                         contentDescription = null,
                         modifier = Modifier.size(16.dp)
                     )
@@ -133,58 +155,81 @@ internal fun StatusHeaderCard(
                         modifier = Modifier.size(48.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surface),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Default.Bluetooth, contentDescription = uiResources.getString(R.string.ui_bluetooth), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (isScanning) androidx.compose.material3.CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                        else Icon(Icons.Default.Bluetooth, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Spacer(modifier = Modifier.width(16.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = device ?: stringResource(title),
-                            maxLines = 2,
+                            maxLines = if (options != null) 4 else 2,
                             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
-                        Text(
-                            text = stringResource(when {
-                                blocked -> R.string.ui_wait_for_bluetooth
-                                session?.inputEnabled == true && !isScanning -> R.string.ui_controls_ready
-                                else -> R.string.ui_scan_nearby_devices
-                            }),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        if (!separateDetail && !showingWaitingGuide) Text(detail, style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                if (!stacked && !showStatus) {
+                if (options != null) Box(Modifier.align(Alignment.Top)) { options() }
+                if (!stacked && !showStatus && !waiting) {
                     Spacer(Modifier.width(8.dp))
                     scan()
                 }
+            }
+            if (separateDetail && !showingWaitingGuide) {
+                Spacer(Modifier.height(12.dp))
+                Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (showStatus) {
                 Spacer(Modifier.height(16.dp))
                 androidx.compose.foundation.layout.FlowRow(
                     Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = if (options != null && !visible && guidance != null &&
+                        guidance != PairingHint.FIRST && guidance != PairingHint.FOUND) Arrangement.End else Arrangement.SpaceBetween,
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
-                    val dot = when (label) {
-                        R.string.ui_connected -> androidx.compose.ui.graphics.Color(0xFF4CAF50)
-                        R.string.ui_offline -> MaterialTheme.colorScheme.error
-                        else -> MaterialTheme.colorScheme.primary
+                    if (visible) {
+                        Row(Modifier.clip(MaterialTheme.shapes.large)
+                            .background(MaterialTheme.colorScheme.surface)
+                            .padding(start = 12.dp, end = 4.dp).heightIn(min = 48.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Visibility, stringResource(R.string.visible_now),
+                                Modifier.size(18.dp), MaterialTheme.colorScheme.primary)
+                            Text(visibility.name, Modifier.weight(1f, fill = false), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
+                            if (visibility.seconds > 0) {
+                                Box(Modifier.width(1.dp).height(16.dp).background(MaterialTheme.colorScheme.outlineVariant))
+                                Text("%d:%02d".format(visibility.seconds / 60, visibility.seconds % 60),
+                                    style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                            }
+                            if (endVisibility != null) IconButton(onClick = endVisibility) {
+                                Icon(Icons.Default.Info,
+                                    uiResources.getString(R.string.end_visibility), Modifier.size(20.dp))
+                            }
+                        }
                     }
-                    Row(Modifier.clip(MaterialTheme.shapes.medium)
-                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.5f))
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(8.dp).clip(CircleShape).background(dot))
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(label), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                    if (!visible && (guidance == null || guidance == PairingHint.FIRST || guidance == PairingHint.FOUND)) {
+                        val dot = when (label) {
+                            R.string.ui_connected -> androidx.compose.ui.graphics.Color(0xFF4CAF50)
+                            R.string.ui_offline -> MaterialTheme.colorScheme.error
+                            else -> MaterialTheme.colorScheme.primary
+                        }
+                        Row(Modifier.clip(MaterialTheme.shapes.medium)
+                            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.5f))
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(8.dp).clip(CircleShape).background(dot))
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(label), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                        }
                     }
-                    scan()
+                    if (!visible || isScanning) scan()
                 }
-            } else if (stacked) {
+            } else if (stacked && !waiting) {
                 Spacer(Modifier.height(8.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { scan() }
             }

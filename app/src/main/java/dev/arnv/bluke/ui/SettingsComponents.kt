@@ -1,4 +1,6 @@
 package dev.arnv.bluke.ui
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -32,6 +34,7 @@ data class SettingsItemData(
     val checked: Boolean? = null,
     val enabled: Boolean = true,
     val onCheckedChange: ((Boolean) -> Unit)? = null,
+    val titleContent: (@Composable () -> Unit)? = null,
     val onClick: (() -> Unit)? = null
 )
 
@@ -93,15 +96,18 @@ fun SettingsCardGroup(
 @Composable
 internal fun SettingsSegment(item: SettingsItemData, index: Int, count: Int) {
     val scheme = MaterialTheme.colorScheme
+    // Destination chevrons distinguish navigation. Keep the group on one surface.
+    val rowColor = scheme.surfaceContainer
     val colors = if (item.checked != null) ListItemDefaults.segmentedColors(
-        containerColor = scheme.surfaceContainer,
-        selectedContainerColor = scheme.surfaceContainer,
+        containerColor = rowColor,
+        selectedContainerColor = rowColor,
         selectedContentColor = scheme.onSurface,
         selectedSupportingContentColor = scheme.onSurfaceVariant,
         selectedLeadingContentColor = scheme.onSurfaceVariant,
-        disabledContainerColor = scheme.surfaceContainer,
+        disabledContainerColor = rowColor,
     ) else ListItemDefaults.segmentedColors(
-        containerColor = if (item.navigation) scheme.surfaceContainerLow else scheme.surfaceContainer,
+        containerColor = rowColor,
+        disabledContainerColor = rowColor,
         selectedContainerColor = scheme.secondaryContainer,
         selectedContentColor = scheme.onSecondaryContainer,
         selectedSupportingContentColor = scheme.onSecondaryContainer,
@@ -111,7 +117,9 @@ internal fun SettingsSegment(item: SettingsItemData, index: Int, count: Int) {
         trailingContentColor = scheme.onSurfaceVariant,
     )
     val supporting: (@Composable () -> Unit)? = item.subtitle?.let { { Text(it, style = MaterialTheme.typography.bodyMedium) } }
-    val label: @Composable () -> Unit = { Text(item.title, style = MaterialTheme.typography.bodyLarge) }
+    val label: @Composable () -> Unit = item.titleContent?.let { draw ->
+        { Box(Modifier.clearAndSetSemantics { contentDescription = item.title }) { draw() } }
+    } ?: { Text(item.title, style = MaterialTheme.typography.bodyLarge) }
     val leading: (@Composable () -> Unit)? = if (item.navigation && item.icon != null) {
         { Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) { item.icon() } }
     } else item.icon

@@ -19,6 +19,13 @@ class SoundPreferencesTest {
             .getSharedPreferences("sound-migration-test", Context.MODE_PRIVATE)
     }
 
+    @Test fun keySoundsUseMediaVolumeRegardlessOfRingerMode() {
+        val attrs = keySoundAttributes()
+        assertEquals(android.media.AudioAttributes.USAGE_MEDIA, attrs.usage)
+        assertEquals(android.media.AudioManager.STREAM_MUSIC, attrs.volumeControlStream)
+        assertEquals(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION, attrs.contentType)
+    }
+
     @Test fun obsoleteOnlyCycleIsRepairedOnDisk() {
         preferences.edit().putStringSet(CYCLE_KEY_SOUNDS_PREFERENCE, setOf("missing")).commit()
         val available = soundCycleSelection(preferences, emptyList())
