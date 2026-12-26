@@ -3,9 +3,10 @@ Avec Bluke, contrôlez un ordinateur, une tablette ou un autre appareil compatib
 • Tapez en direct avec le clavier du téléphone ou modifiez un brouillon avant de l’envoyer.
 • Utilisez le pavé tactile sur le clavier et personnalisez les touches supplémentaires.
 • Les sons des touches utilisent le volume multimédia même en mode silencieux.
+• Depuis l’accueil, transmettez les commandes d’un clavier, d’une souris ou d’une manette USB.
 
 Activez le Bluetooth, autorisez l’accès aux appareils à proximité et sélectionnez le vôtre. Le téléphone doit pouvoir servir de périphérique HID Bluetooth. La compatibilité dépend de l’appareil et du jeu.
 
-Les fonctions expérimentales sont désactivées par défaut. Vérifiez la destination et arrêtez le transfert avant de saisir des données privées. La souris sans fil peut manquer de fluidité.
+Essayez le relais sans fil et les manettes personnalisées. Les fonctions expérimentales sont désactivées par défaut. Vérifiez la destination et arrêtez le transfert avant de saisir des données privées. La souris sans fil peut manquer de fluidité.
 
 https://github.com/arnav-kr/Bluke

@@ -786,12 +786,12 @@
     <string name="pass_choose_receiver">Scegli il dispositivo da controllare</string>
     <string name="pass_use_accessory">Usa un accessorio Bluetooth</string>
     <string name="experiments_title">Controlli sperimentali</string>
-    <string name="experiments_info">Prova il trasferimento degli input, una connessione Bluetooth alternativa e layout personalizzati per i controller.</string>
+    <string name="experiments_info">Prova l’inoltro wireless e i layout personalizzati del controller.</string>
     <string name="experiments_stop">La connessione Bluetooth verrà interrotta. I layout resteranno salvati.</string>
     <string name="key_sound_media">Usa il volume multimediale anche in modalità silenziosa. Le anteprime funzionano anche con i suoni dei tasti disattivati.</string>
     <string name="release_1_2_0_type">Scrivi in tempo reale con la tastiera del telefono o modifica una bozza prima di inviarla.</string>
     <string name="release_1_2_0_pad">Usa il touchpad sulla tastiera e personalizza i tasti aggiuntivi.</string>
-    <string name="release_1_2_0_optional">Prova il trasferimento degli input e i layout personalizzati in Impostazioni → Controlli sperimentali.</string>
+    <string name="release_1_2_0_optional">Inoltra i comandi di tastiera, mouse o controller USB dalla schermata iniziale.</string>
     <string name="release_details_label">Tutte le modifiche</string>
     <string name="release_previous">Versioni precedenti</string>
     <string name="release_1_2_0_sound">I suoni dei tasti usano il volume multimediale anche in modalità silenziosa.</string>

@@ -775,12 +775,12 @@
     <string name="pass_choose_receiver">選擇要控制的裝置</string>
     <string name="pass_use_accessory">使用藍牙配件</string>
     <string name="experiments_title">實驗性控制</string>
-    <string name="experiments_info">試用輸入轉送、其他藍牙連線方式和自訂控制器配置。</string>
+    <string name="experiments_info">試用無線轉送和自訂控制器配置。</string>
     <string name="experiments_stop">關閉後會中斷目前的藍牙連線。配置會保留。</string>
     <string name="key_sound_media">靜音模式下也使用媒體音量。關閉按鍵音後仍可試聽。</string>
     <string name="release_1_2_0_type">使用手機鍵盤即時輸入，或在傳送前編輯草稿。</string>
     <string name="release_1_2_0_pad">在鍵盤上使用觸控板並自訂額外按鍵。</string>
-    <string name="release_1_2_0_optional">前往設定 → 實驗性控制，試用輸入轉送和自訂控制器配置。</string>
+    <string name="release_1_2_0_optional">從主畫面轉送 USB 鍵盤、滑鼠或控制器的輸入。</string>
     <string name="release_details_label">所有變更</string>
     <string name="release_previous">先前版本</string>
     <string name="release_1_2_0_sound">按鍵音現在使用媒體音量，靜音模式下也會播放。</string>

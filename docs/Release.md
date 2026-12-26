@@ -2,9 +2,13 @@
 
 **1.2.0 (11) · Hold production.** Working branch `bluke-customization-lab` as of 2026-12-26. Last public baseline under review is 1.1.0 (10). Lab uses a separate package and cannot demonstrate an in-place upgrade. Record the candidate commit and artifact digest before sign-off.
 
+## Standard passthrough scope
+
+The default Home action opens standard passthrough. It sends no input until the user checks the sources and starts forwarding. USB and receiver dongles use the existing Bluetooth connection to the host. Wireless relay, automatic transport changes and controller canvas stay behind Experimental controls. Android can still expose a Bluetooth input on its own. That does not mean Bluke changed transports. Confirm capture, release and unplug on real accessories before public rollout. Prior artifact hashes and upgrade captures below predate this change.
+
 ## 1.2.0 decision record
 
-**Aim for internal testing after release-owner approval. Public rollout remains on hold.** See the [20-minute test and reviewer instructions](Release-acceptance.md). Use the existing Lab install for hands-on control checks. A separate Play install is needed to test the actual store upgrade.
+**Aim for internal testing after release-owner approval. Public rollout remains on hold.** See the [20-minute test and reviewer instructions](Release-acceptance.md). Use a Lab build with the standard passthrough entry visible while experiments are off for hands-on control checks. A separate Play install is needed to test the actual store upgrade.
 
 - **Scope** · 50 issues, 14 PRs and 78 Play rows reviewed. No unassigned items in the [inbox](Release-inbox.md). Included means the associated gate still needs proof. The [earlier findings](Finding-review.md) on stale sessions, lost releases and idle recovery remain covered by the BT and input gates. Count duplicate reports once per flow.
 - **Candidate** · [6303abd](https://github.com/arnav-kr/Bluke/actions/runs/51933974200) passed unit, lint, screenshot and Android 9, 17 and 18 preview journeys. The Lab package installed with SHA-256 `8F23C9B866774329B8A754C121F66481A69CE9E42ADC0BA90BE6232133FAE541`. Follow-up [upgrade workflow](https://github.com/arnav-kr/Bluke/actions/runs/51936603637) changes QA only.
@@ -81,7 +85,7 @@ After editing translated highlights run `python tools/store-notes.py`, then `pyt
 
 ## Distribution checklist for 1.2.0
 
-- Keep Experimental controls off on fresh installs and public upgrades. Confirm that toggling off hides custom layouts without deleting them. Physical forwarding, alternate connections and controller canvas require opt-in. Include timing caveats in beta notes.
+- Keep Experimental controls off on fresh installs and public upgrades. Confirm that toggling off hides custom layouts without deleting them. Standard passthrough is visible on Home and requires an input check and Start. Wireless relay, automatic handoff and controller canvas require opt-in. Include timing caveats in beta notes.
 - Google Play builds use the default configuration. Run `:app:bundleRelease` with the upload key and no Lab or direct properties. Inspect the bundle manifest and certificate, and confirm About and release notes omit external tipping. Verify code 11 is unused across all Play tracks.
 - GitHub direct APK builds set `-PblukeDirect=true`. Lab debug builds use `-PblukeLab=true`. These show the optional support link. Re-evaluate the [Play tipping exception](https://support.google.com/googleplay/android-developer/answer/10281818) and [platform fees](https://help.buymeacoffee.com/en/articles/8105744-how-to-calculate-charges-on-your-payment) before enabling it elsewhere. No feature is unlocked by payment.
 - Verify that the approved tag and Gradle version match. Check CI on the candidate SHA before tagging. The tag workflow now waits for emulator tests too. A release tag publishes publicly. Do not use a tag to test the workflow.

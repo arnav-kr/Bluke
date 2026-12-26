@@ -10,7 +10,7 @@ Last updated: December 26, 2026
 
 Bluke sends keyboard, pointer, controller and media commands to a receiving device over Bluetooth.
 
-* **Experimental controls**. When enabled, Bluke can forward input from selected accessories after you start forwarding. Check the destination before starting and stop forwarding before typing sensitive information.
+* **Input passthrough**. Bluke forwards input from selected accessories only after you start forwarding. The alternate wireless relay is an optional experiment. Check the destination before starting and stop forwarding before typing sensitive information.
 * **Local files**. Bluke stores imported sound packs, custom layouts and preferences on the phone. Android’s backup settings may affect app data.
 
 * **Local data**. Bluke remembers settings and the last Bluetooth host for reconnection. Android manages pairing. Bluke does not send this data to a server.

@@ -70,6 +70,7 @@ for k,v in dict(keyboard_geometry='BALANCED_65',keyboard_theme_id='builtin:OLIVI
 assert int(vals['last_run_version_code'])>10
 assert vals.get('experimental_controls','false')=='false'
 texts=[n.get('text','') for n in ET.parse('reopened.xml').iter('node')]
+assert any('Passthrough' in (n.get('text'), n.get('content-desc')) for n in ET.parse('reopened.xml').iter('node')), texts
 assert 'Got it' not in texts and not any('Changelog' in t for t in texts)
 assert any(n.get('package')=='dev.arnv.bluke' for n in ET.parse('reopened.xml').iter('node'))
 print('In-place update kept layout, theme and mute. Notes dismissed once. Experiments off.')

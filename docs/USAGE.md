@@ -15,7 +15,7 @@ After an update, scroll through the highlights and tap **Got it**. Open **Settin
 
 ### Optional controls in 1.2.0
 
-Enable **Settings → Experimental controls** to try input passthrough, the alternate Bluetooth connection or custom controller layouts. These are off by default. Confirm the destination, check inputs, then start forwarding. Stop before entering sensitive information. If the pointer stutters, compare it with forwarding stopped and try a wired accessory. Turning off experiments hides custom layouts without deleting them and ends an active alternate connection.
+Open **Passthrough** on Home to forward a USB keyboard, mouse or controller. Enable **Settings → Experimental controls** only to try wireless relay or custom controller layouts. Confirm the destination, check inputs, then start forwarding. Stop before entering sensitive information. If the pointer stutters, compare it with forwarding stopped and try a wired accessory. Turning off experiments hides custom layouts without deleting them and ends an active alternate connection.
 
 ---
 

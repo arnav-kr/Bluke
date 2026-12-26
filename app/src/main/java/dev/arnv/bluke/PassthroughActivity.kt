@@ -55,6 +55,8 @@ import kotlinx.coroutines.delay
 /** Window events stay foreground-only. Wireless relay leaves Android in the input host role. */
 class PassthroughActivity : BlukeActivity(), InputManager.InputDeviceListener {
     private val wireless by lazy { manager.relay != null }
+    private val preferences by lazy { getSharedPreferences("app_prefs", MODE_PRIVATE) }
+    private var relayEnabled by mutableStateOf(false)
     private val relay get() = manager.relay
     private fun currentEpoch() = manager.inputEpoch()
     override fun onStart() {
@@ -396,6 +398,7 @@ class PassthroughActivity : BlukeActivity(), InputManager.InputDeviceListener {
 
     override fun onResume() {
         super.onResume()
+        relayEnabled = preferences.experimentsEnabled()
         restricted = getSystemService(android.app.ActivityManager::class.java)?.isBackgroundRestricted == true
         inputs.registerInputDeviceListener(this, null)
         refresh()
@@ -411,7 +414,8 @@ class PassthroughActivity : BlukeActivity(), InputManager.InputDeviceListener {
     @android.annotation.SuppressLint("MissingPermission")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (!getSharedPreferences("app_prefs", MODE_PRIVATE).experimentsEnabled()) {
+        relayEnabled = preferences.experimentsEnabled()
+        if (wireless && !relayEnabled) {
             finish()
             return
         }
@@ -454,10 +458,11 @@ class PassthroughActivity : BlukeActivity(), InputManager.InputDeviceListener {
                 val occupied = active != null || pending || testing || adjusting || available.isNotEmpty()
                 val action = accessoryAction(wireless, occupied, host?.address, arrival,
                     android.os.SystemClock.elapsedRealtime(), host?.let { manager.pairingHistory.usedRelay(it.address) } == true,
-                    (application as BlukeApplication).automaticAccessories)
-                LaunchedEffect(target, arrival, action, focused, confirm, requested, unavailable, prompted) {
+                    (application as BlukeApplication).automaticAccessories,
+                    relayEnabled = relayEnabled)
+                LaunchedEffect(target, arrival, action, focused, confirm, requested, unavailable, prompted, relayEnabled) {
                     if (confirm) prompted = true
-                    if (occupied) {
+                    if (occupied || !relayEnabled) {
                         confirm = false
                         requested = false
                     } else if (focused && requested && target != null) {
@@ -469,7 +474,7 @@ class PassthroughActivity : BlukeActivity(), InputManager.InputDeviceListener {
                         openAccessoryConnection(target, true, arrival)
                     }
                 }
-                if (confirm && target != null && !occupied) AlertDialog(
+                if (relayEnabled && confirm && target != null && !occupied) AlertDialog(
                     onDismissRequest = { confirm = false },
                     title = { RelayTitle() },
                     text = { Text(stringResource(R.string.pass_ble_confirm)) },

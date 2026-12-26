@@ -2,7 +2,7 @@
 
 ## Try it
 
-In 1.2.0, turn on **Settings → Experimental controls** before using passthrough, alternate Bluetooth connections or custom controller layouts.
+In 1.2.0, standard passthrough is on Home. Only wireless relay and custom controller layouts need **Settings → Experimental controls**.
 
 Build with `./gradlew :app:assembleDebug -PblukeLab=true` to install Bluke Lab alongside Bluke. The two apps have separate preferences and permissions. Disconnect one before trying the other.
 
@@ -30,22 +30,22 @@ Tap **Passthrough** or swipe its handle to the right. **Connect** opens the main
 
 Keep Bluke in front while forwarding. Android routes physical controls to the focused window. Bluke dims the screen after 25 seconds and stops drawing the animated dashboard. If Android restricts background use, open app info and check **Battery**. Allowing background use can help keep the Bluetooth link alive but does not enable input capture in other apps.
 
-Opening the dashboard doesn’t start forwarding. A keyboard, mouse and one controller can work at the same time. Multiple keyboards and mice share the destination’s keyboard and pointer. A keyboard and its matching media controls share one switch when Lab can identify the pair. Two separate controllers still require a choice.
+Opening the dashboard doesn’t start forwarding. A keyboard, mouse and one controller can work at the same time. Multiple keyboards and mice share the destination’s keyboard and pointer. A keyboard and its matching media controls share one switch when Bluke can identify the pair. Two separate controllers still require a choice.
 
-**Check inputs** works before you connect a destination. Move the mouse, press a letter, turn a media dial or use a controller. Lab shows the most recent input type and accessory name. No characters are displayed or saved. This check updates the capabilities detected for that connection. Tap Done and review the selected devices before you start forwarding.
+**Check inputs** works before you connect a destination. Move the mouse, press a letter, turn a media dial or use a controller. Bluke shows the most recent input type and accessory name. No characters are displayed or saved. This check updates the capabilities detected for that connection. Tap Done and review the selected devices before you start forwarding.
 
-If a mouse does not move the remote pointer, first check whether moving it registers here. Then look for Pointer captured during forwarding. The check confirms local input only. If the mouse disconnects when Lab starts, try Wireless relay.
+If a mouse does not move the remote pointer, first check whether moving it registers here. Then look for Pointer captured during forwarding. The check confirms local input only. If the mouse disconnects when Bluke starts, try Wireless relay.
 
 ### Wireless relay (experimental)
 
 See [connection behavior and verification](Unified-Bluetooth.md) for the BLE test results and remaining hardware checks.
 
-1. On Home, open the three-dot menu, choose **Connect another way** and confirm. This ends the Classic session. Bluke remembers which connection type you chose.
+1. Enable **Settings → Experimental controls**. On Home, open the three-dot menu, choose **Connect another way** and confirm. This ends the Classic session. Bluke remembers which connection type you chose.
 2. For on-screen controls, no accessory is required. For passthrough, connect your keyboard, mouse or controller to the phone.
 3. Leave Home open. A saved standard connection can use Bluetooth Classic even when the phone name is identical. Wait for the receiver to reconnect over Bluetooth Low Energy (BLE). For first-time setup on Windows, use **Add device → Bluetooth** and look for the advertised phone. If the phone is already saved, clicking its entry may only attempt the standard connection.
-4. If Lab says a device found Bluke, wait for the receiver to enable input. If progress stops, try **Try again**. Restarting Bluetooth on the receiver can also trigger a fresh connection, but will disconnect its other accessories. Avoid removing a working pairing as a first step.
+4. If Bluke says a device found Bluke, wait for the receiver to enable input. If progress stops, try **Try again**. Restarting Bluetooth on the receiver can also trigger a fresh connection, but will disconnect its other accessories. Avoid removing a working pairing as a first step.
 5. Verify the destination. Use the usual controls on Home. For physical accessories, open **Passthrough**, tap **Check inputs** and use each selected device before starting.
-6. Keep Lab in the foreground. Stop forwarding before changing accessories. Returning Home keeps the connection. Choose **Home → ⋮ → Connect another way** only when you want to change the Bluetooth connection type.
+6. Keep Bluke in the foreground. Stop forwarding before changing accessories. Returning Home keeps the connection. Choose **Home → ⋮ → Connect another way** only when you want to change the Bluetooth connection type.
 
 Changing the input source keeps the same BLE report map and releases held inputs. A receiver can enable only some inputs. A subscription indicates the receiver requested reports. Verify the result in the receiving app.
 
@@ -57,24 +57,24 @@ Changing an accessory or controller mode does not normally require pairing the r
 
 ### Standard mode
 
-Connect the destination in Lab. Switch to a different paired destination before starting if needed. Attach a USB receiver or cable, select your accessories, then tap **Check inputs**. Move each mouse, press a key on each keyboard and use the selected controller. Once each has a checkmark, tap **Done**, then **Start**. The check is local and stores device roles, not what you typed. The animated path shows recent input at the phone. It cannot confirm receipt by the destination. Stop before changing devices. A brief overlay releases held inputs. Lab can resume within three seconds if the session and devices are unchanged and the activity stayed visible. Press any held keys again.
+Connect the destination in Bluke. Switch to a different paired destination before starting if needed. Attach a USB receiver or cable, select your accessories, then tap **Check inputs**. Move each mouse, press a key on each keyboard and use the selected controller. Once each has a checkmark, tap **Done**, then **Start**. The check is local and stores device roles, not what you typed. The animated path shows recent input at the phone. It cannot confirm receipt by the destination. Stop before changing devices. A brief overlay releases held inputs. Bluke can resume within three seconds if the session and devices are unchanged and the activity stayed visible. Press any held keys again.
 
 Tap the tune icon beside an enabled accessory to change its options. A single setting opens in place. Devices with more options have their own page. Turning off or unplugging that accessory resets its options. Other devices keep their settings until you leave passthrough.
 
 The screen dims after 25 seconds. Tap to wake it. Back, loss of focus, unplugging a selected source or changing Bluetooth sessions stops forwarding and releases held controls. New devices cannot join an active session.
 
-Android [disables the Bluetooth HID host service](https://developer.android.com/reference/android/bluetooth/BluetoothHidDevice) while an app is registered with the classic Bluetooth HID Device API. Wireless relay skips this registration. Lab will accept external input that Android still delivers, including a Bluetooth accessory if available. USB is the most reliable choice. The phone must support USB host mode. Some receivers appear as multiple devices.
+Android [disables the Bluetooth HID host service](https://developer.android.com/reference/android/bluetooth/BluetoothHidDevice) while an app is registered with the classic Bluetooth HID Device API. Wireless relay skips this registration. Bluke will accept external input that Android still delivers, including a Bluetooth accessory if available. USB is the most reliable choice. The phone must support USB host mode. Some receivers appear as multiple devices.
 
 ### What passes through
 
-- Mouse movement uses Android relative events when available. If the dashboard shows screen coordinates, movement can stop at display edges. Re-enter passthrough to retry pointer capture. The default multiplier is 1×. Changing it scales movement in Lab and never writes DPI to the mouse. Both scroll axes and five buttons are supported.
+- Mouse movement uses Android relative events when available. If the dashboard shows screen coordinates, movement can stop at display edges. Re-enter passthrough to retry pointer capture. The default multiplier is 1×. Changing it scales movement in Bluke and never writes DPI to the mouse. Both scroll axes and five buttons are supported.
 - Keyboard reports carry six simultaneous ordinary keys plus modifiers. Media keys can also be forwarded. Android may intercept system shortcuts. A hardware macro works when the accessory emits a supported sequence of input events. Vendor configuration and macros stored in desktop software stay on that device.
 - Choose one controller. Passthrough starts in Native. Choose Android or Web for that destination if needed. This leaves the on-screen Gamepad setting alone. Stick input has no added dead zone. Digital L2/R2 events travel independently of trigger pressure. By default, LT and RT also send button presses above 50% pressure. Turn this option off if a game counts both signals. Analog triggers use HID Brake and Accelerator with 256 levels each. Adding accessories, changing controller modes and normal app updates do not require new pairing. Standard and wireless connections may need separate pairing. Only forget and pair again if reconnecting fails and the receiver still uses an older report layout.
-- On Android 12 or newer, motion and vibration options appear only when the selected controller exposes the relevant hardware. Both start off. They require software that understands the Lab reports. A game expecting Xbox or PlayStation protocols cannot use these automatically.
+- On Android 12 or newer, motion and vibration options appear only when the selected controller exposes the relevant hardware. Both start off. They require software that understands the Bluke reports. A game expecting Xbox or PlayStation protocols cannot use these automatically.
 
 ### Check controller input on a computer
 
-Open [Controller check](../tools/controller-check.html) locally in desktop Chrome or Edge. Start passthrough in Lab, then select the paired Bluke device in the page. For pressure, squeeze each trigger slowly. For vibration or gyro, enable those options in Lab before starting. The browser needs permission for the relevant HID collections. Some operating systems hide these collections or split them across entries. Disconnect in the page after testing.
+Open [Controller check](../tools/controller-check.html) locally in desktop Chrome or Edge. Start passthrough in Bluke, then select the paired Bluke device in the page. For pressure, squeeze each trigger slowly. For vibration or gyro, enable those options in Bluke before starting. The browser needs permission for the relevant HID collections. Some operating systems hide these collections or split them across entries. Disconnect in the page after testing.
 
 ### Lab receiver reports
 

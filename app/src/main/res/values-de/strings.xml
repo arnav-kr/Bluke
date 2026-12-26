@@ -780,12 +780,12 @@
     <string name="pass_choose_receiver">Wähle das Gerät, das du steuern möchtest</string>
     <string name="pass_use_accessory">Bluetooth-Zubehör verwenden</string>
     <string name="experiments_title">Experimentelle Steuerung</string>
-    <string name="experiments_info">Eingaben weiterleiten, eine andere Bluetooth-Verbindung und eigene Controller-Layouts testen.</string>
+    <string name="experiments_info">Drahtlose Weiterleitung und eigene Controller-Layouts ausprobieren.</string>
     <string name="experiments_stop">Die aktuelle Bluetooth-Verbindung wird getrennt. Deine Layouts bleiben gespeichert.</string>
     <string name="key_sound_media">Nutzt die Medienlautstärke, auch im Lautlosmodus. Vorschauen sind auch bei deaktivierten Tastentönen hörbar.</string>
     <string name="release_1_2_0_type">Mit der Handytastatur direkt tippen oder vor dem Senden einen Entwurf bearbeiten.</string>
     <string name="release_1_2_0_pad">Touchpad über der Tastatur verwenden und Zusatztasten anpassen.</string>
-    <string name="release_1_2_0_optional">Eingabeweiterleitung und eigene Controller-Layouts unter Einstellungen → Experimentelle Steuerung testen.</string>
+    <string name="release_1_2_0_optional">USB-Tastatur, Maus oder Controller über die Startseite weiterleiten.</string>
     <string name="release_details_label">Alle Änderungen</string>
     <string name="release_previous">Frühere Versionen</string>
     <string name="release_1_2_0_sound">Tastentöne nutzen auch im Lautlosmodus die Medienlautstärke.</string>

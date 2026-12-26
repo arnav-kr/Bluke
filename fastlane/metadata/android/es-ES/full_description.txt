@@ -3,9 +3,10 @@ Controla un ordenador, una tableta u otro dispositivo compatible con Bluke. No n
 • Escribe en directo con el teclado del teléfono o edita un borrador antes de enviarlo.
 • Usa el panel táctil sobre el teclado y personaliza las teclas adicionales.
 • Los sonidos de las teclas usan el volumen multimedia incluso en silencio.
+• Reenvía la entrada de un teclado, ratón o mando USB desde la pantalla de inicio.
 
 Activa el Bluetooth, permite el acceso a dispositivos cercanos y elige el tuyo. El móvil debe poder funcionar como dispositivo HID Bluetooth. La compatibilidad depende del receptor y del juego.
 
-Las funciones experimentales están desactivadas de forma predeterminada. Comprueba el destino y detén el reenvío antes de escribir datos privados. El ratón inalámbrico puede moverse a saltos.
+Prueba el reenvío inalámbrico y los diseños de mando personalizados. Las funciones experimentales están desactivadas de forma predeterminada. Comprueba el destino y detén el reenvío antes de escribir datos privados. El ratón inalámbrico puede moverse a saltos.
 
 https://github.com/arnav-kr/Bluke

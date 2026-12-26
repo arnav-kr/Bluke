@@ -10,7 +10,7 @@ To get started, turn on Bluetooth, allow nearby device access and choose your de
 
 Bluke requires an Android device with Bluetooth HID Device support and a receiver that accepts Bluetooth input. Support depends on the phone, operating system and game. Match your keyboard layout to the receiving device. Some characters may be unavailable.
 
-Experimental controls are off by default. Turn them on in Settings to try forwarding a physical keyboard, mouse or controller, an alternate Bluetooth connection and custom controller layouts. Wireless input can stutter. Check the destination before forwarding and stop before entering sensitive information.
+Open Passthrough on the home screen to forward a USB keyboard, mouse or controller. Check the destination before forwarding and stop before entering sensitive information. Wireless relay and custom controller layouts are experimental and off by default. Wireless input can stutter.
 
 Bluke is open source, works offline and has no ads or analytics.
 https://github.com/arnav-kr/Bluke

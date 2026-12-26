@@ -131,7 +131,8 @@ fun HomeScreen(
     var isKeyboardActive by rememberSaveable { mutableStateOf(false) }
     val ble = btManager.relay
     var changeTransport by remember { mutableStateOf(false) }
-    if (changeTransport && switchConnection != null) {
+    var experiments by remember { mutableStateOf(sharedPrefs.experimentsEnabled()) }
+    if (experiments && changeTransport && switchConnection != null) {
         AlertDialog(onDismissRequest = { changeTransport = false },
             title = { if (ble == null) dev.arnv.bluke.RelayTitle() else Text(stringResource(R.string.pass_ble)) },
             text = {
@@ -151,7 +152,6 @@ fun HomeScreen(
     BackHandler(enabled = isKeyboardActive) {
         closeControls()
     }
-    var experiments by remember { mutableStateOf(sharedPrefs.experimentsEnabled()) }
     var hideUnknownDevices by remember { mutableStateOf(sharedPrefs.getBoolean("hide_unknown", false)) }
     var hideUnsupportedDevices by remember { mutableStateOf(sharedPrefs.getBoolean("hide_unsupported", true)) }
     var showMacAddress by remember { mutableStateOf(sharedPrefs.getBoolean("show_mac", false)) }
@@ -186,6 +186,7 @@ fun HomeScreen(
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 experiments = sharedPrefs.experimentsEnabled()
+                if (!experiments) changeTransport = false
                 sideVolume = SideVolume.read(sharedPrefs)
                 hideUnknownDevices = sharedPrefs.getBoolean("hide_unknown", false)
                 hideUnsupportedDevices = sharedPrefs.getBoolean("hide_unsupported", true)
@@ -1053,7 +1054,7 @@ fun HomeScreen(
                             }
                         },
                         actions = {
-                            if (experiments && !pickingHost) PassthroughAction { origin ->
+                            if (!pickingHost) PassthroughAction { origin ->
                                 val intent = Intent(context, dev.arnv.bluke.PassthroughActivity::class.java)
                                 if (origin != null) {
                                     intent.putExtra("hub_x", origin.x).putExtra("hub_y", origin.y)

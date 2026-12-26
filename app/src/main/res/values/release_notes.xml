@@ -3,7 +3,7 @@
     <string name="release_1_2_0_type" formatted="false">"Use your phone keyboard to type live or edit a draft before sending."</string>
     <string name="release_1_2_0_pad" formatted="false">"Use the touchpad over your keyboard and customize extra keys."</string>
     <string name="release_1_2_0_sound" formatted="false">"Key sounds now use media volume, even in silent mode."</string>
-    <string name="release_1_2_0_optional" formatted="false">"Try passthrough and custom controller layouts in Settings → Experimental controls."</string>
+    <string name="release_1_2_0_optional" formatted="false">"Forward a USB keyboard, mouse or controller from Passthrough on the home screen."</string>
     <string-array name="release_summary" translatable="false">
         <item>@string/release_1_2_0_type</item>
         <item>@string/release_1_2_0_pad</item>
@@ -16,7 +16,7 @@
         <item>"The touchpad number pad sends keypad digits and operators so apps can distinguish them from the top row of the keyboard."</item>
         <item>"### Changed"</item>
         <item>"Find release notes in Settings → About → Changelogs."</item>
-        <item>"Experimental controls start off. Enable them to try an alternate Bluetooth connection, input passthrough and custom controller layouts."</item>
+        <item>"Standard passthrough is available on Home. Wireless relay and custom controller layouts are off by default under Settings → Experimental controls."</item>
         <item>"### Known issues"</item>
         <item>"Bluetooth mouse movement can be uneven during passthrough. Some receivers may need to pair again after switching connections."</item>
         <item>"Your phone cannot see the cursor on the connected device. Use a draft to review text before sending."</item>

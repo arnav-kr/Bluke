@@ -782,7 +782,7 @@
     <string name="pass_choose_receiver">Choose the device you want to control</string>
     <string name="pass_use_accessory">Use a Bluetooth accessory</string>
     <string name="experiments_title">Experimental controls</string>
-    <string name="experiments_info">Try input passthrough, an alternate Bluetooth connection and custom controller layouts.</string>
+    <string name="experiments_info">Try wireless relay and custom controller layouts.</string>
     <string name="experiments_stop">Turning this off disconnects the current Bluetooth session. Your layouts are saved.</string>
     <string name="key_sound_media">Uses media volume, even in silent mode. Previews play even when key sounds are off.</string>
     <string name="release_details_label">All changes</string>

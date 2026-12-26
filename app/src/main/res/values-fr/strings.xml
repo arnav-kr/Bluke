@@ -786,12 +786,12 @@
     <string name="pass_choose_receiver">Choisissez l’appareil à contrôler</string>
     <string name="pass_use_accessory">Utiliser un accessoire Bluetooth</string>
     <string name="experiments_title">Commandes expérimentales</string>
-    <string name="experiments_info">Essayez le relais des entrées, une autre connexion Bluetooth et des manettes personnalisées.</string>
+    <string name="experiments_info">Essayez le relais sans fil et les manettes personnalisées.</string>
     <string name="experiments_stop">La connexion Bluetooth sera interrompue. Vos dispositions seront conservées.</string>
     <string name="key_sound_media">Le volume multimédia est utilisé même en mode silencieux. Les aperçus restent audibles si les sons des touches sont désactivés.</string>
     <string name="release_1_2_0_type">Tapez en direct avec le clavier du téléphone ou modifiez un brouillon avant de l’envoyer.</string>
     <string name="release_1_2_0_pad">Utilisez le pavé tactile sur le clavier et personnalisez les touches supplémentaires.</string>
-    <string name="release_1_2_0_optional">Essayez le relais des entrées et les manettes personnalisées dans Paramètres → Commandes expérimentales.</string>
+    <string name="release_1_2_0_optional">Depuis l’accueil, transmettez les commandes d’un clavier, d’une souris ou d’une manette USB.</string>
     <string name="release_details_label">Toutes les modifications</string>
     <string name="release_previous">Versions précédentes</string>
     <string name="release_1_2_0_sound">Les sons des touches utilisent le volume multimédia même en mode silencieux.</string>

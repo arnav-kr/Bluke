@@ -389,6 +389,12 @@ class BlukeJourneyTest {
         try {
             prefs.edit().remove(EXPERIMENTS).apply()
             check(!prefs.experimentsEnabled())
+            ActivityScenario.launch(PassthroughActivity::class.java).use {
+                await(text(R.string.pass_title))
+                ui.onNode(text(R.string.pass_use_accessory)).assertDoesNotExist()
+                ui.onNode(text(R.string.pass_active)).assertDoesNotExist()
+                check(!prefs.experimentsEnabled())
+            }
             for (expected in listOf(true, false)) {
                 ActivityScenario.launch(SettingsActivity::class.java).use {
                     await(hasTestTag("settings_query")).performClick()

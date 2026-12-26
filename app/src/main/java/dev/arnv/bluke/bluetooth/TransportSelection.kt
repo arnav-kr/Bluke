@@ -48,9 +48,9 @@ internal enum class AccessoryAction { KEEP, OFFER, HANDOFF }
 
 internal fun accessoryAction(
     le: Boolean, occupied: Boolean, receiver: String?, arrival: AccessoryArrival?, now: Long,
-    savedLe: Boolean, automatic: Boolean
+    savedLe: Boolean, automatic: Boolean, relayEnabled: Boolean
 ): AccessoryAction = when {
-    le || occupied || receiver == null -> AccessoryAction.KEEP
+    !relayEnabled || le || occupied || receiver == null -> AccessoryAction.KEEP
     savedLe && automatic && arrival?.recentFor(receiver, now) == true -> AccessoryAction.HANDOFF
     else -> AccessoryAction.OFFER
 }

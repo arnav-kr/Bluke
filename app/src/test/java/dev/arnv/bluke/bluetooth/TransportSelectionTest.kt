@@ -12,14 +12,14 @@ class TransportSelectionTest {
     }
 
     @Test fun activeDestinationAndAccessoryPermutations() {
-        for (mask in 0..31) {
+        for (mask in 0..63) {
             fun bit(i: Int) = mask and (1 shl i) != 0
             for (age in listOf(-1L, 0L, 749L, 750L, 15_000L, 15_001L)) {
                 for (name in listOf(null, "Laptop", "Mouse")) {
                     val action = accessoryAction(bit(0), bit(1), "Laptop".takeIf { bit(2) },
-                        name?.let { AccessoryArrival(it, 0) }, age, bit(3), bit(4))
+                        name?.let { AccessoryArrival(it, 0) }, age, bit(3), bit(4), relayEnabled = bit(5))
                     when {
-                        bit(0) || bit(1) || !bit(2) -> assertEquals(AccessoryAction.KEEP, action)
+                        !bit(5) || bit(0) || bit(1) || !bit(2) -> assertEquals(AccessoryAction.KEEP, action)
                         name == "Mouse" && age in 0..15_000 && bit(3) && bit(4) -> assertEquals(AccessoryAction.HANDOFF, action)
                         else -> assertEquals(AccessoryAction.OFFER, action)
                     }

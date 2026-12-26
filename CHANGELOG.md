@@ -9,7 +9,7 @@ For detailed usage instructions, see the [Usage Guide](docs/USAGE.md).
 - Use your phone keyboard to type live or edit a draft before sending. <!-- type -->
 - Use the touchpad over your keyboard and customize extra keys. <!-- pad -->
 - Key sounds now use media volume, even in silent mode. <!-- sound -->
-- Try passthrough and custom controller layouts in Settings → Experimental controls. <!-- optional -->
+- Forward a USB keyboard, mouse or controller from Passthrough on the home screen. <!-- optional -->
 
 ### Fixed
 - Key previews and typing now use the same volume control. To mute typing, turn off Key sounds in Settings → Keyboard → Key sound packs.
@@ -17,7 +17,7 @@ For detailed usage instructions, see the [Usage Guide](docs/USAGE.md).
 
 ### Changed
 - Find release notes in Settings → About → Changelogs.
-- Experimental controls start off. Enable them to try an alternate Bluetooth connection, input passthrough and custom controller layouts.
+- Standard passthrough is available on Home. Wireless relay and custom controller layouts are off by default under Settings → Experimental controls.
 
 ### Known issues
 - Bluetooth mouse movement can be uneven during passthrough. Some receivers may need to pair again after switching connections.

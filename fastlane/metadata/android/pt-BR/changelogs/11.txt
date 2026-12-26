@@ -1,4 +1,4 @@
 • Digite ao vivo com o teclado do celular ou edite um rascunho antes de enviar.
 • Use o touchpad sobre o teclado e personalize as teclas extras.
 • Os sons das teclas usam o volume de mídia mesmo no modo silencioso.
-• Teste o repasse de entradas e layouts de controle em Configurações → Controles experimentais.
+• Na tela inicial, encaminhe a entrada de um teclado, mouse ou controle USB.

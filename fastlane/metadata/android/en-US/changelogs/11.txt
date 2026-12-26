@@ -1,4 +1,4 @@
 • Use your phone keyboard to type live or edit a draft before sending.
 • Use the touchpad over your keyboard and customize extra keys.
 • Key sounds now use media volume, even in silent mode.
-• Try passthrough and custom controller layouts in Settings → Experimental controls.
+• Forward a USB keyboard, mouse or controller from Passthrough on the home screen.

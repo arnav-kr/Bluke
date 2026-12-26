@@ -1,4 +1,4 @@
 • Mit der Handytastatur direkt tippen oder vor dem Senden einen Entwurf bearbeiten.
 • Touchpad über der Tastatur verwenden und Zusatztasten anpassen.
 • Tastentöne nutzen auch im Lautlosmodus die Medienlautstärke.
-• Eingabeweiterleitung und eigene Controller-Layouts unter Einstellungen → Experimentelle Steuerung testen.
+• USB-Tastatur, Maus oder Controller über die Startseite weiterleiten.

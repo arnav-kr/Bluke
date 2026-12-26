@@ -1,4 +1,4 @@
 • Escribe en directo con el teclado del teléfono o edita un borrador antes de enviarlo.
 • Usa el panel táctil sobre el teclado y personaliza las teclas adicionales.
 • Los sonidos de las teclas usan el volumen multimedia incluso en silencio.
-• Prueba el reenvío de entradas y los diseños de mando en Ajustes → Controles experimentales.
+• Reenvía la entrada de un teclado, ratón o mando USB desde la pantalla de inicio.

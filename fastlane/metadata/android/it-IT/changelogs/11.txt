@@ -1,4 +1,4 @@
 • Scrivi in tempo reale con la tastiera del telefono o modifica una bozza prima di inviarla.
 • Usa il touchpad sulla tastiera e personalizza i tasti aggiuntivi.
 • I suoni dei tasti usano il volume multimediale anche in modalità silenziosa.
-• Prova il trasferimento degli input e i layout personalizzati in Impostazioni → Controlli sperimentali.
+• Inoltra i comandi di tastiera, mouse o controller USB dalla schermata iniziale.

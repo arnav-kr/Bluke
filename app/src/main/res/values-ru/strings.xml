@@ -792,12 +792,12 @@
     <string name="pass_choose_receiver">Выберите устройство для управления</string>
     <string name="pass_use_accessory">Подключить Bluetooth-аксессуар</string>
     <string name="experiments_title">Экспериментальные функции</string>
-    <string name="experiments_info">Попробуйте передачу ввода, другой способ подключения Bluetooth и свои раскладки геймпада.</string>
+    <string name="experiments_info">Попробуйте беспроводную передачу и свои раскладки геймпада.</string>
     <string name="experiments_stop">Текущее подключение Bluetooth будет разорвано. Раскладки сохранятся.</string>
     <string name="key_sound_media">Используется громкость мультимедиа даже в беззвучном режиме. Прослушивание доступно и при отключённом звуке клавиш.</string>
     <string name="release_1_2_0_type">Печатайте с клавиатуры телефона сразу или редактируйте черновик перед отправкой.</string>
     <string name="release_1_2_0_pad">Используйте тачпад поверх клавиатуры и настройте дополнительные клавиши.</string>
-    <string name="release_1_2_0_optional">Попробуйте передачу ввода и свои раскладки геймпада в разделе «Настройки → Экспериментальные функции».</string>
+    <string name="release_1_2_0_optional">Передавайте ввод с USB-клавиатуры, мыши или геймпада с главного экрана.</string>
     <string name="release_details_label">Все изменения</string>
     <string name="release_previous">Предыдущие версии</string>
     <string name="release_1_2_0_sound">Звуки клавиш используют громкость мультимедиа даже в беззвучном режиме.</string>

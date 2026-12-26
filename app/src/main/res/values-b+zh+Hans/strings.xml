@@ -775,12 +775,12 @@
     <string name="pass_choose_receiver">选择要控制的设备</string>
     <string name="pass_use_accessory">使用蓝牙配件</string>
     <string name="experiments_title">实验性控制</string>
-    <string name="experiments_info">试用输入转发、备用蓝牙连接和自定义手柄布局。</string>
+    <string name="experiments_info">试用无线中继和自定义手柄布局。</string>
     <string name="experiments_stop">关闭后会断开当前蓝牙连接。布局会保留。</string>
     <string name="key_sound_media">静音模式下也使用媒体音量。关闭按键音后仍可试听。</string>
     <string name="release_1_2_0_type">使用手机键盘实时输入，或在发送前编辑草稿。</string>
     <string name="release_1_2_0_pad">在键盘上使用触控板并自定义附加按键。</string>
-    <string name="release_1_2_0_optional">前往设置 → 实验性控制，试用输入转发和自定义手柄布局。</string>
+    <string name="release_1_2_0_optional">在主屏幕上转发 USB 键盘、鼠标或手柄的输入。</string>
     <string name="release_details_label">所有更改</string>
     <string name="release_previous">早期版本</string>
     <string name="release_1_2_0_sound">按键音现在使用媒体音量，静音模式下也会播放。</string>

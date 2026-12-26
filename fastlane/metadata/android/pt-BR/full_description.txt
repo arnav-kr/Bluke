@@ -3,9 +3,10 @@ Com o Bluke, você controla um computador, tablet ou outro dispositivo compatív
 • Digite ao vivo com o teclado do celular ou edite um rascunho antes de enviar.
 • Use o touchpad sobre o teclado e personalize as teclas extras.
 • Os sons das teclas usam o volume de mídia mesmo no modo silencioso.
+• Na tela inicial, encaminhe a entrada de um teclado, mouse ou controle USB.
 
 Ative o Bluetooth, permita o acesso a dispositivos próximos e escolha o seu. O celular precisa funcionar como dispositivo HID Bluetooth. A compatibilidade depende do aparelho e do jogo.
 
-Os recursos experimentais vêm desativados. Confira o destino e pare o repasse antes de digitar dados pessoais. O mouse sem fio pode apresentar travamentos.
+Teste o repasse sem fio e os layouts personalizados de controle. Os recursos experimentais vêm desativados. Confira o destino e pare o repasse antes de digitar dados pessoais. O mouse sem fio pode apresentar travamentos.
 
 https://github.com/arnav-kr/Bluke

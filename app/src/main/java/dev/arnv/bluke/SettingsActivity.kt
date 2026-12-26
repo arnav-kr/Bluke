@@ -318,7 +318,7 @@ internal fun SettingsHome(developer: Boolean, back: () -> Unit, open: (SettingLi
         val matches = remember(entries, query, labRow) {
             val prefix = query.trim().searchKey()
             val words = prefix.split(Regex("\\s+"))
-            (entries + (labRow to "${labRow.title} ${labRow.subtitle} beta lab relay ble".searchKey())).filter { (_, keywords) -> words.all { it in keywords } }
+            (entries + (labRow to "${labRow.title} ${labRow.subtitle} beta lab relay ble passthrough".searchKey())).filter { (_, keywords) -> words.all { it in keywords } }
                 .sortedByDescending { (row, _) -> row.title.searchKey().startsWith(prefix) }
                 .map { it.first }
         }
