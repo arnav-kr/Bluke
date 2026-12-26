@@ -103,6 +103,16 @@ jobs:
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb
       - name: Build app and instrumentation
         run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Build optimized upgrade candidate with disposable credentials
+        if: matrix.api == '28'
+        env:
+          KEYSTORE_PATH: ${{ runner.temp }}/qa.jks
+          STORE_PASSWORD: android
+          KEY_PASSWORD: android
+          KEY_ALIAS: qa
+        run: |
+          keytool -genkeypair -keystore "$KEYSTORE_PATH" -storepass android -keypass android -alias qa -keyalg RSA -keysize 2048 -dname CN=Disposable -validity 2
+          ./gradlew :app:assembleRelease
       - name: Test on disposable emulator
         env:
           SYSTEM_IMAGE: system-images;android-${{ matrix.api }};${{ matrix.image }};x86_64
@@ -153,6 +163,9 @@ jobs:
           adb logcat -b events -v time -T 1 input_focus:I wm_set_resumed_activity:I wm_on_paused_called:I wm_on_resume_called:I '*:S' > focus.log &
           adb shell am instrument -w dev.arnv.bluke.test/androidx.test.runner.AndroidJUnitRunner | tee journey.log
           grep -Eq '^OK [(][1-9][0-9]* tests?[)]' journey.log
+          if [[ "$SYSTEM_IMAGE" == *android-28* ]]; then
+            bash tools/upgrade-smoke.sh
+          fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
@@ -160,6 +173,8 @@ jobs:
           path: |
             journey.log
             focus.log
+            upgrade/*.png
+            upgrade/*.xml
             emulator.log
           retention-days: 7
 
