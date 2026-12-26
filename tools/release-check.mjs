@@ -9,12 +9,14 @@ const ids = new Set(gates.map(m => m[1]))
 const records = new Map()
 const errors = []
 const open = []
+const proof = []
 for (const line of inbox.split(/\r?\n/).filter(x => x.startsWith('| [#'))) {
   const [, ref, kind, state, gate, , evidence] = line.split('|').map(x => x.trim())
   const number = Number(ref.match(/#(\d+)/)?.[1])
   if (!number || records.has(number) || !ids.has(gate) || !ref.endsWith('/'+number+')')) errors.push(ref)
   records.set(number, {kind,state})
-  if (!/^(Verified|Deferred|Excluded) .+/.test(evidence ?? '')) open.push(number)
+  if (/^Included .+/.test(evidence ?? '')) proof.push(number)
+  else if (!/^(Verified|Deferred|Excluded) .+/.test(evidence ?? '')) open.push(number)
 }
 if (!records.size || !ids.size || ids.size !== gates.length) errors.push('Invalid tracker structure')
 if (process.argv.includes('--github')) {
@@ -33,6 +35,7 @@ if (process.argv.includes('--github')) {
 }
 const pending = gates.filter(m => m[2] !== 'Verified').map(m => m[1])
 console.log(records.size,'GitHub records,',open.length,'decisions outstanding')
+console.log(proof.length,'included items awaiting proof',proof.join(', '))
 console.log('Pending gates',pending.join(', ') || 'none')
 if (errors.length) console.error(errors)
-if (errors.length || (process.argv.includes('--strict') && (pending.length || open.length))) process.exitCode=1
+if (errors.length || (process.argv.includes('--strict') && (pending.length || open.length || proof.length))) process.exitCode=1

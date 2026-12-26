@@ -1,0 +1,11 @@
+Mit Bluke steuerst du einen Computer, ein Tablet oder ein anderes kompatibles Gerät. Auf dem Zielgerät brauchst du keine zusätzliche App.
+
+• Mit der Handytastatur direkt tippen oder vor dem Senden einen Entwurf bearbeiten.
+• Touchpad über der Tastatur verwenden und Zusatztasten anpassen.
+• Tastentöne nutzen auch im Lautlosmodus die Medienlautstärke.
+
+Aktiviere Bluetooth, erlaube den Zugriff auf Geräte in der Nähe und wähle dein Gerät aus. Dein Handy muss Bluetooth-HID-Geräte emulieren können. Die Unterstützung hängt vom Zielgerät und vom Spiel ab.
+
+Experimentelle Funktionen sind standardmäßig deaktiviert. Prüfe vor der Eingabe das Zielgerät und beende die Weiterleitung vor der Eingabe vertraulicher Daten. Funkmäuse können ruckeln.
+
+https://github.com/arnav-kr/Bluke

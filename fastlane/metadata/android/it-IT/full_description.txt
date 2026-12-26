@@ -1,0 +1,11 @@
+Con Bluke controlli un computer, un tablet o un altro dispositivo compatibile senza installare altre app sul dispositivo di destinazione.
+
+• Scrivi in tempo reale con la tastiera del telefono o modifica una bozza prima di inviarla.
+• Usa il touchpad sulla tastiera e personalizza i tasti aggiuntivi.
+• I suoni dei tasti usano il volume multimediale anche in modalità silenziosa.
+
+Attiva il Bluetooth, consenti l’accesso ai dispositivi nelle vicinanze e scegli il tuo. Il telefono deve poter funzionare come dispositivo HID Bluetooth. La compatibilità dipende dal dispositivo e dal gioco.
+
+Le funzioni sperimentali sono disattivate per impostazione predefinita. Controlla la destinazione e interrompi l’inoltro prima di digitare dati riservati. Il mouse wireless può muoversi a scatti.
+
+https://github.com/arnav-kr/Bluke

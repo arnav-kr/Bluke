@@ -2,11 +2,16 @@
 
 **1.2.0 (11) · Hold production.** Working branch `bluke-customization-lab` as of 2026-12-26. Last public baseline under review is 1.1.0 (10). Lab uses a separate package and cannot demonstrate an in-place upgrade. Record the candidate commit and artifact digest before sign-off.
 
-## What to do next
+## 1.2.0 decision record
 
-1. Reproduce mouse stutter, compare the same movements with and without forwarding, then prove a Classic handoff and return. Keep the Windows Bluetooth UI closed. See [hardware protocol](Unified-Bluetooth.md).
-2. Freeze scope. Evaluate each [GitHub item](Release-inbox.md), including closed reports and superseded PRs. Separate an implementation from a shipped fix. Defer incomplete experiments behind a disabled flag or remove them from the candidate.
-3. Build a candidate. Run correctness, device, design and performance checks below on that revision. Repeat affected rows after fixes. Only then prepare store assets and rollout.
+**Aim for internal testing after release-owner approval. Public rollout remains on hold.** See the [20-minute test and reviewer instructions](Release-acceptance.md). Use the existing Lab install for hands-on control checks. A separate Play install is needed to test the actual store upgrade.
+
+- **Scope** · 50 issues, 14 PRs and 78 Play rows reviewed. No unassigned items in the [inbox](Release-inbox.md). Included means the associated gate still needs proof. The [earlier findings](Finding-review.md) on stale sessions, lost releases and idle recovery remain covered by the BT and input gates. Count duplicate reports once per flow.
+- **Candidate** · [6303abd](https://github.com/arnav-kr/Bluke/actions/runs/51933974200) passed unit, lint, screenshot and Android 9, 17 and 18 preview journeys. The Lab package installed with SHA-256 `8F23C9B866774329B8A754C121F66481A69CE9E42ADC0BA90BE6232133FAE541`. Follow-up [upgrade workflow](https://github.com/arnav-kr/Bluke/actions/runs/51936603637) changes QA only.
+- **Build** · In a disposable checkout with signing disabled, both R8 builds passed. Unsigned default APK SHA-256 `EAD83DE4D2B5F4DFB5B27873AD04941324BEFD0E55EDCFD44579F7922636E7AF`, bundle `48FFBC59999FFCC6206D839DE0842E111A200F97B57FC7FC9A5E01DA56054018`. Verified package dev.arnv.bluke, code 11, min 28, target 37. The optional support URL is absent from the compiled default release resources and dex. These files cannot serve as signed distribution artifacts.
+- **Package review** · The default optimized manifest has no INTERNET permission. Nearby scanning declares neverForLocation. Fine and coarse location are capped at API 30. Review the connected-device foreground service use in Play Console. Archive the mapping from the final signed build with that build, not the local QA mapping.
+- **Main blocker** · Earlier raw Bluetooth mouse traces include stalls even with the receiver disconnected. Do not infer a fix, or a regression in the built-in pad, from those samples. Check direct touchpad and wired accessory timing independently before widening availability. Keep experimental controls off by default.
+- **Owner actions** · Confirm console version availability and signing, run internal upgrade and hardware checks, review store previews and approve the rollout. No automated publication or issue closures.
 
 Run `node tools/release-check.mjs` locally. Add `--github` for read-only state reconciliation and `--strict` to fail on pending gates and decisions. Run both before tagging. A green script cannot approve a release. No command here publishes.
 
@@ -23,12 +28,12 @@ Use **Blocked** for a known failure, **Partial** for some evidence, **Pending** 
 | MEDIA | Partial | Both landscape directions and portrait, auto/manual rotation, slide navigation, volume routing, haptics, pointer axes, button spacing and compact labels. |
 | UX | Partial | Complete the design review below. Check localized resource fallback, TalkBack, large type, switch access, reduced motion, contrast and touch targets. Include first use, troubleshoot, settings search, theme preview, sound import and reset. |
 | BUILD | Partial | Clean checkout, verify JDK and SDK, dependency pins, wrapper, licenses, CI, lint, [replay and screenshot commands](Verification.md), emulator journeys on 28, 37 and 38 preview. Confirm exact production ID, signing, version bump above 10, mapping files, APK and Play bundle. |
-| UPGRADE | Pending | On disposable devices update the signed 1.1.0 installation in place. Retain preferences, layouts, themes, sound packs and bonds. Test denied permissions, older host cache, fresh install and data restore. Exclude Lab-only migrations unless needed. |
-| SCOPE | Partial | Reconcile all [issues and PRs](Release-inbox.md), review 2026 Jul–Dec Play feedback by version, deduplicate against [prior review](Finding-review.md), decide what ships, and give deferred work a reason and owner. |
+| UPGRADE | Partial | [Test-signed migration passed](#optimized-upgrade). On disposable devices update the signed 1.1.0 installation in place. Retain preferences, layouts, themes, sound packs and bonds. Test denied permissions, older host cache, fresh install and data restore. Exclude Lab-only migrations unless needed. |
+| SCOPE | Verified | [Decisions](Release-inbox.md) and [review evidence](#play-feedback-review). Reconcile all [issues and PRs](Release-inbox.md), review 2026 Jul–Dec Play feedback by version, deduplicate against [prior review](Finding-review.md), decide what ships, and give deferred work a reason and owner. |
 | STORE | Partial | Complete metadata, screenshots, help, disclosures, artifacts and reviewer instructions below. |
 | ROLLOUT | Pending | Internal test, limited external beta, staged release, monitoring and recovery plan. No publication until explicit sign-off. |
 
-## First review decisions to make
+## Cross-checks by issue
 
 - #57, #55, #52 and #62 · reproduce a link without input reports, TV reconnect loops, tablet disconnects and Apple setup. Use [session tests](../app/src/test/java/dev/arnv/bluke/bluetooth/BluetoothManagerSessionTest.kt) for app behavior. Keep host compatibility unverified until hardware evidence exists.
 - #59 bundles #40, #44 and #38. Review actual keypad usages, tile unlock and routing, and Nintendo labeling independently. Run NumpadInputTest, KeyboardTileIntentTest and GamepadBindingsTest before physical checks. Avoid wholesale merging duplicate work.
@@ -54,6 +59,18 @@ Record each combination tested. An emulator pass covers UI only. Keep unsupporte
 3. Run `node tools/release-notes.mjs`. Commit the Android resources and English fastlane changelog with the source. Optional trailing HTML comments such as `<!-- sound -->` give highlights stable translation keys. Translate the generated resource names in locale-specific strings files. Full details use the repository language.
 4. Review `node tools/release-notes.mjs --check --github-body` and verify the offline sheet, localized highlights and store preview. CI checks for drift. The release job uses the same version section for the GitHub body. Future and unreleased notes stay out of installed builds.
 
+## Store preparation
+
+Eight [phone](../fastlane/metadata/android/en-US/images/phoneScreenshots), four [tablet](../fastlane/metadata/android/en-US/images/tenInchScreenshots) and four [foldable](foldableScreenshots) captures use the candidate Compose controls rendered with Roborazzi, fictional input and no real receiver. The keyboard shows a simulated connection. The foldable images cover square, 4:3 inner and 10:16 cover configurations. Upload these separately if accepted in Console. These are listing drafts, not physical-device checks. Confirm artwork and preview crops against the [store guidelines](https://support.google.com/googleplay/android-developer/answer/9866151) before publishing.
+
+To regenerate, use a disposable checkout. Copy [StoreCaptureTest.kt](../tools/StoreCaptureTest.kt) into `app/src/test/java/dev/arnv/bluke/ui/` and run `./gradlew :app:recordRoborazziDebug --tests '*StoreCaptureTest'`. Inspect the original RGB files in `app/build/store/` before copying. Use this order for the 1.2.0 draft:
+
+- Phone · phone-0, ime-live, phone-1, phone-4, phone-2, shortcuts, ime-draft, alternate-0
+- Tablet · tablet-0, tablet-2, tablet-1, tablet-4
+- Foldable · square-0, inner-0, cover-live, inner-1
+
+After editing translated highlights run `python tools/store-notes.py`, then `python tools/store-notes.py --check`. The English source remains CHANGELOG.md. The translated files are drafts and need native review. Check [F-Droid](https://f-droid.org/packages/dev.arnv.bluke/) for build availability after tagging. Do not transfer the 1.1.0 re-pairing message to every 1.2.0 upgrade.
+
 ## Release operations
 
 - [ ] Revise README, website, usage guide, troubleshooting, privacy, changelog and translated Play and fastlane descriptions. Match tested claims. Explain host limitations, BLE setup, permissions, background operation, input handling and how to stop forwarding.
@@ -76,6 +93,14 @@ The six July–December 2026 exports contained 78 rows. 23 reported code 8, 28 r
 - Code 8 reports included stick and trigger mappings, pairing, drag, RTL keyboard order, local layouts and simultaneous pad access. Re-test via GAME, BT, KEY and PAD.
 - Code 10 reports included discovery and pairing failures, unsupported-device guidance and switching keyboard languages. Keep connection and typing recovery in the default experience.
 - Unknown-version reports included TV and tablet compatibility, portrait multimedia, volume routing and customization. Verify on the relevant hardware before closing. Separate support chat raised ringer-dependent typing sounds. See audio evidence below.
+
+## Optimized upgrade
+
+[Run 51936603637, Android 9](https://github.com/arnav-kr/Bluke/actions/runs/51936603637/job/160577471493) passed 14 journeys and the in-place upgrade on a disposable AVD. The Android 17 and 18 preview jobs and build job also passed. The release job stayed skipped.
+
+Engineering verified SHA-256 `8c34f683315c7ccacdc5f3cf78bf6e8d7b8546bfb83f7275d112dd8ae58b5487` for the published v1.1.0 APK. Both versions used the same temporary QA key. The optimized app retained seeded Balanced 65%, Olivia, key sound mute and onboarding completion. The changelog opened once, dismissal survived restart and experiments stayed off. The emulator had no Bluetooth adapter. Reviewed the unsupported state, Help, Settings, Themes and Sounds. The wide window appeared letterboxed on the phone AVD. Treat it as a resized window only.
+
+Outstanding evidence includes a Play-delivered update, saved bonds, imported sound packs, custom themes, permission denial, restore and receiver input. A local debug install with the same version name is not a Play baseline. Retain user data and use a separate test device.
 
 ## Evidence log
 

@@ -36,6 +36,7 @@ jobs:
       - name: Check release inventory and controller mappings
         run: |
           node tools/release-notes.mjs --check
+          python3 tools/store-notes.py --check
           node tools/release-check.mjs
           node --test tools/controller-check.test.cjs
 
