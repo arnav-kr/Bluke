@@ -789,9 +789,10 @@
     <string name="experiments_info">Teste o repasse de entradas, outra conexão Bluetooth e layouts de controle personalizados.</string>
     <string name="experiments_stop">A conexão Bluetooth será encerrada. Seus layouts serão mantidos.</string>
     <string name="key_sound_media">Usa o volume de mídia mesmo no modo silencioso. As prévias tocam mesmo com os sons das teclas desativados.</string>
-    <string name="release_type">Digite ao vivo com o teclado do celular ou edite um rascunho antes de enviar.</string>
-    <string name="release_pad">Use o touchpad sobre o teclado e personalize as teclas extras.</string>
-    <string name="release_optional">Teste o repasse de entradas e layouts de controle em Configurações → Controles experimentais.</string>
+    <string name="release_1_2_0_type">Digite ao vivo com o teclado do celular ou edite um rascunho antes de enviar.</string>
+    <string name="release_1_2_0_pad">Use o touchpad sobre o teclado e personalize as teclas extras.</string>
+    <string name="release_1_2_0_optional">Teste o repasse de entradas e layouts de controle em Configurações → Controles experimentais.</string>
+    <string name="release_details_label">Todas as alterações</string>
     <string name="release_previous">Versões anteriores</string>
-    <string name="release_sound">Os sons das teclas usam o volume de mídia mesmo no modo silencioso.</string>
+    <string name="release_1_2_0_sound">Os sons das teclas usam o volume de mídia mesmo no modo silencioso.</string>
 </resources>

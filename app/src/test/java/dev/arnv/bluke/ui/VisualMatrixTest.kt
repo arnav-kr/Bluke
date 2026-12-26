@@ -63,7 +63,12 @@ class VisualMatrixTest {
         capture("whats-new")
         ui.onNodeWithText(app.getString(R.string.ui_buy_me_a_coffee)).assertDoesNotExist()
         ui.onNodeWithText(app.getString(R.string.release_previous)).performScrollTo().activate()
-        ui.onNodeWithText("1.0.x").performScrollTo().assertIsDisplayed()
+        val previous = app.resources.getStringArray(R.array.release_archive).first().removePrefix("## ")
+        ui.onNodeWithText(previous).performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText(app.getString(R.string.release_previous)).performScrollTo().activate()
+        ui.onNodeWithText(app.getString(R.string.release_details_label)).performScrollTo().activate()
+        val detail = app.resources.getStringArray(R.array.release_details).first().removePrefix("### ")
+        ui.onNodeWithText(detail).performScrollTo().assertIsDisplayed()
         ui.onNodeWithText(app.getString(R.string.ui_got_it)).activate()
         ui.runOnIdle { check(dismissed) }
     }

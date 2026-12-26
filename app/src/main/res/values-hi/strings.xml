@@ -783,9 +783,10 @@
     <string name="experiments_info">इनपुट फ़ॉरवर्डिंग, वैकल्पिक ब्लूटूथ कनेक्शन और अपने कंट्रोलर लेआउट आज़माएँ।</string>
     <string name="experiments_stop">मौजूदा ब्लूटूथ कनेक्शन बंद हो जाएगा। आपके लेआउट सेव रहेंगे।</string>
     <string name="key_sound_media">साइलेंट मोड में भी मीडिया वॉल्यूम का उपयोग होता है। कुंजियों की आवाज़ बंद होने पर भी सैंपल सुन सकते हैं।</string>
-    <string name="release_type">फ़ोन के कीबोर्ड से सीधे लिखें या भेजने से पहले ड्राफ़्ट बदलें।</string>
-    <string name="release_pad">कीबोर्ड पर टचपैड इस्तेमाल करें और अतिरिक्त कुंजियाँ बदलें।</string>
-    <string name="release_optional">सेटिंग → प्रयोगात्मक नियंत्रण में इनपुट फ़ॉरवर्डिंग और कस्टम कंट्रोलर लेआउट आज़माएँ।</string>
+    <string name="release_1_2_0_type">फ़ोन के कीबोर्ड से सीधे लिखें या भेजने से पहले ड्राफ़्ट बदलें।</string>
+    <string name="release_1_2_0_pad">कीबोर्ड पर टचपैड इस्तेमाल करें और अतिरिक्त कुंजियाँ बदलें।</string>
+    <string name="release_1_2_0_optional">सेटिंग → प्रयोगात्मक नियंत्रण में इनपुट फ़ॉरवर्डिंग और कस्टम कंट्रोलर लेआउट आज़माएँ।</string>
+    <string name="release_details_label">सभी बदलाव</string>
     <string name="release_previous">पिछले वर्शन</string>
-    <string name="release_sound">साइलेंट मोड में भी कुंजियों की आवाज़ मीडिया वॉल्यूम से तय होती है।</string>
+    <string name="release_1_2_0_sound">साइलेंट मोड में भी कुंजियों की आवाज़ मीडिया वॉल्यूम से तय होती है।</string>
 </resources>

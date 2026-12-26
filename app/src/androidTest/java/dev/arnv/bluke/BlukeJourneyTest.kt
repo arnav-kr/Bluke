@@ -17,12 +17,14 @@ class BlukeJourneyTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val app = instrumentation.targetContext
 
-    private fun await(matcher: SemanticsMatcher): SemanticsNodeInteraction {
+    private fun await(matcher: SemanticsMatcher, scroll: Boolean = false): SemanticsNodeInteraction {
         // There can be no Compose root between finishing one Activity and resuming the next.
         ui.waitUntil(20_000) {
             ui.onAllNodes(matcher).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
         }
-        return ui.onAllNodes(matcher).onFirst().assertIsDisplayed()
+        val node = ui.onAllNodes(matcher).onFirst()
+        if (scroll) node.performScrollTo()
+        return node.assertIsDisplayed()
     }
 
     private fun text(id: Int) = hasText(app.getString(id))
@@ -437,7 +439,7 @@ class BlukeJourneyTest {
             )) {
                 input.performTextReplacement(query)
                 await(text(title) and hasClickAction() and !hasSetTextAction()).performClick()
-                await(text(destination))
+                await(text(destination), scroll = destination == R.string.ui_button_mode)
                 await(hasContentDescription(app.getString(R.string.ui_back))).performClick()
                 await(hasSetTextAction() and hasText(query))
             }

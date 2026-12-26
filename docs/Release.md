@@ -47,6 +47,13 @@ Record each combination tested. An emulator pass covers UI only. Keep unsupporte
 - **Usability** · observe a first-time user pairing from either end and recovering from an already paired PC. Have a returning user switch controls and forward a mouse. Record dead ends, unnecessary prompts and whether setup needs Bluetooth jargon.
 - **Performance** · compare cold launch, first input after 60 s idle, sustained typing, audio press/release, pointer direction changes, simultaneous inputs and controller sweeps. Distinguish Android arrival, GATT completion, receiver movement and click-to-pixel measurements. Never infer one from another.
 
+## Write release notes once
+
+1. Collect user-visible fixes, behavior changes, removals, migration steps, additions and limitations in `CHANGELOG.md` under `## [Unreleased]`. Leave commit messages and internal cleanup out of the summary.
+2. At release time move that section to `## [versionName] - date` above older releases. Begin with `### Highlights` and short bullet points totaling at most 500 characters with bullets and line breaks. Follow with one or more `###` sections using one Markdown bullet per line. Include upgrade instructions and known issues when applicable. Avoid complex Markdown.
+3. Run `node tools/release-notes.mjs`. Commit the Android resources and English fastlane changelog with the source. Optional trailing HTML comments such as `<!-- sound -->` give highlights stable translation keys. Translate the generated resource names in locale-specific strings files. Full details use the repository language.
+4. Review `node tools/release-notes.mjs --check --github-body` and verify the offline sheet, localized highlights and store preview. CI checks for drift. The release job uses the same version section for the GitHub body. Future and unreleased notes stay out of installed builds.
+
 ## Release operations
 
 - [ ] Revise README, website, usage guide, troubleshooting, privacy, changelog and translated Play and fastlane descriptions. Match tested claims. Explain host limitations, BLE setup, permissions, background operation, input handling and how to stop forwarding.

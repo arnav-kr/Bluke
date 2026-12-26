@@ -777,9 +777,10 @@
     <string name="experiments_info">入力の転送、別の Bluetooth 接続方法、コントローラーのカスタム配置を試せます。</string>
     <string name="experiments_stop">現在の Bluetooth 接続が切断されます。配置は保存されます。</string>
     <string name="key_sound_media">マナーモードでもメディア音量を使用します。キー音をオフにしても試聴できます。</string>
-    <string name="release_type">スマートフォンのキーボードから直接入力したり、送信前に下書きを編集したりできます。</string>
-    <string name="release_pad">キーボード上でタッチパッドを使い、追加キーをカスタマイズできます。</string>
-    <string name="release_optional">設定 → 試験的な操作機能で入力の転送やコントローラーのカスタム配置を試せます。</string>
+    <string name="release_1_2_0_type">スマートフォンのキーボードから直接入力したり、送信前に下書きを編集したりできます。</string>
+    <string name="release_1_2_0_pad">キーボード上でタッチパッドを使い、追加キーをカスタマイズできます。</string>
+    <string name="release_1_2_0_optional">設定 → 試験的な操作機能で入力の転送やコントローラーのカスタム配置を試せます。</string>
+    <string name="release_details_label">すべての変更</string>
     <string name="release_previous">以前のバージョン</string>
-    <string name="release_sound">マナーモードでもキー音にはメディア音量が使われます。</string>
+    <string name="release_1_2_0_sound">マナーモードでもキー音にはメディア音量が使われます。</string>
 </resources>

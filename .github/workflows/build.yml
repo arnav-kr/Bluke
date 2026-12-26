@@ -35,6 +35,7 @@ jobs:
 
       - name: Check release inventory and controller mappings
         run: |
+          node tools/release-notes.mjs --check
           node tools/release-check.mjs
           node --test tools/controller-check.test.cjs
 
@@ -209,11 +210,15 @@ jobs:
         run: |
           mv app/build/outputs/apk/release/app-release.apk app/build/outputs/apk/release/bluke-${{ steps.get_version.outputs.version }}.apk
 
+      - name: Prepare reviewed release notes
+        run: node tools/release-notes.mjs --check --github-body > release-body.md
+
       - name: Create GitHub Release
         id: create_release
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65
         with:
           files: app/build/outputs/apk/release/bluke-${{ steps.get_version.outputs.version }}.apk
+          body_path: release-body.md
           draft: false
           prerelease: false
         env:

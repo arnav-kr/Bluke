@@ -44,12 +44,10 @@ internal fun ReleaseNotesContent(support: Boolean = BuildConfig.DIRECT_SUPPORT, 
     var history by rememberSaveable { mutableStateOf(false) }
     val type = MaterialTheme.typography
     val colors = MaterialTheme.colorScheme
-    val highlights = listOf(
-        Icons.Outlined.Keyboard to R.string.release_type,
-        Icons.Outlined.Mouse to R.string.release_pad,
-        Icons.Outlined.VolumeUp to R.string.release_sound,
-        Icons.Outlined.Science to R.string.release_optional,
-    )
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val highlights = androidx.compose.ui.res.stringArrayResource(R.array.release_summary)
+    val details = androidx.compose.ui.res.stringArrayResource(R.array.release_details)
+    val archive = androidx.compose.ui.res.stringArrayResource(R.array.release_archive)
     Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp)) {
         LazyColumn(Modifier.weight(1f, fill = false).fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(18.dp)) {
@@ -58,31 +56,25 @@ internal fun ReleaseNotesContent(support: Boolean = BuildConfig.DIRECT_SUPPORT, 
                     Modifier.semantics { heading() }, style = type.headlineSmall)
             }
             items(highlights.size) { index ->
-                val (icon, text) = highlights[index]
-                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Icon(icon, null, tint = colors.primary)
-                    Text(stringResource(text), style = type.bodyLarge, color = colors.onSurface)
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Icon(Icons.Outlined.Check, null, tint = colors.primary, modifier = Modifier.size(20.dp))
+                    Text(highlights[index], style = type.bodyLarge, color = colors.onSurface)
                 }
             }
+            item {
+                TextButton(onClick = { expanded = !expanded }) {
+                    Text(stringResource(R.string.release_details_label))
+                    Icon(if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null)
+                }
+            }
+            if (expanded) items(details.size) { ReleaseLine(details[it]) }
             item {
                 TextButton(onClick = { history = !history }) {
                     Text(stringResource(R.string.release_previous))
                     Icon(if (history) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null)
                 }
             }
-            if (history) {
-                item {
-                    Text("1.1.0", style = type.titleMedium, modifier = Modifier.semantics { heading() })
-                    Text(listOf(R.string.ui_multimedia, R.string.ui_controller_compatibility,
-                        R.string.ui_key_sound_packs, R.string.ui_keyboard_themes)
-                        .map { stringResource(it) }.joinToString(" · "), style = type.bodyLarge)
-                }
-                item {
-                    Text("1.0.x", style = type.titleMedium, modifier = Modifier.semantics { heading() })
-                    Text(listOf(R.string.ui_keyboard, R.string.ui_touchpad, R.string.ui_gamepad,
-                        R.string.ui_key_sounds).map { stringResource(it) }.joinToString(" · "), style = type.bodyLarge)
-                }
-            }
+            if (history) items(archive.size) { ReleaseLine(archive[it]) }
         }
         val context = LocalContext.current
         Row(Modifier.fillMaxWidth().padding(top = 8.dp),
@@ -99,5 +91,16 @@ internal fun ReleaseNotesContent(support: Boolean = BuildConfig.DIRECT_SUPPORT, 
             } else Spacer(Modifier.weight(1f))
             Button(onClick = onDismiss) { Text(stringResource(R.string.ui_got_it)) }
         }
+    }
+}
+
+@Composable
+private fun ReleaseLine(line: String) {
+    val type = MaterialTheme.typography
+    when {
+        line.startsWith("## ") -> Text(line.drop(3), Modifier.semantics { heading() }, style = type.titleLarge)
+        line.startsWith("### ") -> Text(line.drop(4), Modifier.semantics { heading() },
+            style = type.titleMedium, color = MaterialTheme.colorScheme.primary)
+        else -> Text(line, style = type.bodyLarge)
     }
 }

@@ -5,15 +5,29 @@ For detailed usage instructions, see the [Usage Guide](docs/USAGE.md).
 
 ## [1.2.0] - Release candidate
 
-- Key previews and typing use media volume, including in vibrate and silent modes. Turn off Key sounds to mute typing.
-- Touchpad keypad digits and operators send keypad usages. Try the keyboard Quick Settings tile and Nintendo controller layout.
-- Optional passthrough, alternate Bluetooth connections and custom controller layouts are under Experimental controls. Bluetooth mouse motion can be uneven and some receivers may require setup again.
+### Highlights
+- Use your phone keyboard to type live or edit a draft before sending. <!-- type -->
+- Use the touchpad over your keyboard and customize extra keys. <!-- pad -->
+- Key sounds now use media volume, even in silent mode. <!-- sound -->
+- Try passthrough and custom controller layouts in Settings → Experimental controls. <!-- optional -->
+
+### Fixed
+- Key previews and typing now use the same volume control. To mute typing, turn off Key sounds in Settings → Keyboard → Key sound packs.
+- The touchpad number pad sends keypad digits and operators so apps can distinguish them from the top row of the keyboard.
+
+### Changed
+- Find release notes in Settings → About → Changelogs.
+- Experimental controls start off. Enable them to try an alternate Bluetooth connection, input passthrough and custom controller layouts.
+
+### Known issues
+- Bluetooth mouse movement can be uneven during passthrough. Some receivers may need to pair again after switching connections.
+- Your phone cannot see the cursor on the connected device. Use a draft to review text before sending.
 
 ### Added
-- **Phone Keyboard Mode:** Type on the host with the phone's own keyboard app. Type live or edit a draft locally before sending. The phone cannot read the remote cursor position. A screenkey-style line shows the keystrokes as they are sent, and the arrow keys sit together as their own block.
-- **Clipboard to Host:** *Paste* in the Phone Keyboard toolbar, or the keyboard app's own paste, types the phone's clipboard on the computer, with progress and *Stop* for long clips.
-- **Configurable Extra Keys:** Arrange rows of keys a phone keyboard lacks (Ctrl, Alt, Shift and Super as tap-to-latch modifiers, Esc, Tab, arrows, F-keys, symbols, host shortcuts) under Settings > Keyboard > Phone Keyboard.
-- **Host Keyboard Layouts & Unicode Entry:** Phone Keyboard and clipboard typing translate characters for the computer's layout (US, UK, German, Hungarian, French, Italian, Spanish, Swedish, Norwegian, Danish), with optional Linux, Windows and macOS Unicode entry for characters a layout cannot type.
+- Open the keyboard from Android Quick Settings or choose the Nintendo layout for the controller.
+- Type with your phone keyboard and send clipboard text. You can stop a long paste.
+- Arrange extra keys, including modifiers, arrows and shortcuts, in Settings → Keyboard → Phone Keyboard.
+- Match the connected device’s keyboard layout or choose Unicode entry for supported characters on Linux, Windows and macOS.
 
 ## [1.1.0] - 2026-10-09
 

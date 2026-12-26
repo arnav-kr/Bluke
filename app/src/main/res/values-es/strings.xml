@@ -789,9 +789,10 @@
     <string name="experiments_info">Prueba el reenvío de entradas, otra conexión Bluetooth y diseños de mando personalizados.</string>
     <string name="experiments_stop">Se cerrará la conexión Bluetooth actual. Se conservarán tus diseños.</string>
     <string name="key_sound_media">Usa el volumen multimedia incluso en silencio. Las vistas previas suenan aunque desactives los sonidos de las teclas.</string>
-    <string name="release_type">Escribe en directo con el teclado del teléfono o edita un borrador antes de enviarlo.</string>
-    <string name="release_pad">Usa el panel táctil sobre el teclado y personaliza las teclas adicionales.</string>
-    <string name="release_optional">Prueba el reenvío de entradas y los diseños de mando en Ajustes → Controles experimentales.</string>
+    <string name="release_1_2_0_type">Escribe en directo con el teclado del teléfono o edita un borrador antes de enviarlo.</string>
+    <string name="release_1_2_0_pad">Usa el panel táctil sobre el teclado y personaliza las teclas adicionales.</string>
+    <string name="release_1_2_0_optional">Prueba el reenvío de entradas y los diseños de mando en Ajustes → Controles experimentales.</string>
+    <string name="release_details_label">Todos los cambios</string>
     <string name="release_previous">Versiones anteriores</string>
-    <string name="release_sound">Los sonidos de las teclas usan el volumen multimedia incluso en silencio.</string>
+    <string name="release_1_2_0_sound">Los sonidos de las teclas usan el volumen multimedia incluso en silencio.</string>
 </resources>

@@ -785,9 +785,6 @@
     <string name="experiments_info">Try input passthrough, an alternate Bluetooth connection and custom controller layouts.</string>
     <string name="experiments_stop">Turning this off disconnects the current Bluetooth session. Your layouts are saved.</string>
     <string name="key_sound_media">Uses media volume, even in silent mode. Previews play even when key sounds are off.</string>
-    <string name="release_type">Use your phone keyboard to type live or edit a draft before sending.</string>
-    <string name="release_pad">Use the touchpad over your keyboard and customize extra keys.</string>
-    <string name="release_optional">Try passthrough and custom controller layouts in Settings → Experimental controls.</string>
+    <string name="release_details_label">All changes</string>
     <string name="release_previous">Earlier versions</string>
-    <string name="release_sound">Key sounds now use media volume, even in silent mode.</string>
 </resources>
