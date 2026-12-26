@@ -700,6 +700,7 @@
     <string name="sustain_hint">Mantém o Bluetooth ativo com os controles abertos mesmo após um minuto de inatividade. Consome mais bateria.</string>
     <string name="qs_keyboard_label">Teclado Bluke</string>
     <string name="apple_profile">Compatibilidade com Apple</string>
+    <string name="apple_exit_relay">Em “Encaminhar comandos”, desative a transmissão sem fio antes de alterar a compatibilidade com a Apple. A conexão atual permanece inalterada.</string>
     <string name="apple_hint">Para quando o iPhone ou iPad emparelha mas não aceita digitação. Reinicia os controles e desativa o gamepad para todos os dispositivos.</string>
     <string name="apple_repair">Remova o pareamento nos dois dispositivos e emparelhe novamente no Bluke.</string>
     <string name="apple_try">Se não conseguir digitar, tente a compatibilidade com Apple em Comportamento.</string>

@@ -706,6 +706,7 @@
     <string name="sustain_hint">Поддерживать Bluetooth активным, пока открыто управление, даже после минуты простоя. Расходует больше заряда.</string>
     <string name="qs_keyboard_label">Клавиатура Bluke</string>
     <string name="apple_profile">Совместимость с Apple</string>
+    <string name="apple_exit_relay">Перед изменением совместимости с Apple отключите беспроводную ретрансляцию в разделе «Передача ввода». Текущее подключение не изменилось.</string>
     <string name="apple_hint">Если после сопряжения с iPhone или iPad не работает ввод. Перезапускает управление и отключает геймпад для всех устройств.</string>
     <string name="apple_repair">Удалите сопряжение на обоих устройствах и повторите его в Bluke.</string>
     <string name="apple_try">Если ввод не работает, попробуйте включить совместимость с Apple в настройках поведения.</string>

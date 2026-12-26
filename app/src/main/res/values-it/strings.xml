@@ -700,6 +700,7 @@
     <string name="sustain_hint">Mantieni attivo il Bluetooth con i controlli aperti anche dopo un minuto di inattività. Consuma più batteria.</string>
     <string name="qs_keyboard_label">Tastiera Bluke</string>
     <string name="apple_profile">Compatibilità Apple</string>
+    <string name="apple_exit_relay">In “Inoltro comandi”, disattiva l’inoltro wireless prima di modificare la compatibilità con Apple. La connessione attuale resta invariata.</string>
     <string name="apple_hint">Se non puoi scrivere su iPhone o iPad dopo l’abbinamento. Riavvia i controlli e disattiva il gamepad su tutti i dispositivi.</string>
     <string name="apple_repair">Rimuovi l’abbinamento su entrambi i dispositivi e ripetilo in Bluke.</string>
     <string name="apple_try">Se non puoi scrivere, prova la compatibilità Apple in Comportamento.</string>

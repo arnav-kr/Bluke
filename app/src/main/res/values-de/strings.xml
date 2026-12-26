@@ -694,6 +694,7 @@
     <string name="sustain_hint">Bluetooth bei geöffneten Steuerelementen auch nach einer Minute ohne Eingabe aktiv halten. Verbraucht mehr Akku.</string>
     <string name="qs_keyboard_label">Bluke-Tastatur</string>
     <string name="apple_profile">Apple-Kompatibilität</string>
+    <string name="apple_exit_relay">Deaktiviere unter „Eingaben weiterleiten“ die drahtlose Weiterleitung, bevor du die Apple-Kompatibilität änderst. Deine Verbindung bleibt unverändert.</string>
     <string name="apple_hint">Wenn die Tastatur am iPhone oder iPad nicht funktioniert. Startet die Steuerung neu und deaktiviert das Gamepad für alle Geräte.</string>
     <string name="apple_repair">Kopplung auf beiden Geräten löschen und in Bluke erneut koppeln.</string>
     <string name="apple_try">Bei Tippfehlern oder fehlender Eingabe Apple-Kompatibilität unter Verhalten ausprobieren.</string>

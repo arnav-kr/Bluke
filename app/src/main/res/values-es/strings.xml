@@ -700,6 +700,7 @@
     <string name="sustain_hint">Mantén Bluetooth activo con los controles abiertos incluso tras un minuto de inactividad. Consume más batería.</string>
     <string name="qs_keyboard_label">Teclado de Bluke</string>
     <string name="apple_profile">Compatibilidad con Apple</string>
+    <string name="apple_exit_relay">En «Reenvío de entradas», desactiva el reenvío inalámbrico antes de cambiar la compatibilidad con Apple. La conexión actual no ha cambiado.</string>
     <string name="apple_hint">Si el iPhone o iPad se enlaza pero no escribe. Reinicia los controles y desactiva el mando en todos los dispositivos.</string>
     <string name="apple_repair">Elimina el enlace en ambos dispositivos y vuelve a enlazarlos en Bluke.</string>
     <string name="apple_try">Si no puedes escribir, prueba la compatibilidad con Apple en Comportamiento.</string>

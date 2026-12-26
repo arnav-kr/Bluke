@@ -694,6 +694,7 @@
     <string name="sustain_hint">कंट्रोल खुले रहने पर एक मिनट तक कोई इनपुट न मिलने पर भी ब्लूटूथ सक्रिय रखें। इससे ज़्यादा बैटरी खर्च होती है।</string>
     <string name="qs_keyboard_label">Bluke कीबोर्ड</string>
     <string name="apple_profile">Apple के साथ संगतता</string>
+    <string name="apple_exit_relay">Apple के साथ अनुकूलता बदलने से पहले “इनपुट भेजें” में वायरलेस रिले बंद करें। आपका मौजूदा कनेक्शन नहीं बदला है।</string>
     <string name="apple_hint">अगर iPhone या iPad से जुड़ने पर टाइप नहीं कर पाते हैं। कंट्रोल फिर शुरू होंगे और सभी डिवाइस पर गेमपैड बंद होगा।</string>
     <string name="apple_repair">दोनों डिवाइस पर पेयरिंग हटाएँ और Bluke में फिर से पेयर करें।</string>
     <string name="apple_try">टाइप न होने पर व्यवहार सेटिंग में Apple के साथ संगतता आज़माएँ।</string>

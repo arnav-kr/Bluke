@@ -689,6 +689,7 @@
     <string name="sustain_hint">打开控制界面时，即使一分钟没有操作，也让蓝牙保持活跃。耗电量会增加。</string>
     <string name="qs_keyboard_label">Bluke 键盘</string>
     <string name="apple_profile">Apple 兼容模式</string>
+    <string name="apple_exit_relay">请先在“输入转发”中关闭无线中继，再更改 Apple 兼容性设置。当前连接未更改。</string>
     <string name="apple_hint">适用于 iPhone 或 iPad 配对后无法输入的情况。将重启控制服务并为所有设备停用游戏手柄。</string>
     <string name="apple_repair">在双方设备上取消配对，然后在 Bluke 中重新配对。</string>
     <string name="apple_try">如果无法输入，请在行为设置中尝试 Apple 兼容模式。</string>

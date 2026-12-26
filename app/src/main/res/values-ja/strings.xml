@@ -688,6 +688,7 @@
     <string name="sustain_hint">操作画面を開いている間は、1 分間操作しなくても Bluetooth をアクティブに保ちます。電池の消費が増えます。</string>
     <string name="qs_keyboard_label">Bluke キーボード</string>
     <string name="apple_profile">Apple 互換モード</string>
+    <string name="apple_exit_relay">Apple との互換性を変更する前に、「入力の転送」でワイヤレス中継をオフにしてください。現在の接続は変更されていません。</string>
     <string name="apple_hint">iPhone や iPad とペアリングしても入力できない場合に使用します。操作機能が再起動し、すべての接続先でゲームパッドが無効になります。</string>
     <string name="apple_repair">両方の端末でペアリングを解除し、Bluke でもう一度ペアリングしてください。</string>
     <string name="apple_try">入力できない場合は、動作設定で Apple 互換モードをお試しください。</string>

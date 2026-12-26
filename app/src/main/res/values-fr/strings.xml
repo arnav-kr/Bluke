@@ -700,6 +700,7 @@
     <string name="sustain_hint">Garde le Bluetooth actif quand les commandes sont ouvertes, même après une minute sans saisie. Consomme plus de batterie.</string>
     <string name="qs_keyboard_label">Clavier Bluke</string>
     <string name="apple_profile">Compatibilité Apple</string>
+    <string name="apple_exit_relay">Dans « Relais des commandes », désactivez le relais sans fil avant de modifier la compatibilité Apple. Votre connexion reste inchangée.</string>
     <string name="apple_hint">Si le clavier ne répond pas sur un iPhone ou iPad jumelé. Redémarre les commandes et désactive la manette pour tous les appareils.</string>
     <string name="apple_repair">Supprimez le jumelage sur les deux appareils, puis jumelez-les dans Bluke.</string>
     <string name="apple_try">Si la saisie échoue, essayez la compatibilité Apple dans Comportement.</string>
